@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.ui.common.UiState
 
@@ -42,6 +41,7 @@ fun ReviewExpenseScreen(
 ) {
     val form by viewModel.formState.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val categories by viewModel.categories.collectAsStateWithLifecycle()
     var categoryMenuExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialReceipt) {
@@ -82,13 +82,13 @@ fun ReviewExpenseScreen(
             Column {
                 Text("Categoria", style = MaterialTheme.typography.labelLarge)
                 TextButton(onClick = { categoryMenuExpanded = true }) {
-                    Text(form.category.label)
+                    Text(categories.firstOrNull { it.id == form.category.id }?.label ?: form.category.label)
                 }
                 DropdownMenu(
                     expanded = categoryMenuExpanded,
                     onDismissRequest = { categoryMenuExpanded = false },
                 ) {
-                    ExpenseCategory.entries.forEach { category ->
+                    categories.forEach { category ->
                         DropdownMenuItem(
                             text = { Text(category.label) },
                             onClick = {

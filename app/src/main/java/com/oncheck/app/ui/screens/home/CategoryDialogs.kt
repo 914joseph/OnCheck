@@ -1,0 +1,151 @@
+package com.oncheck.app.ui.screens.home
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.oncheck.app.domain.model.ExpenseCategory
+
+@Composable
+fun CategoryManagerDialog(
+    categories: List<ExpenseCategory>,
+    onDismiss: () -> Unit,
+    onAdd: () -> Unit,
+    onEdit: (ExpenseCategory) -> Unit,
+    onDelete: (ExpenseCategory) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Categorias") },
+        text = {
+            Column {
+                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                    items(categories, key = ExpenseCategory::id) { category ->
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(category.label)
+                                    if (category.isDefault) {
+                                        Text(
+                                            "Padrão",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                TextButton(onClick = { onEdit(category) }) { Text("Editar") }
+                                TextButton(onClick = { onDelete(category) }) { Text("Excluir") }
+                            }
+                            HorizontalDivider()
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
+                    Text("Nova Categoria")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Fechar") }
+        },
+    )
+}
+
+@Composable
+fun CategoryEditorDialog(
+    title: String,
+    initialName: String,
+    errorMessage: String?,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    onNameChanged: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var name by remember(initialName) { mutableStateOf(initialName) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = {
+                    name = it.take(40)
+                    onNameChanged()
+                },
+                label = { Text("Nome da categoria") },
+                singleLine = true,
+                isError = errorMessage != null,
+                supportingText = errorMessage?.let { message ->
+                    { Text(message, color = MaterialTheme.colorScheme.error) }
+                },
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(name) },
+                enabled = enabled,
+            ) { Text("Confirmar") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = enabled) { Text("Cancelar") }
+        },
+    )
+}
+
+@Composable
+fun DeleteCategoryDialog(
+    category: ExpenseCategory,
+    fallbackLabel: String,
+    canDelete: Boolean,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Excluir categoria") },
+        text = {
+            Text(
+                if (canDelete) {
+                    "Excluir '${category.label}'? As despesas vinculadas serão movidas para '$fallbackLabel'."
+                } else {
+                    "A última categoria não pode ser excluída."
+                },
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = canDelete && enabled,
+            ) { Text("Excluir") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = enabled) { Text("Cancelar") }
+        },
+    )
+}

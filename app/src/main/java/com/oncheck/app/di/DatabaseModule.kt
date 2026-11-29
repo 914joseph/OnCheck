@@ -3,6 +3,7 @@ package com.oncheck.app.di
 import android.content.Context
 import androidx.room.Room
 import com.oncheck.app.data.local.AppDatabase
+import com.oncheck.app.data.local.CategoryDao
 import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
 import com.oncheck.app.domain.repository.ExpenseRepository
@@ -28,8 +29,14 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "oncheck.db").build()
+        Room.databaseBuilder(context, AppDatabase::class.java, "oncheck.db")
+            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .addCallback(AppDatabase.CALLBACK)
+            .build()
 
     @Provides
     fun provideExpenseDao(database: AppDatabase): ExpenseDao = database.expenseDao()
+
+    @Provides
+    fun provideCategoryDao(database: AppDatabase): CategoryDao = database.categoryDao()
 }
