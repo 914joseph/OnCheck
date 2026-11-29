@@ -19,6 +19,12 @@ O scanner tinha dois caminhos de decodificação, um para a câmera e outro para
 ignorava a rotação gravada na foto (EXIF). A correção já escrita unifica os dois caminhos e usa o
 `ImageDecoder` do sistema, que aplica a rotação sozinho.
 
+**Estado atual (conferido em 2026-11-29, no emulador de API 37):** o `ScannerScreen.kt` da
+`main` não abre imagem alguma. Pela galeria (PNG e JPEG) e pela câmera o app para em "Não foi
+possível abrir a imagem selecionada." ou "Não foi possível abrir a foto capturada.", sem exceção
+no log: `BitmapFactory.decodeStream` devolve nulo, embora a miniatura carregada pelo Coil apareça.
+O arquivo da fotografia, que usa `ImageDecoder`, abre a mesma imagem.
+
 **Leia antes de começar**
 
 1. `app/src/main/java/com/oncheck/app/ui/screens/scanner/ScannerScreen.kt`: a versão da fotografia
@@ -60,7 +66,11 @@ git checkout wip/snapshot -- app/src/main/java/com/oncheck/app/ui/screens/scanne
   - [ ] No arquivo, não há mais `Executors`, e a galeria e a câmera chamam o mesmo
     `analyzeImage`.
   - [ ] `CancellationException` é relançada, e as outras exceções viram `viewModel.showError`.
-- **Verificação:** os dois comandos do Gradle.
+  - [ ] No emulador de API 37, escolher uma imagem da galeria e tirar uma foto chegam a
+    "Analisando imagem…".
+- **Verificação:** os dois comandos do Gradle. No emulador de API 37: uma imagem da galeria e uma
+  foto da câmera. A análise em si só termina depois de `fix/ia/modelo-do-gemini` (M0.22); antes
+  disso, o que aparece é o erro do modelo.
 - **Não fazer:** trocar `GetContent` pelo Photo Picker (é `feat/ia/revisao-inteligente`), nem
   mexer no ViewModel ou no analyzer.
 - **Ponto de verificação:** rode os dois comandos antes de seguir.
@@ -96,6 +106,15 @@ git checkout wip/snapshot -- app/src/main/java/com/oncheck/app/ui/screens/scanne
   exibida dentro do app. Não compartilhe esse Uri com outros apps.
 - O arquivo de captura fica em `cacheDir` com o nome `receipt-<timestamp>.jpg`. Ele é a origem
   da foto que o branch `feat/ia/foto-do-recibo` vai guardar.
+- Para testar com uma nota falsa, sem dados de ninguém: gere a imagem por script, envie com
+  `adb push` para `/sdcard/Download` e indexe com `am broadcast -a
+  android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/<arquivo>`. O seletor
+  de fotos só mostra o que está indexado.
+- O seletor de fotos do sistema não expõe textos para o `uiautomator`. Nele, toque por
+  coordenadas e confirme em "Done".
+- `BitmapFactory.decodeStream` foi o que devolveu nulo na API 37 no código antigo, e a causa não
+  foi identificada. Se o ramo de `BitmapFactory` falhar também na API 26 ou 27, registre no PR e
+  proponha uma issue.
 
 ## 7. Commits sugeridos
 
@@ -109,4 +128,6 @@ fix(scanner): decodificar imagens com ImageDecoder e unificar câmera e galeria
   revisão na orientação certa, com o texto legível.
 - Escolha da galeria uma foto que o app de câmera rotacionou só por EXIF.
 - Escolha um arquivo corrompido: a mensagem de erro aparece e o botão "Tentar novamente" volta.
+- Se a leitura ainda falhar pelo modelo, confira a orientação depois de
+  `fix/ia/modelo-do-gemini` (M0.22).
 - Se tiver um emulador na API 26 ou 27, repita o teste da galeria.

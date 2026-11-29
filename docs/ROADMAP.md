@@ -40,14 +40,22 @@ em `docs/FLUXO-DE-TRABALHO.md`. Os branches de M3 em diante ganham spec na vésp
 
 ## 1. Onde estamos hoje
 
-Base: commit `b951a93` (`main`) + trabalho não commitado no working tree.
+Base: commit `b951a93` (`main`), retrato de quando o M0 começou.
+
+**Atualização em 2026-11-29.** Já estão na `main` os branches `docs/instrucoes-para-agentes` e
+`chore/upgrade-toolchain`, o que resolve as lacunas 7 e 8, e o `.idea/` saiu do index (lacuna 6).
+`feat/categorias-personalizadas` está no PR #66, com as categorias commitadas. Escanear uma nota
+**não funciona hoje**: o scanner da `main` não abre imagem na API 37
+(`fix/scanner-decodificacao-de-imagem`) e o `gemini-2.5-flash` responde 404 para chave nova
+(`fix/ia/modelo-do-gemini`).
 
 **O que já funciona**
 
-- Fluxo completo Home → Escanear (CameraX ou galeria) → Gemini 2.5 Flash → Revisão → salvar no Room.
+- Fluxo completo Home → Escanear (CameraX ou galeria) → Gemini → Revisão → salvar no Room.
+  Funcionava com o scanner corrigido, que ainda não está na `main`; ver a atualização abaixo.
 - MVVM + Hilt + Navigation Compose + Material 3; Room v2 com `expenses` e `categories`.
-- Categorias padrão e personalizadas (criar, renomear, excluir com realocação). Já escrito,
-  **ainda não commitado**.
+- Categorias padrão e personalizadas (criar, excluir com realocação; só as criadas pelo usuário são
+  renomeáveis). Commitadas no PR #66.
 
 **Lacunas encontradas no código** (motivam M0 e M1)
 
@@ -298,8 +306,9 @@ Closes #42
 
 **PRs:** um PR por branch, cobrindo todas as issues do branch. O título traz os códigos das
 issues e o tema (igual ao título da issue, quando o branch tem uma só), com `Closes #n` de cada
-uma. O corpo traz o quê, o porquê, como testar e capturas de tela antes e depois. Merge com
-*rebase and merge* para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
+uma. O corpo traz o quê, o porquê, como testar e o caminho das capturas de tela antes e depois
+(em `capturas/<branch>/`, só no computador de desenvolvimento). Merge com *rebase and merge*
+para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
 
 **Issues:** título no imperativo, com Contexto, Escopo, Fora do escopo e Critérios de aceitação.
 Épico é uma issue-mãe com o checklist das filhas.
@@ -326,7 +335,7 @@ uma. O corpo traz o quê, o porquê, como testar e capturas de tela antes e depo
 
 | Fase | Milestone | Branches |
 |---|---|---|
-| M0 | Fundação e organização | `docs/instrucoes-para-agentes` · `chore/upgrade-toolchain` · `feat/categorias-personalizadas` · `fix/scanner-decodificacao-de-imagem` · `chore/limpeza-repositorio` · `ci/github-actions` · `chore/labels-e-milestones` · `refactor/modelo-de-dados-sync` |
+| M0 | Fundação e organização | `docs/instrucoes-para-agentes` · `chore/upgrade-toolchain` · `feat/categorias-personalizadas` · `fix/scanner-decodificacao-de-imagem` · `fix/ia/modelo-do-gemini` · `chore/limpeza-repositorio` · `ci/github-actions` · `chore/labels-e-milestones` · `refactor/modelo-de-dados-sync` |
 | M1 | Estrutura do app | `feat/icone-adaptativo` · `feat/tema-material3` · `refactor/strings-recursos` · `feat/splash-screen` · `feat/navegacao-inferior` · `feat/cadastro-manual-despesa` · `feat/editar-excluir-despesa` |
 | M2 | IA de recibos (prioridade máxima) | `feat/ia/saida-estruturada` · `feat/ia/migracao-firebase-ai` · `feat/ia/ocr-ml-kit` · `feat/ia/pipeline-hibrido` · `spike/benchmark-extracao` · `feat/ia/revisao-inteligente` · `feat/ia/foto-do-recibo` |
 | M3 | Despesas e dashboard | `feat/dashboard-home` · `feat/gps-localizacao` · `feat/busca-e-filtros` · `feat/exportar-csv` |
@@ -382,10 +391,11 @@ P0 · M · depende de `chore/upgrade-toolchain`
   padrão), `ExpenseEntity.categoryId`. *Aceita:* banco da v1 migra sem perder despesas;
   instalação nova já tem as categorias padrão.
 - M0.7 — Regras em classe pura (`CategoryRules`): normalizar e validar rótulo, escolher a
-  categoria de destino na exclusão. *Aceita:* repositório e tela usam a mesma regra.
+  categoria de destino na exclusão, e dizer o que pode ser editado (`canEdit`). *Aceita:* repositório
+  e tela usam a mesma regra.
 - M0.8 — UI: diálogo de gerenciamento, diálogo de criar e editar, confirmação de exclusão
   mostrando a categoria de destino. *Aceita:* as mensagens de erro do repositório aparecem no
-  diálogo.
+  diálogo; categorias padrão não são editáveis, só excluíveis.
 - M0.9 — `CategoryRulesTest`: rótulo com espaços, vazio, com 41 caracteres, duplicado e válido.
 
 #### `fix/scanner-decodificacao-de-imagem` — Decodificação de imagem do scanner
@@ -393,9 +403,16 @@ P1 · P · depende de `feat/categorias-personalizadas`
 
 - M0.10 — Commitar a correção já escrita: câmera e galeria passam por um caminho único,
   `ImageDecoder` respeita a rotação da foto, executor principal no lugar de thread manual e erros
-  com mensagem. *Aceita:* foto em pé e de lado chegam à revisão na orientação certa.
+  com mensagem. *Aceita:* câmera e galeria abrem a imagem no emulador de API 37 e chegam a
+  "Analisando imagem…".
 - M0.11 — Conferir o caminho de API 26 e 27 (`BitmapFactory`), que não aplica rotação. *Aceita:*
   limitação registrada no PR.
+
+#### `fix/ia/modelo-do-gemini` — Modelo do Gemini disponível para a chave
+P0 · P · depende de `fix/scanner-decodificacao-de-imagem` (só para a verificação no emulador)
+
+- M0.22 — Trocar `gemini-2.5-flash`, que responde 404 para chave nova, por `gemini-3.5-flash-lite`;
+  atualizar o README. *Aceita:* escanear uma nota de teste abre a revisão preenchida.
 
 #### `chore/limpeza-repositorio` — Limpeza do repositório
 P0 · P
@@ -514,12 +531,12 @@ P0 · M
 P1 · M · depende de `feat/ia/saida-estruturada`
 
 - M2.5 — Projeto Firebase (feito pela pessoa) e troca de `com.google.ai.client.generativeai` por
-  `com.google.firebase:firebase-ai`, com saída em JSON por schema. *Aceita:* leitura de recibo
-  idêntica à atual.
+  `com.google.firebase:firebase-ai`, com saída em JSON por schema. *Aceita:* leitura de uma nota
+  de teste devolve estabelecimento, valor, data e categoria.
 - M2.6 — Remover `GEMINI_API_KEY` do build e do `BuildConfig`. *Aceita:* a chave não está no APK;
   README atualizado.
 - M2.7 — Erros tipados com mensagem em português (sem internet, limite de uso, conteúdo bloqueado,
-  tempo esgotado) e revisão do nome do modelo, hoje fixo em `gemini-2.5-flash`.
+  tempo esgotado) e revisão do nome do modelo, hoje `gemini-3.5-flash-lite`.
 
 #### `feat/ia/ocr-ml-kit` — OCR no aparelho
 P0 · M

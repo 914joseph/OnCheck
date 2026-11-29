@@ -23,11 +23,14 @@ agente (ou um `git push` distraído) pode commitar direto na `main`.
 1. `docs/ROADMAP.md`: nomes das fases na seção 4 e labels sugeridas na seção 3.
 2. `docs/FLUXO-DE-TRABALHO.md`: seções 2 e 3.
 
-**Estado atual:** o repositório não tem labels próprias, nem milestones, nem proteção de branch.
+**Estado atual:** o repositório já tem a maior parte das labels e os milestones de M0, M1 e M2,
+criados em 2026-11-29 junto com as issues. Faltam a label `tipo: teste`, os `épico: …` dos demais
+épicos, os milestones de M3 a M8 e a proteção de branch.
 
 ## 3. Decisões já tomadas
 
-- Sem o `gh` CLI instalado, tudo é feito na interface web. Com ele instalado e autenticado, o ZCode executa por comando e a pessoa só confere.
+- O `gh` CLI já está instalado e autenticado no computador de desenvolvimento, então o ZCode
+  executa por comando e a pessoa só confere.
 - A proteção exige PR e a verificação "Android CI", sem exigir aprovação de outra pessoa, porque
   o projeto tem um contribuidor.
 
@@ -39,7 +42,8 @@ agente (ou um `git push` distraído) pode commitar direto na `main`.
 - **Onde:** *Issues* e *Settings*, na interface do GitHub.
 - **Arquivos:** nenhum. Este branch não altera o repositório.
 - **Como:**
-  1. **Labels**, em *Issues · Labels · New label*. Nome, cor e descrição:
+  1. Crie só o que falta, com as cores e descrições da tabela: `tipo: teste` e os
+     `épico: contas`, `épico: família`, `épico: notificações` e `épico: configurações`.
 
      | Nome | Cor | Descrição |
      |---|---|---|
@@ -59,14 +63,16 @@ agente (ou um `git push` distraído) pode commitar direto na `main`.
      | `épico: notificações` | `#C5DEF5` | Épico de notificações |
      | `épico: configurações` | `#C5DEF5` | Épico de configurações |
 
-  2. **Milestones**, em *Issues · Milestones · New milestone*, um por fase, com os títulos de
-     `M0 — Fundação e organização` até `M8 — Qualidade e release` como aparecem no roadmap.
+  2. Crie os milestones de M3 a M8, sem prefixo da fase no título, como os três que já existem:
+     "Despesas e dashboard", "Contas, modo visitante e sincronização",
+     "Central de notificações", "Família", "Compartilhamento e configurações" e
+     "Qualidade e release".
   3. **Proteção de branch**, em *Settings · Rules · Rulesets · New rulesets · New branch
      ruleset*. Alvo: `main`. Marque *Require a pull request before merging* e, dentro dele,
      *Require status checks to pass* com "Android CI". Marque também *Block force pushes* e
      *Allow deletions* desmarcado. Deixe *Require approvals* em zero.
-  4. **Issues de M0**: para cada tarefa das specs de M0, crie uma issue com o formulário
-     "Tarefa para agente", com a label `agente` e o milestone "M0".
+  4. **Issues de M0:** confira que toda tarefa de M0 tem uma issue (hoje de #2 a #22, mais a do
+     M0.22), com a label `agente` e o milestone "Fundação e organização".
 - **Critérios de aceitação:**
   - [ ] Um `git push origin main` a partir da máquina local é recusado.
   - [ ] Um PR novo só libera o botão de merge quando "Android CI" passa.

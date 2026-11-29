@@ -10,8 +10,8 @@
 
 ## 1. Resultado esperado
 
-O usuário cria, renomeia e exclui categorias próprias, ao lado das seis categorias padrão, e as
-despesas nunca ficam sem categoria.
+O usuário cria, renomeia e exclui categorias próprias, ao lado das seis categorias padrão, que
+só podem ser excluídas, e as despesas nunca ficam sem categoria.
 
 ## 2. Contexto
 
@@ -57,6 +57,8 @@ git checkout wip/snapshot -- \
 - Ao excluir uma categoria, as despesas dela vão para "Outros". Se a excluída for "Outros", vão
   para a primeira categoria restante.
 - A última categoria existente não pode ser excluída.
+- As categorias padrão podem ser excluídas, mas não renomeadas: o nome delas é o mesmo para
+  todos os usuários. Só as categorias criadas pelo usuário podem ser editadas.
 - Textos continuam literais por enquanto. A extração para `strings.xml` é o branch
   `refactor/strings-recursos`.
 
@@ -106,6 +108,9 @@ git checkout wip/snapshot -- \
 
       /** Só pode excluir se a categoria existe e não é a única. */
       fun canDelete(categories: List<ExpenseCategory>, deletedId: String): Boolean
+
+      /** Só pode editar as categorias criadas pelo usuário; as padrão têm o mesmo nome para todos. */
+      fun canEdit(category: ExpenseCategory): Boolean
   }
   ```
 
@@ -144,8 +149,9 @@ git checkout wip/snapshot -- \
   - [ ] Com uma única categoria, o botão de excluir fica desabilitado e o texto avisa.
   - [ ] Uma falha do repositório aparece como mensagem no diálogo de criar ou editar.
   - [ ] Excluir a categoria selecionada no filtro volta o filtro para "Todas".
+  - [ ] As categorias padrão não têm "Editar" habilitado, e o repositório recusa renomeá-las.
 - **Verificação:** no aparelho, crie, renomeie e exclua uma categoria; tente duplicar um nome
-  e tente enviar vazio.
+  e tente enviar vazio. Confira que o "Editar" das categorias padrão fica desabilitado.
 - **Não fazer:** reescrever os diálogos. Se um critério falhar, corrija o mínimo e diga no PR.
 
 ### M0.9 — Testar as regras e documentar
@@ -162,10 +168,12 @@ git checkout wip/snapshot -- \
   | `canDelete(DEFAULT_CATEGORIES, "LAZER")` | `true` |
   | `canDelete(listOf(ALIMENTACAO), "ALIMENTACAO")` | `false` |
   | `canDelete(DEFAULT_CATEGORIES, "NAO_EXISTE")` | `false` |
+  | `canEdit(OUTROS)` | `false` |
+  | `canEdit(ExpenseCategory("custom:x", "Mercado"))` | `true` |
 
-  No `README.md`, acrescente uma seção "Categorias" depois de "Arquitetura": seis categorias
-  padrão que não podem ser removidas, categorias próprias do usuário, e o que acontece com as
-  despesas ao excluir uma.
+  No `README.md`, acrescente uma seção "Categorias" depois de "Arquitetura": as seis
+  categorias padrão (que podem ser excluídas, mas não renomeadas), as categorias próprias do
+  usuário, e o que acontece com as despesas ao excluir uma.
 - **Critérios de aceitação:**
   - [ ] `./gradlew :app:testDebugUnitTest --tests "com.oncheck.app.domain.model.CategoryRulesTest"`
     passa, com pelo menos dez testes.
@@ -203,6 +211,6 @@ docs(readme): descrever categorias personalizadas
 ## 8. Para a pessoa revisar
 
 - No aparelho com dados antigos: as despesas de antes continuam lá, com a categoria certa.
-- Abra o diálogo de categorias: criar, editar e excluir funcionam, e excluir move as despesas
-  para a categoria anunciada.
+- Abra o diálogo de categorias: criar, editar as próprias e excluir funcionam, e excluir move
+  as despesas para a categoria anunciada.
 - Escaneie uma nota e confira que a categoria sugerida pela IA aparece selecionada no formulário.

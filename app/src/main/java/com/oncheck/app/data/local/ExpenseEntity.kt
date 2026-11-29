@@ -1,5 +1,6 @@
 package com.oncheck.app.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.oncheck.app.domain.model.Expense
@@ -11,10 +12,10 @@ data class ExpenseEntity(
     val merchantName: String,
     val amount: Double,
     val date: Long,
-    val category: ExpenseCategory,
+    @ColumnInfo(name = "category") val categoryId: String,
     val notes: String?,
 ) {
-    fun toDomain() = Expense(
+    fun toDomain(category: ExpenseCategory) = Expense(
         id = id,
         merchantName = merchantName,
         amount = amount,
@@ -29,7 +30,7 @@ data class ExpenseEntity(
             merchantName = expense.merchantName,
             amount = expense.amount,
             date = expense.date,
-            category = expense.category,
+            categoryId = expense.category.id,
             notes = expense.notes,
         )
     }

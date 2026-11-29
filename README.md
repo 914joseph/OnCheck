@@ -20,13 +20,30 @@ Compose Screen → ViewModel (StateFlow / UiState) → Repository (domain)
 - **ui**: telas Compose, ViewModels, navegação e tema Material 3.
 - **di**: módulos Hilt para banco de dados e análise de recibos.
 
+## Categorias
+
+Cada despesa pertence a uma categoria. O app vem com seis categorias padrão:
+Alimentação, Transporte, Lazer, Saúde, Casa e Outros, com o mesmo nome para todos.
+Pelo botão `+`, ao lado do filtro da tela inicial, é possível criar categorias
+próprias, renomear as próprias e excluir qualquer categoria, padrão ou não: quem
+só usa algumas pode remover as outras.
+
+- O nome tem no máximo 40 caracteres e não pode repetir o de outra categoria,
+  sem distinguir maiúsculas de minúsculas.
+- As categorias padrão não podem ser renomeadas, só excluídas.
+- Ao excluir uma categoria, as despesas registradas nela passam para Outros; se a
+  excluída for Outros, elas vão para a primeira categoria que restar.
+- A última categoria restante não pode ser excluída, para que nenhuma despesa
+  fique sem categoria.
+
 ## Tecnologias
 
 - Kotlin 2.4.21, Android Gradle Plugin 9.5.3 e Jetpack Compose com Material 3.
 - Gradle 9.6.0, com o JDK do daemon fixado em 25.
 - MVVM, Clean Architecture simplificada, Coroutines, Flow e StateFlow.
 - Hilt para injeção de dependências e Room para persistência local.
-- Google AI Client SDK para Android (`generativeai`), usando `gemini-2.5-flash`.
+- Google AI Client SDK para Android (`generativeai`), usando `gemini-3.5-flash-lite`.
+  O modelo é revisado a cada fase de IA, porque o Google retira modelos.
 - CameraX para suporte à captura de imagens e Coil para carregamento de imagens.
 - Jetpack Navigation Compose.
 

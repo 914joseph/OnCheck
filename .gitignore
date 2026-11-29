@@ -31,3 +31,6 @@ replay_pid*
 local.properties
 .gradle/
 **/build/
+
+# Capturas de tela citadas nos PRs: ficam só no computador de desenvolvimento
+capturas/

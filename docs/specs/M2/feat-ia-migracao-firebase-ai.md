@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Fase | M2 · Prioridade P1 · Tamanho M |
-| Depende de | `feat/ia/saida-estruturada` (já na `main`) |
+| Depende de | `feat/ia/saida-estruturada`, `fix/ia/modelo-do-gemini` (já na `main`) |
 | Épico | IA de recibos |
 | Issues | M2.5, M2.6, M2.7 |
 | Adequado para | Só com a pessoa no loop. Criar o projeto no Firebase e baixar o arquivo de configuração são passos de interface que o ZCode não faz. O resto é com o ZCode. |
@@ -31,7 +31,8 @@ Supabase (seção 2.2 do roadmap).
 
 **Estado atual:** a chave `GEMINI_API_KEY` é lida de `local.properties` no build e vai para
 `BuildConfig`. `NetworkModule` cria `GeminiReceiptAnalyzer(BuildConfig.GEMINI_API_KEY)`. O modelo
-está fixo em `gemini-2.5-flash`.
+vem da constante `MODEL_NAME`, hoje `gemini-3.5-flash-lite` desde
+`fix/ia/modelo-do-gemini` (M0.22): o `gemini-2.5-flash` passou a responder 404 para chaves novas.
 
 ## 3. Decisões já tomadas
 
@@ -76,7 +77,8 @@ está fixo em `gemini-2.5-flash`.
 - **Critérios de aceitação:**
   - [ ] `./gradlew :app:assembleDebug` e `./gradlew :app:testDebugUnitTest` passam.
   - [ ] `grep -rn "generativeai" app build.gradle.kts` não retorna nada.
-  - [ ] No aparelho, a leitura de um recibo devolve os mesmos campos de antes.
+  - [ ] No aparelho, a leitura de uma nota de teste devolve estabelecimento, valor, data e
+    categoria preenchidos.
 - **Verificação:** os dois comandos e o grep. No aparelho: escanear uma nota.
 - **Não fazer:** adicionar Analytics, Crashlytics ou Remote Config. Ativar o App Check. Usar o
   provedor Vertex AI, que exige billing.
@@ -128,9 +130,11 @@ está fixo em `gemini-2.5-flash`.
      Qualquer outra vira `DESCONHECIDO`.
   3. `ScannerViewModel` deixa de usar `exception.message` e passa a mostrar
      `ReceiptError.userMessage`. O analisador lança ou devolve o erro tipado.
-  4. Modelo: o nome está fixo em `gemini-2.5-flash`. Confira na página de modelos do Gemini API
-     qual modelo Flash está disponível no free tier e troque a constante se precisar. Deixe o
-     nome numa constante só, com um comentário dizendo para rever a cada fase.
+  4. Modelo: a constante `MODEL_NAME` está em `gemini-3.5-flash-lite`. Confira se
+     `gemini-3.8-flash`, que o Google recomenda, já responde sem 503 (em 2026-11-29 ele e o
+     `gemini-3.7-flash` davam 503, alta demanda). Se responder, troque a constante e teste no
+     aparelho; senão mantenha a atual e registre no PR. Deixe o nome numa constante só, com um
+     comentário dizendo para rever a cada fase.
 - **Critérios de aceitação:**
   - [ ] Em modo avião, a tela mostra a mensagem de `SEM_CONEXAO`.
   - [ ] `ReceiptErrorTest` cobre o mapeamento de `IOException` e de uma exceção qualquer.
@@ -149,6 +153,12 @@ está fixo em `gemini-2.5-flash`.
 
 - Sem `google-services.json`, o build falha logo no plugin. É o sinal de que o passo da pessoa
   não foi feito.
+- A lista de `/v1beta/models` ainda mostra `gemini-2.5-flash`, mas gerar com ele dá 404 para chave
+  nova. Não confie na lista: teste uma chamada.
+- 503 com "This model is currently experiencing high demand" é do Google. Espere e repita antes
+  de concluir que o modelo não serve.
+- Com o SDK antigo, a resposta de erro aparece na tela como JSON cru (`MissingFieldException:
+  Field 'details'`). É efeito do SDK descontinuado e some com o mapeamento desta tarefa.
 - O SDK do Firebase precisa do Google Play services no aparelho ou emulador. Use uma imagem de
   emulador com Google APIs, e não a pura.
 - As classes de exceção do SDK mudam de nome entre versões. Não acerte de memória: abra o
@@ -169,7 +179,8 @@ docs(readme): configurar o Firebase AI Logic
 
 ## 8. Para a pessoa revisar
 
-- Escanear uma nota com internet: resultado igual ao de antes.
+- Escanear uma nota com internet: formulário preenchido com estabelecimento, valor, data e
+  categoria.
 - Modo avião: mensagem de sem internet, com "Tentar novamente" e "Preencher manualmente".
 - Foto de um objeto que não é nota: mensagem de conteúdo, sem travar.
 - Procurar `GEMINI_API_KEY` no APK do debug, por exemplo abrindo o APK como arquivo compacto:

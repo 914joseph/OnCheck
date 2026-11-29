@@ -14,7 +14,11 @@ import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class ReviewFormState(
@@ -35,17 +39,55 @@ class ReviewExpenseViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<UiState<Boolean>>(UiState.Success(false))
     val uiState = _uiState.asStateFlow()
 
+    val categories = repository.observeCategories()
+        .catch { exception ->
+            _uiState.value = UiState.Error(
+                exception.message ?: "Não foi possível carregar as categorias.",
+            )
+            emit(emptyList())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExpenseCategory.DEFAULT_CATEGORIES)
+
     private var initializedFromReceipt = false
+
+    init {
+        viewModelScope.launch {
+            categories.collect { availableCategories ->
+                if (availableCategories.isEmpty()) return@collect
+                val current = _formState.value
+                val selected = availableCategories.firstOrNull { it.id == current.category.id }
+                    ?: availableCategories.firstOrNull { it.id == ExpenseCategory.OUTROS.id }
+                    ?: availableCategories.first()
+                if (selected != current.category) _formState.value = current.copy(category = selected)
+            }
+        }
+    }
 
     fun initialize(receipt: ExtractedReceiptData?) {
         if (receipt == null || initializedFromReceipt) return
         initializedFromReceipt = true
-        _formState.value = ReviewFormState(
-            merchantName = receipt.merchantName,
-            amount = receipt.amount.toString(),
-            date = Instant.ofEpochMilli(receipt.date).atZone(ZoneId.systemDefault()).toLocalDate().toString(),
-            category = receipt.category,
-        )
+        viewModelScope.launch {
+            try {
+                val availableCategories = repository.observeCategories().first()
+                val category = availableCategories.firstOrNull { it.id == receipt.category.id }
+                    ?: availableCategories.firstOrNull { it.id == ExpenseCategory.OUTROS.id }
+                    ?: availableCategories.firstOrNull()
+                    ?: receipt.category
+                _formState.value = ReviewFormState(
+                    merchantName = receipt.merchantName,
+                    amount = receipt.amount.toString(),
+                    date = Instant.ofEpochMilli(receipt.date)
+                        .atZone(ZoneId.systemDefault()).toLocalDate().toString(),
+                    category = category,
+                )
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = UiState.Error(
+                    exception.message ?: "Não foi possível carregar as categorias.",
+                )
+            }
+        }
     }
 
     fun updateForm(form: ReviewFormState) {

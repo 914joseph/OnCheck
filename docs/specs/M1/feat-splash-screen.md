@@ -110,7 +110,8 @@ de splash screen.
   - [ ] A splash some assim que a primeira tela está pronta, sem atraso perceptível.
   - [ ] A única chamada de `setKeepOnScreenCondition` devolve `false`.
 - **Verificação:** no emulador instalado, que é de API 37 e o ZCode consegue rodar sozinho, com
-  a captura anexada ao PR. Numa API 26, com a pessoa, porque não há imagem dessa API instalada.
+  a captura citada pelo caminho no PR. Numa API 26, com a pessoa, porque não há imagem dessa API
+  instalada.
 - **Não fazer:** temporizador. Splash com tempo mínimo é ruído para o usuário.
 
 ## 5. Fora do escopo
