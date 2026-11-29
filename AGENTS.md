@@ -1,0 +1,169 @@
+# AGENTS.md
+
+Instruções para os agentes de IA que trabalham neste repositório: o GitHub Copilot coding agent
+e o ZCode. Pessoas mantêm este arquivo. Se uma instrução daqui estiver errada ou desatualizada,
+corrija-a no mesmo PR e explique o motivo.
+
+## Onde você está rodando
+
+- **Copilot coding agent:** roda numa máquina do GitHub. Só vê o que está no repositório, não tem
+  aparelho, e recebe a tarefa pela issue.
+- **ZCode:** roda no computador de desenvolvimento. Vê arquivos ainda sem commit, compila e testa
+  localmente, e tem um emulador disponível (seção "Verificar no emulador").
+
+O repositório é privado. Quem não tiver o `gh` CLI instalado e autenticado não consegue ler
+issues nem abrir PRs pelo GitHub: nesse caso, trabalhe a partir da spec indicada na conversa.
+
+## O projeto
+
+OnCheck é um app Android nativo em Kotlin e Jetpack Compose que registra despesas a partir de
+fotos de recibos lidas por IA. Visão geral em `README.md`; decisões de arquitetura na seção 2 de
+`docs/ROADMAP.md`.
+
+## Por onde começar qualquer tarefa
+
+1. Leia a issue. Ela aponta a **spec do branch**: `docs/specs/<fase>/<branch>.md`, com as `/` do
+   nome do branch trocadas por `-`. Leia a spec inteira antes de escrever código.
+2. Leia os arquivos listados em "Leia antes de começar" na spec. Eles mostram os padrões que o
+   código novo precisa seguir.
+3. Só então implemente, na ordem das tarefas da spec, uma issue por vez.
+4. Ao fim de cada tarefa, rode os comandos de "Verificação" dela. Se falhou, corrija antes de
+   seguir.
+
+Se a issue não apontar uma spec, ou a spec não existir: não invente o desenho. Crie a spec com o
+modelo `docs/specs/_template.md`, a partir das issues do branch no roadmap. Trabalhando com uma
+pessoa no loop, mostre a spec antes de implementar; sozinho, siga a spec que escreveu e anote as
+decisões no PR.
+
+## Verificar antes de dizer que terminou
+
+Um PR só está pronto quando você rodou os comandos abaixo e eles passaram. Nunca relate sucesso
+com base em "deveria funcionar". Cole no PR cada comando e a última linha da saída.
+
+| Comando | Quando |
+|---|---|
+| `./gradlew :app:testDebugUnitTest` | Sempre |
+| `./gradlew :app:assembleDebug` | Sempre |
+| `./gradlew :app:lintDebug` | Quando a spec pedir |
+
+Um teste só: `./gradlew :app:testDebugUnitTest --tests "com.oncheck.app.pacote.ClasseTest"`.
+
+No terminal local, `java` pode não estar no PATH. Nesta máquina de desenvolvimento (Windows,
+Git Bash), antes do primeiro comando:
+
+```shell
+export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
+```
+
+O Gradle escolhe o JDK do daemon sozinho, pelo critério em
+`gradle/gradle-daemon-jvm.properties`. Relatórios de teste:
+`app/build/reports/tests/testDebugUnitTest/index.html`.
+
+## Verificar no emulador (ZCode)
+
+Compilar não é funcionar. Quando a spec pedir conferência na tela, faça você mesmo no emulador e
+anexe a captura no PR. O `adb` não está no PATH; no Git Bash, use o caminho completo:
+
+```shell
+ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
+"$ADB" devices            # confira sempre primeiro: sem dispositivo, os comandos abaixo ficam esperando
+"$ADB" wait-for-device    # sem dispositivo: "$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -avd Medium_Phone_API_37.0
+"$ADB" install -r app/build/outputs/apk/debug/app-debug.apk
+"$ADB" shell am start -n com.oncheck.app/.MainActivity
+"$ADB" exec-out screencap -p > "$LOCALAPPDATA/Temp/oncheck-tela.png"
+"$ADB" shell input tap 540 1200      # toque (tela 1080x2400); digitar: input text "abc" (só ASCII)
+"$ADB" logcat -d -s AndroidRuntime:E  # quedas de qualquer app: só conta se "Process:" cita com.oncheck.app
+```
+
+Abra a imagem capturada e confira o que a spec pediu. Não passe caminhos que começam com `/`
+para o `adb shell`: o Git Bash os converte em caminhos do Windows. Por isso a captura usa
+`exec-out`. O emulador instalado é o `Medium_Phone_API_37.0` (API 37). Testes em API 26 ou 27
+continuam sendo da pessoa.
+
+## Onde as coisas estão
+
+Caminhos a partir de `app/src/main/java/com/oncheck/app/`:
+
+| Pacote | Conteúdo |
+|---|---|
+| `domain/model` | Modelos puros (`Expense`, `ExpenseCategory`) |
+| `domain/repository` | Interfaces (`ExpenseRepository`, `ReceiptAnalyzer`) |
+| `data/local` | Room: entidades, DAOs, `AppDatabase`, migrations |
+| `data/remote` | Chamadas a serviços externos (IA) |
+| `data/repository` | Implementações dos repositórios |
+| `di` | Módulos Hilt |
+| `ui/screens/<tela>` | `Screen` e `ViewModel` de cada tela |
+| `ui/common`, `ui/navigation`, `ui/theme` | `UiState`, grafo de navegação, tema |
+
+Testes unitários em `app/src/test/java/` (JUnit 4).
+
+## Como escrever código aqui
+
+- **Camadas:** regra de negócio em classes puras do `domain` ou no repositório. O `ViewModel`
+  expõe estado; o composable só desenha e repassa eventos. Nenhuma regra dentro de composable.
+- **ViewModel:** siga `ui/screens/home/HomeViewModel.kt`. Estado em `StateFlow` de `UiState<T>`
+  (de `ui/common/UiState.kt`); trabalho em `viewModelScope.launch`; relance
+  `CancellationException`; converta as outras exceções em `UiState.Error` com mensagem em
+  português.
+- **Repositório:** interface no `domain`, implementação em `data` com `@Inject constructor`.
+  Valide com `require(...)` e mensagem em português. Escritas compostas dentro de
+  `database.withTransaction { }`.
+- **Room:** qualquer mudança em `@Entity` exige quatro coisas: subir `version` em
+  `data/local/AppDatabase.kt`, criar a `Migration`, registrá-la em `di/DatabaseModule.kt` e
+  exportar o schema em `app/schemas/` (a partir de `refactor/modelo-de-dados-sync`). Nunca use
+  `fallbackToDestructiveMigration`.
+- **Dinheiro:** centavos em `Long`, nunca `Double`. A entrada do usuário aceita vírgula decimal.
+  Conversão só por `MoneyFormatter` (a partir de `refactor/modelo-de-dados-sync`).
+- **Datas:** epoch millis em `Long`, convertidas com `java.time` e `ZoneId.systemDefault()`.
+- **Interface:** Jetpack Compose e Material 3. Texto exibido vem de
+  `app/src/main/res/values/strings.xml` (a partir de `refactor/strings-recursos`), nunca de
+  literal dentro de composable. Cores e tipografia só de `MaterialTheme`. Estado coletado com
+  `collectAsStateWithLifecycle()`.
+- **Coroutines:** sem `GlobalScope` e sem `runBlocking` em código de UI ou ViewModel. I/O em
+  `Dispatchers.IO`.
+- **Navegação:** siga o padrão de `ui/navigation/NavGraph.kt`. A partir de
+  `feat/navegacao-inferior`, as rotas são tipadas.
+- **Estilo:** Kotlin oficial: 4 espaços, aspas duplas, vírgula no último argumento, linhas de até
+  120 colunas. Identificadores em inglês; texto para o usuário em português do Brasil.
+  Comentário só para explicar um porquê que o código não mostra.
+- **Dependências:** só as previstas na spec, declaradas em `app/build.gradle.kts` no estilo do
+  arquivo. Prefira AndroidX e Google.
+- **APIs:** não invente. Sem certeza sobre um método ou parâmetro, confira no código-fonte do
+  artefato no cache do Gradle (`~/.gradle/caches/modules-2/files-2.1/`) ou na documentação
+  oficial, e compile antes de concluir.
+
+## Git
+
+- **ZCode:** um branch por feature, com o nome exato do roadmap, criado de `main` atualizada.
+- **Copilot:** o branch que você cria tem o prefixo `copilot/` e o nome é automático. Não tente
+  renomear. O nome do branch do roadmap vai no título do PR.
+- Um commit por issue: Conventional Commits (`feat(escopo): mensagem`), corpo com o motivo e
+  `Refs #n`.
+- Nunca: commit direto na `main`, force push, ou versionar `local.properties`, `.idea/`,
+  `build/`, chaves de API e binários grandes. `local.properties` guarda segredos: não imprima
+  nem copie o conteúdo dele.
+- Para separar mudanças em commits use `git add <arquivo>`. Evite comandos interativos
+  (`git add -i`, `git add -p`, `git rebase -i`).
+- Abra o PR com o template de `.github/pull_request_template.md` preenchido.
+
+## O que não fazer
+
+- Não amplie o escopo. Nada de "já que estava aqui" em código fora da issue.
+- Não reformate arquivos inteiros. O diff contém só o que a issue pede.
+- Não desabilite, pule ou apague teste para o build passar. Teste que não falha quando o código
+  quebra não conta.
+- Não entregue stub, `TODO`, `FIXME` ou dado inventado como se fosse implementação. Se algo ficou
+  de fora, diga no PR.
+- Não mude decisões de arquitetura da seção 2 do roadmap dentro de outra issue.
+
+## Quando travar
+
+- **Erro de ambiente** (SDK, JDK, rede): relate a mensagem exata no PR. Não contorne trocando
+  versões do Gradle, do AGP ou de dependências.
+- **Spec ambígua ou que contradiz o código:** o código real vence. Tome a interpretação mais
+  simples e registre em "Decisões tomadas por conta própria" no PR.
+- **Falta algo que só a pessoa tem** (chave de API, conta em serviço externo, foto de recibo):
+  implemente o que der para testar, isole o resto atrás de uma interface e diga no PR o que falta.
+- **Issue que você não consegue ler** (repositório privado, sem `gh`): diga isso e trabalhe a
+  partir da spec indicada na conversa.
+- **Mesmo erro duas vezes seguidas:** pare e descreva o que tentou.
