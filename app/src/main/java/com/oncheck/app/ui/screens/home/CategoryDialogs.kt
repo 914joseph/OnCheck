@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.oncheck.app.domain.model.CategoryRules
 import com.oncheck.app.domain.model.ExpenseCategory
 
 @Composable
@@ -56,7 +57,10 @@ fun CategoryManagerDialog(
                                         )
                                     }
                                 }
-                                TextButton(onClick = { onEdit(category) }) { Text("Editar") }
+                                TextButton(
+                                    onClick = { onEdit(category) },
+                                    enabled = CategoryRules.canEdit(category),
+                                ) { Text("Editar") }
                                 TextButton(onClick = { onDelete(category) }) { Text("Excluir") }
                             }
                             HorizontalDivider()

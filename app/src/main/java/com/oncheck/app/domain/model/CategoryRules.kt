@@ -22,4 +22,7 @@ object CategoryRules {
     /** Só pode excluir se a categoria existe e não é a única. */
     fun canDelete(categories: List<ExpenseCategory>, deletedId: String): Boolean =
         categories.any { it.id == deletedId } && categories.size > 1
+
+    /** Só pode editar as categorias criadas pelo usuário; as padrão têm o mesmo nome para todos. */
+    fun canEdit(category: ExpenseCategory): Boolean = !category.isDefault
 }

@@ -59,6 +59,7 @@ class ExpenseRepositoryImpl @Inject constructor(
         database.withTransaction {
             val current = categoryDao.findById(id)
                 ?: throw IllegalArgumentException("A categoria não existe mais.")
+            require(CategoryRules.canEdit(current.toDomain())) { "A categoria padrão não pode ser editada." }
             val normalizedLabel = validateCategoryLabel(label, excludingId = id)
             categoryDao.update(current.copy(label = normalizedLabel))
         }

@@ -104,4 +104,16 @@ class CategoryRulesTest {
     fun `canDelete forbids a category that does not exist`() {
         assertFalse(CategoryRules.canDelete(defaultCategories, "NAO_EXISTE"))
     }
+
+    @Test
+    fun `canEdit forbids a default category`() {
+        assertFalse(CategoryRules.canEdit(ExpenseCategory.OUTROS))
+    }
+
+    @Test
+    fun `canEdit allows a category created by the user`() {
+        val custom = ExpenseCategory(id = "custom:1", label = "Mercado")
+
+        assertTrue(CategoryRules.canEdit(custom))
+    }
 }
