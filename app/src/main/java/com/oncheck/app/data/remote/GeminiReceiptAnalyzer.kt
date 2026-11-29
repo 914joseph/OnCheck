@@ -65,7 +65,7 @@ class GeminiReceiptAnalyzer(
     }.getOrThrow()
 
     private companion object {
-        const val MODEL_NAME = "gemini-2.5-flash"
+        const val MODEL_NAME = "gemini-3.5-flash-lite"
         const val RECEIPT_PROMPT = """
             Analise a imagem do recibo ou nota fiscal e extraia os dados com rigor.
             Responda somente com um objeto JSON válido, sem Markdown ou texto adicional,

@@ -42,7 +42,8 @@ só usa algumas pode remover as outras.
 - Gradle 9.6.0, com o JDK do daemon fixado em 25.
 - MVVM, Clean Architecture simplificada, Coroutines, Flow e StateFlow.
 - Hilt para injeção de dependências e Room para persistência local.
-- Google AI Client SDK para Android (`generativeai`), usando `gemini-2.5-flash`.
+- Google AI Client SDK para Android (`generativeai`), usando `gemini-3.5-flash-lite`.
+  O modelo é revisado a cada fase de IA, porque o Google retira modelos.
 - CameraX para suporte à captura de imagens e Coil para carregamento de imagens.
 - Jetpack Navigation Compose.
 
