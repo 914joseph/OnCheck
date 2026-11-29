@@ -29,7 +29,9 @@ $ ./gradlew :app:assembleDebug
 
 ## Para conferir no aparelho
 
-<!-- Caminho de tela e resultado esperado. Escreva "não se aplica" se não houver tela. -->
+<!-- Caminho de tela e resultado esperado. Escreva "não se aplica" se não houver tela.
+     Se houver capturas, cite cada uma pelo caminho em capturas/<branch>/ e diga o que ela mostra.
+     Não anexe imagem. -->
 
 ## Decisões tomadas por conta própria
 

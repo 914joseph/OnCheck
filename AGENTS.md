@@ -61,8 +61,11 @@ O Gradle escolhe o JDK do daemon sozinho, pelo critério em
 
 ## Verificar no emulador (ZCode)
 
-Compilar não é funcionar. Quando a spec pedir conferência na tela, faça você mesmo no emulador e
-anexe a captura no PR. O `adb` não está no PATH; no Git Bash, use o caminho completo:
+Compilar não é funcionar. Quando a spec pedir conferência na tela, faça você mesmo no emulador.
+A captura não vai anexada ao PR: salve-a em `capturas/<branch>/`, na raiz do projeto (com as `/`
+do nome do branch trocadas por `-`). A pasta é local e ignorada pelo Git. No PR, cite o caminho
+de cada arquivo e o que ele mostra. O `adb` não está no PATH; no Git Bash, use o caminho
+completo:
 
 ```shell
 ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
@@ -70,7 +73,8 @@ ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
 "$ADB" wait-for-device    # sem dispositivo: "$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -avd Medium_Phone_API_37.0
 "$ADB" install -r app/build/outputs/apk/debug/app-debug.apk
 "$ADB" shell am start -n com.oncheck.app/.MainActivity
-"$ADB" exec-out screencap -p > "$LOCALAPPDATA/Temp/oncheck-tela.png"
+mkdir -p "capturas/<branch>"
+"$ADB" exec-out screencap -p > "capturas/<branch>/01-descricao.png"
 "$ADB" shell input tap 540 1200      # toque (tela 1080x2400); digitar: input text "abc" (só ASCII)
 "$ADB" logcat -d -s AndroidRuntime:E  # quedas de qualquer app: só conta se "Process:" cita com.oncheck.app
 ```

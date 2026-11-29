@@ -109,8 +109,8 @@ Vamos trabalhar no branch `<branch>` do OnCheck.
    de "Verificação" dela, faça um commit seguindo as convenções e me resuma em 3 linhas o que
    mudou.
 5. Não avance para a próxima tarefa enquanto a anterior não passar na verificação.
-6. Quando a verificação pedir tela, confira você mesmo no emulador, como diz o AGENTS.md, e me
-   mostre a captura.
+6. Quando a verificação pedir tela, confira você mesmo no emulador, como diz o AGENTS.md, e
+   cite no PR o caminho de cada captura.
 7. Ao terminar, rode a verificação final do branch e me entregue: a lista de commits, cada
    comando executado com a última linha da saída, as decisões que tomou por conta própria e o
    que preciso conferir. Só depois do meu ok faça o push, e me entregue o PR aberto ou, sem o
@@ -146,8 +146,8 @@ aprovar, ajustar ou refazer.
 6. Texto novo está em `strings.xml`, e não há regra de negócio dentro de composable.
 7. Nenhum segredo, `local.properties`, `.idea/` ou binário entrou no commit.
 8. Nada foi desabilitado para o build passar: teste, lint, `@Suppress`.
-9. Quando o PR traz captura de tela do emulador, confira a captura contra o que a spec pede.
-   Repita no seu aparelho quando for o caso.
+9. Quando o PR cita capturas de tela do emulador, abra os arquivos em `capturas/<branch>/` e
+   confira contra o que a spec pede. Repita no seu aparelho quando for o caso.
 10. Se o agente repetiu um erro que você já tinha corrigido, vire regra (seção 2, passo 7).
 
 ## 6. Copilot coding agent
@@ -164,7 +164,7 @@ aprovar, ajustar ou refazer.
 
 ## 7. ZCode
 
-- **Onde roda:** no seu computador. Vê arquivos sem commit, compila e testa com o `JAVA_HOME` indicado em `AGENTS.md`, e confere tela no emulador com captura de tela.
+- **Onde roda:** no seu computador. Vê arquivos sem commit, compila e testa com o `JAVA_HOME` indicado em `AGENTS.md`, e confere tela no emulador, guardando as capturas em `capturas/<branch>/`.
 - **O que ele faz melhor:** os branches cujo trabalho já existe no seu computador, os que tocam migration do Room, e tudo em que a verificação depende de aparelho.
 - **Como despachar:** pelo prompt da seção 4, indicando a spec ou a issue. Ele só faz `push` depois do seu ok.
 - **Issues do GitHub:** o repositório é privado. Sem o `gh` CLI, o ZCode não lê as issues que você criar nem abre PRs: ele entrega o link de abrir o PR com o texto pronto para colar. Com o `gh` instalado e autenticado, ele lê a issue, cria labels, milestones e issues a partir das specs, e abre o PR sozinho.
