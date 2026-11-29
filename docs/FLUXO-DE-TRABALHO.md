@@ -21,7 +21,9 @@ enganar o agente, e é por isso que não vale escrever tudo de uma vez.
 
 1. **Escolha** o próximo branch na ordem do roadmap e confira se as dependências já estão na `main`.
 2. **Confira a spec** em `docs/specs/<fase>/<branch>.md`. Se não existir, gere antes de qualquer código.
-3. **Crie as issues**: para M0–M2, rode `python scripts\sync_roadmap_issues.py` para conferir a prévia e `python scripts\sync_roadmap_issues.py --apply` para criar as que faltam. O script cria uma issue por tarefa da spec e prepara labels e milestones necessários. Nas fases seguintes, crie as issues manualmente até a spec da fase estar pronta.
+3. **Crie as issues**: use o formulário "Tarefa para agente" e crie uma issue por tarefa da spec,
+   com a label `agente` e o milestone da fase. Nas fases seguintes, faça o mesmo quando a spec da
+   fase estiver pronta.
 4. **Despache.** Para o Copilot, atribua a issue a `@Copilot` (seção 6). Para o ZCode, mande o prompt (seção 4 e seção 7).
 5. **Revise** com a checklist da seção 5.
 6. **Mergee** com *rebase and merge* e feche as issues.
@@ -166,7 +168,10 @@ aprovar, ajustar ou refazer.
 - **O que ele faz melhor:** os branches cujo trabalho já existe no seu computador, os que tocam migration do Room, e tudo em que a verificação depende de aparelho.
 - **Como despachar:** pelo prompt da seção 4, indicando a spec ou a issue. Ele só faz `push` depois do seu ok.
 - **Issues do GitHub:** o repositório é privado. Sem o `gh` CLI, o ZCode não lê as issues que você criar nem abre PRs: ele entrega o link de abrir o PR com o texto pronto para colar. Com o `gh` instalado e autenticado, ele lê a issue, cria labels, milestones e issues a partir das specs, e abre o PR sozinho.
-- **Sincronizar issues do roadmap:** na raiz do repositório, rode `python scripts\sync_roadmap_issues.py` para pré-visualizar as tarefas de M0–M2. Revise a lista e rode `python scripts\sync_roadmap_issues.py --apply` para criar as issues, labels e milestones ausentes. O comando exige `gh auth login`, pode ser repetido sem duplicar issues, e aceita `--phase M0` (ou M1/M2) para limitar a fase. Ele não cria branches; crie o branch da feature quando começar a trabalhar nela, a partir da `main` atualizada.
+- **Criar issues do roadmap:** use o formulário "Tarefa para agente" na interface do GitHub. Para
+  M0–M2, crie uma issue para cada tarefa das specs, com a label `agente` e o milestone da fase.
+  O script de sincronização mencionado em versões anteriores deste documento não existe; não
+  rode nem o referência em novos procedimentos.
 - **Instalar o `gh`:** `winget install --id GitHub.cli` no terminal e, depois, `gh auth login`.
 
 ## 8. Manter as instruções vivas

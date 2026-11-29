@@ -60,6 +60,7 @@ backend seguro.
 > O projeto utiliza o Google AI Client SDK Android solicitado para esta base.
 > Essa versão do SDK está descontinuada; avalie a migração para uma integração
 > mantida antes de iniciar uma publicação de produção.
+
 ## Documentação
 
 - [`AGENTS.md`](AGENTS.md): regras para os agentes de IA que trabalham no repositório.
