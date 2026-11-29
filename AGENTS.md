@@ -105,6 +105,8 @@ Testes unitários em `app/src/test/java/` (JUnit 4).
 
 - **Camadas:** regra de negócio em classes puras do `domain` ou no repositório. O `ViewModel`
   expõe estado; o composable só desenha e repassa eventos. Nenhuma regra dentro de composable.
+  Chamar uma função pura do `domain`, como `CategoryRules.canDelete`, para decidir o que
+  desenhar pode; conter a regra é que não pode.
 - **ViewModel:** siga `ui/screens/home/HomeViewModel.kt`. Estado em `StateFlow` de `UiState<T>`
   (de `ui/common/UiState.kt`); trabalho em `viewModelScope.launch`; relance
   `CancellationException`; converta as outras exceções em `UiState.Error` com mensagem em

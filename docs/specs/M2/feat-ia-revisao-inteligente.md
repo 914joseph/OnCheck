@@ -145,6 +145,9 @@ livre. A imagem escolhida é um `Uri` que vale só enquanto a tela do scanner ex
   `ActivityResultContracts.PickVisualMedia()`, e o `launch("image/*")` por
   `launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))`. A cópia
   para o cache feita em M2.18 passa a ser obrigatória: o acesso à imagem escolhida expira.
+  No emulador de API 37, o `GetContent("image/*")` atual já abre o Photo Picker do sistema, com
+  dois avisos iniciais, e o app já não declara permissão de armazenamento. A troca para
+  `PickVisualMedia` torna isso explícito e vale para versões antigas.
 - **Critérios de aceitação:**
   - [ ] Escolher uma foto não pede permissão de armazenamento.
   - [ ] O app não declara permissão de armazenamento no manifest.

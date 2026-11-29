@@ -38,9 +38,9 @@ quando a spec traz a interface e a tabela de casos de teste, o agente só implem
 
 | Fase | Copilot sozinho | ZCode com você | Só com você no loop |
 |---|---|---|---|
-| M0 | Nenhum. O ambiente de build do Copilot só passa a existir com `ci/github-actions` na `main`. | Os oito, com o ZCode. Quatro porque o trabalho já existe no seu computador e o Copilot só enxerga o GitHub; os outros quatro para o ambiente dele ficar pronto antes da primeira issue. | `chore/labels-e-milestones`, se você não instalar o `gh` |
+| M0 | Nenhum. O ambiente de build do Copilot só passa a existir com `ci/github-actions` na `main`. | Os nove, com o ZCode. Quatro porque o trabalho já existe no seu computador e o Copilot só enxerga o GitHub; os outros quatro para o ambiente dele ficar pronto antes da primeira issue. `fix/ia/modelo-do-gemini` também: a troca é uma linha, mas a prova é no emulador. | `chore/labels-e-milestones`, se você não instalar o `gh` |
 | M1 | `feat/icone-adaptativo`, `feat/tema-material3`, `refactor/strings-recursos`, `feat/splash-screen` | `feat/navegacao-inferior`, `feat/cadastro-manual-despesa`, `feat/editar-excluir-despesa` | |
-| M2 | | `feat/ia/saida-estruturada`, `feat/ia/ocr-ml-kit`, `feat/ia/pipeline-hibrido`, `feat/ia/revisao-inteligente`, `feat/ia/foto-do-recibo` | `feat/ia/migracao-firebase-ai` (cria o projeto Firebase), `spike/benchmark-extracao` (dataset e execução) |
+| M2 | `feat/ia/revisao-inteligente` (só M2.20 e M2.21) | `feat/ia/saida-estruturada`, `feat/ia/ocr-ml-kit`, `feat/ia/pipeline-hibrido`, `feat/ia/revisao-inteligente` (M2.18 e M2.19), `feat/ia/foto-do-recibo` | `feat/ia/migracao-firebase-ai` (cria o projeto Firebase), `spike/benchmark-extracao` (dataset e execução) |
 | M3 a M8 | Recursos, telas simples, exportação, configurações, estados vazios, acessibilidade, testes com casos já dados, documentação | Tudo que toca migration do Room, navegação e armazenamento de fotos | Contas e login (M4), motor de sync (M4.26), políticas de RLS, exclusão de conta, regras da família (M6.3, M6.14 a M6.16), assinatura e release |
 
 O Copilot só recebe a primeira issue depois que a `main` tiver `AGENTS.md`, as specs e o

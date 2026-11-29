@@ -36,6 +36,8 @@ divergente e deixa a tradução possível. Quanto mais telas existirem, maior a 
   compartilhadas começam com `action_`.
 - Mensagens de erro criadas fora da interface (em repositórios e ViewModels) continuam em Kotlin.
   Elas não têm acesso a recursos, e trocar isso por erros tipados é outra tarefa.
+- Em `HomeScreen`, o título da barra, `Text("OnCheck")`, passa a usar
+  `stringResource(R.string.app_name)`.
 
 ## 4. Tarefas
 

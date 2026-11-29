@@ -3,7 +3,8 @@
 | | |
 |---|---|
 | Fase | M2 · Prioridade P0 · Tamanho M |
-| Depende de | `feat/editar-excluir-despesa` (já na `main`) |
+| Depende de | `feat/editar-excluir-despesa`,
+  `fix/scanner-decodificacao-de-imagem`, `fix/ia/modelo-do-gemini` (já na `main`) |
 | Épico | IA de recibos |
 | Issues | M2.1, M2.2, M2.3, M2.4 |
 | Adequado para | ZCode, com a pessoa no loop. O parser e o prompt são testáveis sem aparelho; a chamada real à IA só se comprova no aparelho. |
@@ -19,6 +20,9 @@ O analisador atual lê o JSON à mão com `org.json`: uma chave a mais ou um nú
 derruba a análise. O prompt só cita as seis categorias padrão, então uma despesa numa categoria
 personalizada cai sempre em "Outros". E nada diz ao usuário qual campo veio duvidoso. Este branch
 corrige os três sem mudar de SDK, que é o branch seguinte.
+A leitura no aparelho depende de dois consertos de M0: o scanner da `main` não abre imagem na API
+37 (`fix/scanner-decodificacao-de-imagem`) e o `gemini-2.5-flash` responde 404 para chave nova
+(`fix/ia/modelo-do-gemini`).
 
 **Leia antes de começar**
 
@@ -120,6 +124,9 @@ constante fixa. `ExtractedReceiptData` tem `merchantName`, `amountCents`, `date`
   4. `ScannerViewModel` recebe `ExpenseRepository` no construtor e obtém as categorias com
      `repository.observeCategories().first()`, antes de chamar o analisador. Se a lista vier
      vazia, usa `ExpenseCategory.DEFAULT_CATEGORIES`.
+     O usuário pode ter excluído categorias padrão, então o prompt lista só as que existem.
+     Resposta fora da lista cai em "Outros", se ele existir, senão na primeira da lista: é o que
+     `ReviewExpenseViewModel` já faz hoje.
 - **Critérios de aceitação:**
   - [ ] Com uma categoria personalizada chamada "Pet", a nota de um pet shop é sugerida como
     "Pet".
