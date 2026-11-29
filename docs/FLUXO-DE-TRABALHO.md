@@ -136,7 +136,7 @@ aprovar, ajustar ou refazer.
 
 ## 5. Checklist de revisão de um PR feito por IA
 
-1. O PR cita a issue e a spec, e cada critério de aceitação foi atendido, um por um.
+1. O PR cita as issues do branch e a spec, e cada critério de aceitação foi atendido, um por um.
 2. Os comandos de verificação aparecem com a saída real, e não "deveria funcionar".
 3. O diff contém só arquivos do escopo. Conferir com `git diff --stat main...HEAD`.
 4. Os testes novos são reais: quebre a implementação de propósito e veja o teste falhar.

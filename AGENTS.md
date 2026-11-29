@@ -137,8 +137,10 @@ Testes unitários em `app/src/test/java/` (JUnit 4).
 - **ZCode:** um branch por feature, com o nome exato do roadmap, criado de `main` atualizada.
 - **Copilot:** o branch que você cria tem o prefixo `copilot/` e o nome é automático. Não tente
   renomear. O nome do branch do roadmap vai no título do PR.
-- Um commit por issue: Conventional Commits (`feat(escopo): mensagem`), corpo com o motivo e
-  `Refs #n`.
+- Um commit por passo lógico, como em "Commits sugeridos" da spec: Conventional Commits
+  (`feat(escopo): mensagem`), corpo com o motivo e `Refs #n` da issue.
+- Um PR por branch, cobrindo todas as issues do branch: `Closes` de cada uma e título com os
+  códigos das issues e o tema (igual ao título da issue, quando o branch tem uma só).
 - Nunca: commit direto na `main`, force push, ou versionar `local.properties`, `.idea/`,
   `build/`, chaves de API e binários grandes. `local.properties` guarda segredos: não imprima
   nem copie o conteúdo dele.

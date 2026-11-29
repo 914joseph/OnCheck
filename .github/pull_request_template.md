@@ -1,10 +1,11 @@
 <!-- Preencha tudo. Quem revisa confia no que está escrito aqui. Apague os comentários. -->
 
+<!-- Um "Closes #n" para cada issue do branch. -->
 Closes #
 
 - **Branch da spec:** ``
 - **Spec:** `docs/specs/`
-- **Issues:** #
+- **Issues:** # <!-- todas as issues do branch -->
 
 ## O que mudou
 
@@ -43,7 +44,7 @@ $ ./gradlew :app:assembleDebug
 
 - [ ] Compila, os testes passam e o lint não tem erro novo
 - [ ] Toda lógica nova tem teste que falha se ela quebrar
-- [ ] O diff contém só o que a issue pede
+- [ ] O diff contém só o que as issues pedem
 - [ ] Textos novos estão em `strings.xml`; nenhuma regra de negócio dentro de composable
 - [ ] Mudança em entidade Room veio com versão, migration, schema e teste
 - [ ] Sem segredo, `local.properties`, `.idea/`, binário ou `TODO` novo

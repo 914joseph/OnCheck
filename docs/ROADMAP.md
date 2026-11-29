@@ -296,9 +296,10 @@ categoria personalizada caía sempre em "Outros".
 Closes #42
 ```
 
-**PRs:** um PR por branch, título igual ao da issue, com `Closes #n`. O corpo traz o quê, o
-porquê, como testar e capturas de tela antes e depois. Merge com *rebase and merge* para manter
-o histórico linear. Meta: abaixo de ~600 linhas por PR.
+**PRs:** um PR por branch, cobrindo todas as issues do branch. O título traz os códigos das
+issues e o tema (igual ao título da issue, quando o branch tem uma só), com `Closes #n` de cada
+uma. O corpo traz o quê, o porquê, como testar e capturas de tela antes e depois. Merge com
+*rebase and merge* para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
 
 **Issues:** título no imperativo, com Contexto, Escopo, Fora do escopo e Critérios de aceitação.
 Épico é uma issue-mãe com o checklist das filhas.
