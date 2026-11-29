@@ -1,0 +1,954 @@
+# Roadmap do OnCheck
+
+**Versão:** 1.3 · **Data:** 28/11/2026
+**Objetivo:** levar o OnCheck (leitura de recibos com IA + controle de despesas) até um app
+completo para a inscrição na VibeDroid, construído em **branch → PR → issues** por feature.
+
+> **Histórico:** a 1.3 restringiu os agentes a GitHub Copilot e ZCode, com verificação em
+> emulador feita pelo ZCode, e registrou que o Copilot não cria issues e nomeia os próprios
+> branches com o prefixo `copilot/`. A 1.2 adaptou o plano para o desenvolvimento ser feito por
+> agentes de IA: um branch inicial com as instruções para agentes, specs de M0 a M2, a correção
+> do scanner separada em branch próprio e o benchmark depois do pipeline. A 1.1 definiu o
+> backend como Supabase (seção 2.2). A 1.0 era a proposta inicial, com NeonDB como hipótese.
+
+> Não há informação pública indexada sobre os critérios de avaliação da VibeDroid. Este plano
+> segue o que costuma ser avaliado em seleções Android: histórico de commits legível, PRs
+> pequenos com issue vinculada, testes, CI e README com demo. Se você tiver o edital, vale
+> conferir os critérios contra este documento.
+
+## Como ler
+
+| Termo | Significado |
+|---|---|
+| **Fase (M0–M8)** | Agrupamento de trabalho. Vira um *milestone* no GitHub. |
+| **Branch** | Uma feature pequena e revisável. Vira um PR para `main`. |
+| **Issue (`M2.3`)** | Uma tarefa com critérios de aceitação. Os códigos são referências deste documento; no GitHub passam a ser `#n`. |
+| **Spec** | O detalhamento de um branch para o agente que vai executá-lo: arquivos, passos, critérios de aceitação e verificação. Fica em `docs/specs/<fase>/<branch>.md`. |
+| **Épico** | Issue-mãe com o checklist das issues de um grupo. Não tem branch próprio; as sub-features são os branches `feat/<épico>/<sub-feature>`. |
+| **P0 / P1 / P2** | P0 indispensável · P1 alto impacto · P2 diferencial. |
+| **P / M / G** | Tamanho relativo do branch (pequeno / médio / grande). Não é estimativa de prazo. |
+
+Os branches estão listados em ordem de execução dentro de cada fase. Se o prazo apertar,
+corte de baixo para cima dentro de cada fase (os P2 primeiro).
+
+**Quem executa é um agente de IA.** As regras que valem para todo agente estão em `AGENTS.md`.
+Os branches de M0 a M2 têm spec em `docs/specs/<fase>/<branch>.md`, com as `/` do nome do
+branch trocadas por `-`. O processo para despachar trabalho, revisar e manter as instruções está
+em `docs/FLUXO-DE-TRABALHO.md`. Os branches de M3 em diante ganham spec na véspera de começar.
+
+---
+
+## 1. Onde estamos hoje
+
+Base: commit `b951a93` (`main`) + trabalho não commitado no working tree.
+
+**O que já funciona**
+
+- Fluxo completo Home → Escanear (CameraX ou galeria) → Gemini 2.5 Flash → Revisão → salvar no Room.
+- MVVM + Hilt + Navigation Compose + Material 3; Room v2 com `expenses` e `categories`.
+- Categorias padrão e personalizadas (criar, renomear, excluir com realocação). Já escrito,
+  **ainda não commitado**.
+
+**Lacunas encontradas no código** (motivam M0 e M1)
+
+1. Sem CRUD de despesa: `ExpenseDao` só tem `observeAll` e `insert`. Não dá para editar,
+   excluir nem cadastrar sem escanear.
+2. Sem diretório `res/`: nenhum `strings.xml`, tema próprio ou ícone. O manifest usa
+   `android:label="OnCheck"` e `Theme.Material.Light.NoActionBar`, então o app é sempre claro.
+3. IA frágil: JSON lido à mão com `org.json`; o prompt só conhece as 6 categorias padrão, então
+   uma despesa em categoria personalizada cai sempre em "Outros"; a chave da API vai no APK via
+   `BuildConfig`; o SDK `generativeai` está descontinuado.
+4. Modelo de dados não pronto para nuvem: `id` por autoincremento local, `amount: Double`, sem
+   `ownerId`, `updatedAt` ou `deletedAt`.
+5. Sem CI, sem templates de PR/issue e schemas do Room não exportados (`exportSchema = false`),
+   o que impede testar migrations.
+6. `.idea/` inteiro está no index (13 arquivos) e não deveria ser versionado. Além disso, o
+   working tree mistura quatro mudanças sem commit: o upgrade da toolchain, as categorias, uma
+   correção de decodificação de imagem no scanner e a própria `.idea/`. Cada uma vai para um
+   branch separado em M0.
+7. README defasado: cita AGP 9.3.1 e JDK 17. O working tree tem AGP 9.5.3, Gradle 9.6.0,
+   `compileSdk` 37 e critério de daemon JVM para JDK 25 (`gradle/gradle-daemon-jvm.properties`).
+8. Nada no repositório orienta um agente de IA: sem `AGENTS.md`, sem spec por branch. E, no
+   terminal desta máquina, `java` não está no PATH, o que impede um agente de compilar e testar
+   sem saber onde está o JDK.
+
+---
+
+## 2. Três decisões antes de codar
+
+### 2.1 IA: Gemini direto × OCR + LLM
+
+| Critério | A — Gemini direto (atual) | B — OCR local + LLM | Híbrido (recomendado) |
+|---|---|---|---|
+| Nota amassada, escura ou torta | Melhor: o modelo vê layout, negrito e posição do "TOTAL" | Pior: se o OCR errar, o LLM formata texto corrompido ou devolve um valor plausível inventado | Igual a A, a imagem continua indo para o modelo |
+| Auditoria do que foi lido | Caixa-preta | Texto bruto visível | Texto bruto visível e validação cruzada |
+| Sem internet | Não funciona | OCR sim, LLM não | OCR + parser heurístico, com aviso |
+| Custo por nota | Imagem + texto | Só texto | Imagem + texto (próximo de A) |
+| Privacidade | A imagem sai do aparelho | Só o texto sai | A imagem sai (dá para ter um modo "só texto") |
+| Complexidade | Baixa, já pronta | Média | Média-alta |
+
+**Recomendação: híbrido, construído por cima do que já existe.**
+
+```text
+Imagem ─► OCR no aparelho (ML Kit) ─► texto bruto + blocos
+                                        │
+                 com internet          │            sem internet
+                       ▼               │                 ▼
+        Gemini (imagem + texto, JSON Schema)     Parser heurístico
+                       │               │            (moeda, data, "TOTAL")
+                       └──────► Validador local ◄──┘
+                          (valor e data batem com o texto do OCR?)
+                                        │
+                                        ▼
+                 dados + confiança por campo ─► tela de revisão
+```
+
+- **Por que não só A:** a abordagem atual não tem como conferir o que o modelo leu, não funciona
+  offline e manda a imagem para fora em qualquer situação.
+- **Por que não só B:** em nota amassada o OCR é o elo fraco. Sem a imagem, o modelo perde o
+  contexto que ajuda a decidir qual número é o total.
+- **O que o híbrido ganha:** verificação independente do valor (o total precisa aparecer no
+  texto do OCR), fallback offline, e o "texto lido" exibido ao usuário na revisão.
+
+**Validar com dados antes de fechar o desenho.** O spike `spike/benchmark-extracao` (M2.15 a
+M2.17) roda 20 a 30 notas reais nos três modos e mede acerto por campo e latência. Ele só roda
+depois de `feat/ia/pipeline-hibrido`, que é quem implementa os três modos. Enviar imagem e texto
+juntos ao modelo é uma hipótese: se o híbrido não ganhar de A, o OCR fica só como validação e
+fallback offline.
+
+Melhorias que valem em qualquer abordagem:
+
+- Parse tipado e tolerante com `kotlinx.serialization` (`feat/ia/saida-estruturada`) e saída
+  garantida por JSON Schema (`feat/ia/migracao-firebase-ai`).
+- Prompt dinâmico com as categorias do usuário (`feat/ia/saida-estruturada`).
+- Confiança por campo, para destacar o que precisa de atenção na revisão.
+
+### 2.2 Contas: qual backend usar
+
+O banco não era requisito, então comparei as quatro opções pelo que o projeto precisa: contas
+com e-mail e Google, um modelo relacional para a família, fotos de recibo na nuvem,
+sincronização incremental com o Room e um plano gratuito sem cartão de crédito.
+
+| Necessidade | Firebase | Supabase | NeonDB | MongoDB |
+|---|---|---|---|---|
+| E-mail e senha + login nativo com Google | Sim, SDK oficial | Sim, SDK Kotlin com Credential Manager | Parcial, sem SDK Kotlin | Só com backend próprio |
+| Modelo relacional para a família | Fraco: Firestore é orientado a documentos | Sim: Postgres | Sim: Postgres | Fraco |
+| Autorização declarativa | Security Rules | RLS em SQL | RLS | Só com backend próprio |
+| Sync incremental com o Room | Ruim: o SDK tem o próprio cache offline, que duplica o Room | Bom: filtro por `updated_at` com RLS | Bom | Só com backend próprio |
+| Fotos na nuvem | **Só no plano Blaze, com cartão** | Sim, 1 GB incluso | Não verificado | Só com backend próprio |
+| Lógica no servidor | **Só no plano Blaze, com cartão** | Edge Functions incluso | Não verificado | Só com backend próprio |
+| Enviar push | FCM grátis; o envio exige Functions (Blaze) | FCM grátis; o envio por Edge Function | Só com backend próprio | Só com backend próprio |
+| SDK Android | Oficial | Da comunidade, em transição para oficial | Não existe, só HTTP | SDK mobile descontinuado |
+| Pausa por inatividade | Nenhuma documentada | Sim, após 7 dias | Não verificado | Não verificado |
+
+**Decisão: Supabase para dados, contas, fotos e tempo real.**
+
+1. **O modelo da família é relacional.** Soma das cotas igual ao total, um ciclo por
+   competência, permissão por membro: isso é chave estrangeira, restrição e transação, que o
+   Postgres dá de fábrica. No Firestore vira código no cliente ou Cloud Function.
+2. **Fotos e lógica no servidor custam cartão no Firebase.** O Cloud Storage passou a exigir o
+   plano Blaze em outubro de 2025 e o Cloud Functions sempre exigiu. O projeto depende dos dois
+   (comprovantes da família, geração de ciclos recorrentes). O Supabase inclui os dois no plano
+   gratuito, sem cartão.
+3. **A sincronização com o Room fica simples.** Uma consulta por tabela com `updated_at` maior
+   que a da última sincronização, e o RLS já restringe o resultado ao que o usuário pode ver,
+   incluindo os dados da família.
+4. **O SDK Kotlin cobre o projeto.** Módulos de Auth, PostgREST, Storage, Realtime e Functions;
+   `minSdk` 26, igual ao do app; login com Google por token nativo
+   (`supabase.auth.signInWith(IDToken)`).
+
+```text
+App Android ──► SDK Kotlin (Auth · PostgREST · Storage · Realtime) ──► Supabase (Postgres + RLS)
+      │
+      ├──► Firebase AI Logic ──► Gemini   (sem a chave no APK)
+      └──► FCM                     (push da família, fase 3)
+```
+
+**O Firebase fica em dois papéis**, porque são produtos do Google que não exigem cartão:
+
+- **Gemini sem chave no APK:** Firebase AI Logic, no free tier do Gemini Developer API.
+- **Push da família:** FCM, quando a fase 3 da família chegar.
+
+**Riscos e como o plano trata cada um:**
+
+| Risco | Mitigação |
+|---|---|
+| O projeto gratuito pausa após 7 dias sem atividade | Action semanal que faz ping no projeto (M4.6) e restauração pelo painel antes da entrega. Pausado ou não, o app é offline-first e continua utilizável com os dados locais. |
+| Limite de 2 e-mails por hora com o provedor embutido (confirmação de e-mail, redefinição de senha) | Desligar a confirmação de e-mail para a demo ou configurar SMTP próprio (M4.16). |
+| O SDK Kotlin é da comunidade | O app não fala com ele diretamente: passa por interfaces próprias, com fakes nos testes (M4.7). O repositório anunciou a transição para oficial; os nomes de pacote podem mudar nesse processo. |
+| Duas plataformas para configurar | O Firebase fica reduzido ao `google-services.json` e a uma dependência. |
+
+Para o Firebase não encontrei política de pausa documentada, mas os termos reservam à empresa o
+direito de agir sobre projetos inativos no plano gratuito (não verifiquei o prazo). Em nenhum
+dos dois conte com o backend no ar como garantia: a defesa é o app ser offline-first.
+
+A prova de conceito descartável `spike/contas-prova-de-conceito` valida o caminho inteiro antes
+de qualquer branch do épico.
+
+**Por que os outros ficaram de fora.** O Atlas Device SDK do MongoDB, que sincronizava o banco
+com o app, foi descontinuado em setembro de 2024 e removido em 30 de setembro de 2025; sobraria
+escrever um backend próprio. O NeonDB tem Postgres e um Data API com RLS, mas não tem SDK
+Kotlin, não tem armazenamento de fotos confirmado na documentação consultada, e o Realtime
+depende de um backend próprio para autorizar as leituras.
+
+### 2.3 Família: opinião e modelo proposto
+
+**Opinião.** É a feature mais ambiciosa do projeto e o maior diferencial: "escanear a nota e
+dividir com quem divide a casa com você" conecta os dois pilares do app. A tela de revisão deve
+ter um botão **"Dividir com a família"** já com o total extraído pela IA. Em troca, é também o
+épico de maior risco, porque junta vários usuários, sincronização, permissões e notificações.
+Por isso o plano divide em três fases de entrega.
+
+**Ajustes que sugiro no formato atual:**
+
+1. **Separar três dimensões independentes**, em vez de dois modos fechados. Elas se combinam e
+   evitam explosão de casos:
+   - *Recorrência:* única ou mensal.
+   - *Quem registra o pagamento:* um paga por todos, ou cada um registra a sua parte.
+   - *Quem pode registrar* (só quando é recorrente e "um paga por todos"): só o criador, todos
+     os membros, ou membros específicos.
+2. **Renomear "Rodízio".** Como descrito, não há rotação: uma pessoa registra para todos.
+   Sugiro "Um paga por todos" e "Cada um paga a sua". Se a ideia for o pagador mudar a cada
+   período (rodízio de verdade), isso é um quarto ajuste e combina bem com despesas
+   recorrentes. Ficou como P2 em `feat/familia/pagador-rotativo`.
+3. **Criar o conceito de ciclo para despesas recorrentes.** O prazo e o status pertencem ao
+   ciclo (competência), não à despesa. "Aluguel" é a despesa; "aluguel de dezembro" é o ciclo
+   que vence no dia 10. Toda despesa tem ao menos um ciclo, o que deixa prazo e notificação
+   iguais nos dois modos.
+
+```mermaid
+erDiagram
+    family ||--o{ family_member : tem
+    family ||--o{ family_invite : emite
+    family ||--o{ shared_expense : possui
+    shared_expense ||--o{ shared_expense_cycle : gera
+    shared_expense_cycle ||--o{ share : divide
+    shared_expense_cycle ||--o{ payment : recebe
+```
+
+| Entidade | Papel |
+|---|---|
+| `family` | Nome, foto, criador. Um usuário pode estar em várias famílias. |
+| `family_member` | Usuário + papel (`DONO`, `ADMIN`, `MEMBRO`) + situação. |
+| `family_invite` | Código com expiração. |
+| `shared_expense` | Título, valor, recorrência, modo de registro, permissões, forma de divisão. |
+| `shared_expense_cycle` | Competência, prazo e status (`ABERTA`, `ATRASADA`, `PAGA`). |
+| `share` | A cota de cada membro no ciclo e sua situação. |
+| `payment` | Quem pagou, quanto, quando e o comprovante. |
+
+**Os dois fluxos nesse modelo:**
+
+- *Um paga por todos:* um membro registra o pagamento. O app divide em cotas (igual por
+  padrão, com ajuste) e avisa os demais ("sua parte: R$ X, vence em DD/MM").
+- *Cada um paga a sua:* o criador define valor por pessoa e prazo. Cada membro anexa a
+  foto ou nota do pagamento e o app mostra "3 de 5 pagaram".
+
+**Casos de borda a decidir em issue própria** (não deixar para a hora de codar): membro que sai
+com cotas pendentes; membro que entra no meio de um ciclo; dois membros registrando o mesmo
+ciclo offline; edição de pagamento já confirmado; exclusão sempre lógica, com histórico.
+
+**Notificações "pelo dispositivo":** notificações locais resolvem prazos, porque o aparelho
+conhece os vencimentos depois do sync. Eventos sociais (convite, pagamento de outro membro)
+chegam pelo sync quando o app abre e abastecem o centro de notificações. Push via FCM fica
+para a fase 3.
+
+**Fases de entrega da família:**
+
+| Fase | Entrega |
+|---|---|
+| 1 | Despesas únicas nos dois modos, divisão igual ou por valores, prazo, comprovantes, notificações locais |
+| 2 | Recorrência com ciclos e permissões de registro |
+| 3 | Push, saldos e acertos, confirmação de pagamento, pagador rotativo |
+
+### 2.4 Notas rápidas sobre as demais ideias
+
+| Ideia | Recomendação |
+|---|---|
+| GPS na despesa | Duas opções no cadastro: "usar localização atual" e "buscar endereço". `Geocoder` e intent `geo:` resolvem sem chave de API nem SDK de mapa. Escolher um ponto no mapa fica para uma v2. |
+| Tela de configurações | Dentro do Perfil, com ícone de engrenagem. Tema (Sistema / Claro / Escuro) salvo em DataStore. |
+| Splash screen | `core-splashscreen` com o logo. Depende do ícone. |
+| Ícone | Adaptativo com camada monocromática (ícones temáticos). Depende de você enviar o logo. |
+| Bottom navigation | Três abas (**Despesas**, **Família**, **Perfil**) mais botão central de **escanear**. Configurações dentro do Perfil. |
+| Compartilhar por link | Precisa de conta e backend: link com token e validade, tela de visualização, "importar para minhas despesas". |
+| Centro de notificações | Sino no canto superior direito, lista por tipo, "Limpar tudo". Foco no que pede ação (convites, prazos, atividade da família); confirmações das próprias ações ficam em Snackbar. |
+| Dashboard | Total do mês, gráfico por categoria em Compose Canvas (sem biblioteca) e lista agrupada por dia, com navegação entre meses. |
+
+---
+
+## 3. Convenções de Git e GitHub
+
+Resumo para pessoas. O que os agentes seguem está em `AGENTS.md`; se os dois divergirem, o
+`AGENTS.md` vence e este resumo precisa ser corrigido.
+
+**Branches:** `<tipo>/<nome>` em PT-BR, kebab-case. Tipos: `feat`, `fix`, `refactor`, `test`,
+`chore`, `docs`, `ci`, `spike`. Sub-feature de épico: `feat/<épico>/<sub-feature>`.
+O épico é uma issue, não um branch. Este é o nome que o ZCode usa. O Copilot cria o branch dele
+com o prefixo `copilot/` e nome automático: nesse caso, o nome do roadmap vai no título do PR.
+
+**Commits:** Conventional Commits, um passo lógico por commit, com o motivo no corpo.
+
+```text
+feat(ia): enviar categorias do usuário no prompt do Gemini
+
+O modelo só conhecia as 6 categorias padrão, então uma despesa em uma
+categoria personalizada caía sempre em "Outros".
+
+Closes #42
+```
+
+**PRs:** um PR por branch, título igual ao da issue, com `Closes #n`. O corpo traz o quê, o
+porquê, como testar e capturas de tela antes e depois. Merge com *rebase and merge* para manter
+o histórico linear. Meta: abaixo de ~600 linhas por PR.
+
+**Issues:** título no imperativo, com Contexto, Escopo, Fora do escopo e Critérios de aceitação.
+Épico é uma issue-mãe com o checklist das filhas.
+
+**Labels** (cores e descrições na spec `chore/labels-e-milestones`): `tipo: feature`, `tipo: bug`,
+`tipo: chore`, `tipo: refactor`, `tipo: teste`, `tipo: docs`, `tipo: spike` ·
+`prioridade: alta`, `prioridade: baixa` · `agente` · `épico: ia`, `épico: contas`,
+`épico: família`, `épico: notificações`, `épico: configurações`.
+
+**Regras de bolso:**
+
+- `main` compila sempre. Nada de commit direto.
+- Sub-feature entra na `main` assim que pronta, mesmo que a tela ainda não apareça para o
+  usuário. Dados e repositório podem entrar antes da UI.
+- Sub-branch empilhado só se um branch passar de ~800 linhas. Aí vira uma sequência de dois
+  PRs, o segundo partindo do primeiro.
+- Cada PR já vem com os testes daquela feature. Os branches de M8 fecham a cobertura do que
+  ficar para trás.
+- PRs pequenos e bem escritos valem mais que PRs em quantidade. Não divida por dividir.
+
+---
+
+## 4. Visão geral do roadmap
+
+| Fase | Milestone | Branches |
+|---|---|---|
+| M0 | Fundação e organização | `docs/instrucoes-para-agentes` · `chore/upgrade-toolchain` · `feat/categorias-personalizadas` · `fix/scanner-decodificacao-de-imagem` · `chore/limpeza-repositorio` · `ci/github-actions` · `chore/labels-e-milestones` · `refactor/modelo-de-dados-sync` |
+| M1 | Estrutura do app | `feat/icone-adaptativo` · `feat/tema-material3` · `refactor/strings-recursos` · `feat/splash-screen` · `feat/navegacao-inferior` · `feat/cadastro-manual-despesa` · `feat/editar-excluir-despesa` |
+| M2 | IA de recibos (prioridade máxima) | `feat/ia/saida-estruturada` · `feat/ia/migracao-firebase-ai` · `feat/ia/ocr-ml-kit` · `feat/ia/pipeline-hibrido` · `spike/benchmark-extracao` · `feat/ia/revisao-inteligente` · `feat/ia/foto-do-recibo` |
+| M3 | Despesas e dashboard | `feat/dashboard-home` · `feat/gps-localizacao` · `feat/busca-e-filtros` · `feat/exportar-csv` |
+| M4 | Contas, modo visitante e sincronização | `spike/contas-prova-de-conceito` · `feat/contas/schema-remoto` · `feat/contas/cliente-supabase` · `feat/contas/modo-visitante` · `feat/contas/cadastro-email-senha` · `feat/contas/login-google` · `feat/contas/perfil` · `feat/contas/gerenciar-conta` · `feat/contas/sincronizacao` · `feat/contas/migrar-dados-visitante` · `feat/contas/recuperar-senha` |
+| M5 | Central de notificações | `feat/notificacoes/centro` · `feat/notificacoes/canais-e-permissoes` |
+| M6 | Família | `feat/familia/modelo-de-dados` · `feat/familia/criar-gerenciar` · `feat/familia/convites` · `feat/familia/tela-familia` · `feat/familia/despesa-um-paga-por-todos` · `feat/familia/comprovantes-nuvem` · `feat/familia/despesa-cada-um-registra` · `feat/familia/prazos-notificacoes` · `feat/familia/recorrencia` |
+| M7 | Compartilhamento e configurações | `feat/compartilhar-nota-link` · `feat/compartilhar-imagem` · `feat/configuracoes/tema` · `feat/configuracoes/tela` |
+| M8 | Qualidade e release | `test/viewmodels-e-repositorios` · `test/ui-compose` · `feat/onboarding` · `feat/empty-states-polimento` · `feat/acessibilidade` · `chore/release` · `docs/readme-demo` |
+
+**Épicos (issues-mãe):** IA de recibos (M2), Contas e sincronização (M4), Central de
+notificações (M5), Família (M6), Configurações (M7).
+
+`feat/configuracoes/tema` pode ser puxado para logo após M1 se você quiser o seletor
+claro/escuro mais cedo.
+
+---
+
+## 5. Detalhamento por branch
+
+Formato de cada issue: o que fazer e, em *Aceita*, o critério de pronto.
+
+Os branches de M0 a M2 têm spec em `docs/specs/<fase>/<branch>.md`, com as `/` do nome do
+branch trocadas por `-`. A spec é a versão detalhada destas issues para o agente: arquivos,
+passos, tabelas de casos de teste e comandos de verificação. Os demais ganham spec na véspera.
+
+### M0 — Fundação e organização
+
+#### `docs/instrucoes-para-agentes` — Instruções para agentes
+P0 · P · sem dependência · **o primeiro branch do projeto**
+
+- M0.1 — Conferir `AGENTS.md` e as specs contra o código: cada caminho citado existe e os três
+  comandos do `AGENTS.md` rodam no terminal.
+- M0.2 — Commitar `AGENTS.md`, o arquivo que o Copilot lê (`.github/copilot-instructions.md`) e
+  os templates de issue e PR. *Aceita:* o formulário "Tarefa para agente" e o template de PR
+  aparecem no GitHub.
+- M0.3 — Commitar `docs/` (roadmap, fluxo de trabalho, modelo de spec e as specs de M0 a M2) e
+  linkar no README.
+
+#### `chore/upgrade-toolchain` — Atualização da toolchain
+P0 · P · depende de `docs/instrucoes-para-agentes`
+
+- M0.4 — Commitar o que já está no working tree: AGP 9.3.1 → 9.5.3, Gradle 9.5.0 → 9.6.0,
+  `compileSdk` 36 → 37 e o critério de JDK 25 para o daemon
+  (`./gradlew updateDaemonJvm --jvm-version=25`). *Aceita:* `assembleDebug` e `testDebugUnitTest`
+  passam; nenhuma mudança de feature vai junto.
+- M0.5 — Atualizar o README (AGP 9.5.3, Gradle 9.6.0, JDK do daemon, `compileSdk` 37). *Aceita:*
+  as versões do README batem com os arquivos Gradle.
+
+#### `feat/categorias-personalizadas` — Categorias de despesas
+P0 · M · depende de `chore/upgrade-toolchain`
+
+- M0.6 — Dados: `CategoryEntity`, `CategoryDao`, `AppDatabase` v2 (`MIGRATION_1_2` e seed das 6
+  padrão), `ExpenseEntity.categoryId`. *Aceita:* banco da v1 migra sem perder despesas;
+  instalação nova já tem as categorias padrão.
+- M0.7 — Regras em classe pura (`CategoryRules`): normalizar e validar rótulo, escolher a
+  categoria de destino na exclusão. *Aceita:* repositório e tela usam a mesma regra.
+- M0.8 — UI: diálogo de gerenciamento, diálogo de criar e editar, confirmação de exclusão
+  mostrando a categoria de destino. *Aceita:* as mensagens de erro do repositório aparecem no
+  diálogo.
+- M0.9 — `CategoryRulesTest`: rótulo com espaços, vazio, com 41 caracteres, duplicado e válido.
+
+#### `fix/scanner-decodificacao-de-imagem` — Decodificação de imagem do scanner
+P1 · P · depende de `feat/categorias-personalizadas`
+
+- M0.10 — Commitar a correção já escrita: câmera e galeria passam por um caminho único,
+  `ImageDecoder` respeita a rotação da foto, executor principal no lugar de thread manual e erros
+  com mensagem. *Aceita:* foto em pé e de lado chegam à revisão na orientação certa.
+- M0.11 — Conferir o caminho de API 26 e 27 (`BitmapFactory`), que não aplica rotação. *Aceita:*
+  limitação registrada no PR.
+
+#### `chore/limpeza-repositorio` — Limpeza do repositório
+P0 · P
+
+- M0.12 — Ignorar `.idea/` e arquivos de assinatura (`*.jks`, `*.keystore`,
+  `keystore.properties`) no `.gitignore`. *Aceita:* `git status` fica limpo depois de abrir o
+  projeto no Android Studio.
+- M0.13 — `.editorconfig` com o estilo do projeto: 4 espaços em Kotlin, UTF-8, 120 colunas.
+
+#### `ci/github-actions` — Integração contínua
+P0 · P (M0.16 é P2) · depende de `chore/limpeza-repositorio`
+
+- M0.14 — Workflow em PR e push na `main`: `assembleDebug`, `testDebugUnitTest` e `lintDebug`,
+  com cache do Gradle e publicação de relatórios quando falha. *Aceita:* badge no README; PR com
+  CI vermelho não é mergeado.
+- M0.15 — `copilot-setup-steps.yml`: JDK, Android SDK e cache para o Copilot coding agent
+  compilar e testar no ambiente dele. *Aceita:* rodou com sucesso pela aba Actions.
+- M0.16 — Lint de Kotlin (ktlint) no CI, em modo informativo no início. P2
+
+#### `chore/labels-e-milestones` — Labels e milestones no GitHub
+P1 · P · **feito pela pessoa na interface do GitHub, ou pelo ZCode com o `gh` instalado** · depende de `ci/github-actions`
+
+- M0.17 — Labels, milestones M0 a M8, proteção da `main` (exigir PR e CI) e issues de M0 a partir
+  das specs.
+
+#### `refactor/modelo-de-dados-sync` — Modelo de dados pronto para sincronização
+P0 · G · depende de `feat/categorias-personalizadas`
+
+- M0.18 — `MoneyFormatter`: formatar centavos, converter a entrada do usuário e converter o valor
+  vindo da IA, com testes.
+- M0.19 — Exportar schemas do Room em `app/schemas` (o da v1 gerado a partir do commit `b951a93`)
+  e testar `MIGRATION_1_2` com `MigrationTestHelper`.
+- M0.20 — `Expense.id` de `Long` autoincremento para `String` UUID; `amount: Double` para
+  `amountCents: Long`; migration 2 → 3 com teste.
+- M0.21 — Colunas de sincronização: `ownerId`, `createdAt`, `updatedAt`, `deletedAt` e
+  `syncStatus`, com índice e migration 3 → 4 com teste.
+
+### M1 — Estrutura do app
+
+#### `feat/icone-adaptativo` — Ícone do app
+P0 · P · o logo definitivo é bem-vindo; a spec traz um provisório para não travar
+
+- M1.1 — Ícone adaptativo (`mipmap-anydpi-v26`, primeiro plano e fundo vetoriais). O `minSdk` 26
+  dispensa PNGs legados. *Aceita:* ícone correto no launcher e em fundos claros e escuros.
+- M1.2 — Camada monocromática para ícones temáticos (Android 13+).
+- M1.3 — Ícone pequeno de notificação (branco sobre transparente) e `android:roundIcon`.
+
+#### `feat/tema-material3` — Sistema de tema
+P0 · M · depende de `feat/icone-adaptativo`
+
+- M1.4 — `Theme.OnCheck` nas duas modalidades, com o tema da plataforma como pai, porque o app é
+  só Compose e não tem a biblioteca Material Components; barras do sistema transparentes
+  (edge-to-edge). *Aceita:* o app segue o tema do sistema, sem flash branco ao abrir.
+- M1.5 — Esquemas de cor completos para claro e escuro, tipografia e `darkTheme` controlável por
+  estado (prepara o seletor de M7). *Aceita:* nenhuma tela ilegível no escuro.
+- M1.6 — Cor dinâmica (Material You) opcional e `@Preview` nos dois temas.
+
+#### `refactor/strings-recursos` — Recursos de texto
+P1 · P · depende de `feat/tema-material3`
+
+- M1.7 — Extrair os textos para `strings.xml`, inclusive mensagens de erro, e o `android:label`.
+  *Aceita:* nenhum texto de interface fixo em composable. PT-BR como padrão; inglês só se
+  quiser internacionalizar.
+
+#### `feat/splash-screen` — Splash screen
+P0 · P · depende de `feat/icone-adaptativo`, `feat/tema-material3` e `refactor/strings-recursos`
+
+- M1.8 — `core-splashscreen`: tema de splash com o logo sobre a cor da marca e
+  `installSplashScreen()` na `MainActivity`. *Aceita:* sem flash branco; transição suave.
+- M1.9 — `setKeepOnScreenCondition` preparado para aguardar a restauração da sessão (usada em
+  M4). Testar em API 26 e em API 36.
+
+#### `feat/navegacao-inferior` — Navegação inferior
+P0 · M · depende de `feat/tema-material3`
+
+- M1.10 — `NavigationBar` com **Despesas**, **Família** e **Perfil**, mais botão central de
+  **escanear** que abre o scanner em tela cheia fora das abas. *Aceita:* abas mantêm estado ao
+  alternar; scanner libera a câmera ao sair.
+- M1.11 — Rotas tipadas (serializáveis) e um único `NavHost`. *Aceita:* navegação com argumentos
+  sem strings montadas à mão.
+- M1.12 — Abas Família e Perfil com estado vazio informativo até seus épicos chegarem.
+
+#### `feat/cadastro-manual-despesa` — Cadastro manual de despesa
+P0 · M · depende de `feat/navegacao-inferior`
+
+- M1.13 — Extrair o formulário da revisão para um composable reutilizável (`ExpenseForm`) e
+  criar o botão "Adicionar manualmente" ao lado de "Escanear". *Aceita:* despesa salva sem
+  escanear.
+- M1.14 — Quando a IA falhar ou não houver internet, a tela de erro oferece "Preencher
+  manualmente".
+
+#### `feat/editar-excluir-despesa` — Editar e excluir despesa
+P0 · M · depende de `feat/cadastro-manual-despesa`
+
+- M1.15 — `updateExpense` e `deleteExpense` no DAO e no repositório (exclusão lógica).
+- M1.16 — Tela de detalhe da despesa com as ações Editar e Excluir; edição reutiliza
+  `ExpenseForm`. *Aceita:* mudanças refletem na Home na hora.
+- M1.17 — Exclusão com confirmação e Snackbar "Despesa excluída · Desfazer".
+
+### M2 — IA de recibos (prioridade máxima)
+
+Épico: **IA de recibos**. `feat/ia/migracao-firebase-ai` usa o Firebase apenas como proxy do
+Gemini; os dados do app continuam no Supabase.
+
+#### `feat/ia/saida-estruturada` — Resposta estruturada e confiável
+P0 · M
+
+- M2.1 — Parser tipado e tolerante com `kotlinx.serialization`, no lugar do `org.json` manual.
+- M2.2 — Prompt dinâmico com as categorias do usuário (padrão e personalizadas, por id).
+- M2.3 — Confiança por campo (`ALTA`, `MEDIA`, `BAIXA`); data ausente vira hoje, com confiança
+  baixa.
+- M2.4 — Testes do parser com fixtures: JSON válido, número como texto, campos faltando, datas em
+  outros formatos, categoria desconhecida. *Aceita:* os onze casos da spec passam.
+
+#### `feat/ia/migracao-firebase-ai` — Migração do SDK descontinuado
+P1 · M · depende de `feat/ia/saida-estruturada`
+
+- M2.5 — Projeto Firebase (feito pela pessoa) e troca de `com.google.ai.client.generativeai` por
+  `com.google.firebase:firebase-ai`, com saída em JSON por schema. *Aceita:* leitura de recibo
+  idêntica à atual.
+- M2.6 — Remover `GEMINI_API_KEY` do build e do `BuildConfig`. *Aceita:* a chave não está no APK;
+  README atualizado.
+- M2.7 — Erros tipados com mensagem em português (sem internet, limite de uso, conteúdo bloqueado,
+  tempo esgotado) e revisão do nome do modelo, hoje fixo em `gemini-2.5-flash`.
+
+#### `feat/ia/ocr-ml-kit` — OCR no aparelho
+P0 · M
+
+- M2.8 — Interface `ReceiptTextRecognizer` e o tipo `RecognizedReceiptText`, com teste.
+- M2.9 — `com.google.mlkit:text-recognition` (latino, modelo embutido, funciona offline) atrás da
+  interface e fornecido pelo Hilt. Ninguém usa ainda.
+- M2.10 — Tempo do OCR registrado só em build depurável; README atualizado.
+
+#### `feat/ia/pipeline-hibrido` — Pipeline híbrido
+P0 · G · depende de `feat/ia/migracao-firebase-ai` e `feat/ia/ocr-ml-kit`
+
+- M2.11 — `OfflineReceiptParser`: valor, data, estabelecimento e categoria lidos do texto do OCR
+  por regras. *Aceita:* os sete casos da spec passam, inclusive CNPJ que não vira data.
+- M2.12 — `ReceiptValidator`: valor que não aparece no texto, e data futura ou muito antiga, têm a
+  confiança rebaixada. *Aceita:* os sete casos da spec passam.
+- M2.13 — `ReceiptAnalysisCoordinator` com três modos (imagem com texto, só imagem, só texto) e
+  queda no parser offline quando falta internet.
+- M2.14 — A tela mostra a etapa da análise; a troca de modo existe só em build depurável.
+
+#### `spike/benchmark-extracao` — Comparar A × B × híbrido
+P1 · M · depende de `feat/ia/pipeline-hibrido`
+
+- M2.15 — Dataset com 20 a 30 notas (nítidas, amassadas, escuras, longas, variadas), fora do
+  repositório, e planilha de resultados.
+- M2.16 — Rodar cada nota nos três modos e medir acerto exato por campo (valor, data, categoria) e
+  latência.
+- M2.17 — Relatório em `docs/benchmarks/` e decisão por regra escrita antes da medição, em
+  `docs/adr/0002-modo-padrao-de-extracao.md`.
+
+#### `feat/ia/revisao-inteligente` — Revisão com transparência
+P0 · M · depende de `spike/benchmark-extracao`
+
+- M2.18 — Foto da nota em miniatura ampliável e "texto reconhecido" expansível para conferência.
+- M2.19 — Campos de baixa confiança destacados e focados no primeiro; aviso quando o resultado é
+  do modo offline.
+- M2.20 — `DatePicker` no lugar da data digitada; valor com teclado decimal e máscara em centavos.
+- M2.21 — Photo Picker no lugar do seletor de galeria, sem permissão de armazenamento.
+
+#### `feat/ia/foto-do-recibo` — Foto do recibo vinculada à despesa
+P1 · M · depende de `feat/ia/revisao-inteligente`
+
+- M2.22 — Foto guardada no armazenamento privado e caminho gravado na despesa; coluna de origem
+  (`SCANNED` ou `MANUAL`); migration 4 → 5 com teste. *Aceita:* falha ao guardar a foto não perde
+  a despesa.
+- M2.23 — Foto no detalhe da despesa, em tela cheia ao tocar.
+- M2.24 — Indicador de origem na lista.
+
+### M3 — Despesas e dashboard
+
+#### `feat/dashboard-home` — Home com dashboard
+P0 · M · depende de `feat/editar-excluir-despesa`
+
+- M3.1 — Card de total do mês com comparação ao mês anterior e seletor de mês.
+- M3.2 — Gráfico por categoria em Compose Canvas, com legenda de valor e percentual.
+- M3.3 — Lista cronológica agrupada por dia.
+- M3.4 — Filtros por categoria valem para o mês selecionado, com estado vazio por mês.
+- M3.5 — Cálculos em classe pura (`DashboardCalculator`) com testes unitários.
+
+#### `feat/gps-localizacao` — Localização na despesa
+P1 · M · depende de `feat/cadastro-manual-despesa`
+
+- M3.6 — Pedir `ACCESS_COARSE_LOCATION` em contexto, com justificativa. *Aceita:* negar a
+  permissão não bloqueia o cadastro.
+- M3.7 — "Usar localização atual": coordenadas via `LocationManager` e endereço via `Geocoder`.
+- M3.8 — Campo "Local" editável, com busca de endereço pelo `Geocoder`.
+- M3.9 — Mostrar o local no detalhe da despesa e abrir no app de mapas com intent `geo:`.
+
+#### `feat/busca-e-filtros` — Busca e filtros
+P1 · M · depende de `feat/dashboard-home`
+
+- M3.10 — Busca por estabelecimento, observação e local (consulta no Room com *debounce*).
+- M3.11 — Filtro por período e ordenação por data ou valor.
+- M3.12 — Chips removíveis para os filtros ativos, combinando busca, categoria e período.
+
+#### `feat/exportar-csv` — Exportar despesas em CSV
+P2 · P · depende de `feat/busca-e-filtros`
+
+- M3.13 — Exportar a lista filtrada em CSV pelo Storage Access Framework, com BOM UTF-8 e
+  separador `;`. *Aceita:* abre corretamente no Excel em português.
+- M3.14 — Testes do gerador de CSV (aspas, separadores, formato numérico).
+
+### M4 — Contas, modo visitante e sincronização
+
+Épico: **Contas e sincronização**. Depende de `refactor/modelo-de-dados-sync`. O backend é o
+Supabase (seção 2.2). Hoje o app inteiro já se comporta como modo visitante; este épico
+formaliza a sessão e adiciona a nuvem.
+
+#### `spike/contas-prova-de-conceito` — Prova de conceito com Supabase
+P0 · P
+
+- M4.1 — Protótipo descartável com o SDK Kotlin: criar o projeto, entrar com e-mail e senha,
+  entrar com Google por token nativo, ler e escrever em uma tabela, RLS isolando dois usuários,
+  renovação de sessão e upload para o Storage. *Aceita:* todos os passos funcionando num
+  aparelho ou emulador.
+- M4.2 — Decisão confirmada em `docs/adr/0001-backend-supabase.md`: o que funcionou, o que
+  custou mais e o plano B caso algo falhe.
+
+#### `feat/contas/schema-remoto` — Schema remoto
+P1 · M · depende de `spike/contas-prova-de-conceito`
+
+- M4.3 — CLI do Supabase e pasta `supabase/` no repositório, com migrations SQL versionadas
+  para `profiles`, `expenses` e `categories`.
+- M4.4 — RLS: cada usuário só lê e escreve as próprias linhas; sem acesso público.
+- M4.5 — Chaves, unicidade, índices (`owner_id` com `updated_at`) e gatilho de `updated_at`.
+- M4.6 — Testes de RLS com pgTAP (`supabase test db`), instruções do ambiente local e Action
+  semanal que faz ping no projeto para ele não pausar por inatividade.
+
+#### `feat/contas/cliente-supabase` — Cliente Supabase e sessão
+P1 · M · depende de `feat/contas/schema-remoto`
+
+- M4.7 — SDK Kotlin atrás de interfaces próprias (`RemoteDataSource`), inicializado por módulo
+  Hilt, com serialização e erros mapeados para mensagens em PT-BR.
+- M4.8 — Sessão persistida pelo SDK e `SessionManager` expondo `Flow<Session>`. *Aceita:* tokens
+  não aparecem em logs nem em texto puro; a sessão sobrevive a reiniciar o app.
+- M4.9 — Fakes das interfaces remotas para os testes de unidade.
+
+#### `feat/contas/modo-visitante` — Modo visitante
+P1 · M · depende de `feat/contas/cliente-supabase`
+
+- M4.10 — Tela inicial "Bem-vindo" com Entrar, Criar conta e Continuar como visitante; rota
+  inicial conforme a sessão.
+- M4.11 — Sessão de visitante: dados só no aparelho, selo "Modo visitante" no Perfil e atalho
+  "Entrar ou criar conta".
+- M4.12 — Ao sair da conta, voltar ao modo visitante. O usuário escolhe se mantém ou apaga os
+  dados locais.
+
+#### `feat/contas/cadastro-email-senha` — Cadastro e login com e-mail e senha
+P1 · M · depende de `feat/contas/modo-visitante`
+
+- M4.13 — Validação de e-mail (formato, obrigatório, confirmação) com feedback no campo.
+- M4.14 — Política de senha: 8 caracteres, maiúscula, minúscula, número e símbolo, com checklist
+  ao digitar e medidor de força.
+- M4.15 — Telas de login e cadastro com estados de carregando e erro (e-mail já usado, senha
+  incorreta, rede) e mostrar/ocultar senha.
+- M4.16 — Verificação de e-mail e estado "e-mail não verificado" no Perfil, com reenvio.
+  *Decidir:* o provedor embutido envia 2 e-mails por hora no plano gratuito; para a demo,
+  desligar a confirmação ou configurar SMTP próprio.
+- M4.17 — Validadores de e-mail e senha como classes puras, com testes.
+
+#### `feat/contas/login-google` — Entrar com Google
+P1 · M · depende de `feat/contas/cadastro-email-senha`
+
+- M4.18 — Botão "Entrar com Google" pelo Credential Manager, entregando o token nativo ao
+  Supabase (`signInWith(IDToken)`) e tratando cancelamento e erro. *Aceita:* funciona com o
+  SHA-1 do keystore de debug e o de release cadastrados no Google Cloud.
+- M4.19 — Vincular ou desvincular o Google de uma conta existente. P2
+
+#### `feat/contas/perfil` — Perfil do usuário
+P1 · M · depende de `feat/contas/modo-visitante`
+
+- M4.20 — Aba Perfil para quem está logado: foto, nome, e-mail e data da última sincronização.
+- M4.21 — Editar foto (Photo Picker, recorte e upload) e nome.
+- M4.22 — Estados de visitante, carregando e erro na mesma tela.
+
+#### `feat/contas/gerenciar-conta` — Gerenciar conta
+P1 · M · depende de `feat/contas/perfil`
+
+- M4.23 — Alterar e-mail (com reautenticação) e alterar senha (pedindo a atual).
+- M4.24 — Sair da conta, com aviso sobre os dados locais.
+- M4.25 — Excluir conta com confirmação explícita, apagando os dados no servidor e no aparelho.
+  *Aceita:* o fluxo existe dentro do app (exigência da Google Play).
+
+#### `feat/contas/sincronizacao` — Sincronização offline-first
+P1 · G · depende de `feat/contas/gerenciar-conta`
+
+- M4.26 — Motor de sync: envio dos pendentes, coleta incremental por `updatedAt`, exclusões
+  lógicas e conflito resolvido pelo `updatedAt` mais recente.
+- M4.27 — Gatilhos: ao abrir, depois de cada escrita, ao puxar para atualizar; `WorkManager`
+  periódico com nova tentativa quando há rede.
+- M4.28 — Indicador de sync na interface (sincronizado, pendente, erro com nova tentativa).
+- M4.29 — Testes do motor com API falsa (conflito, offline, exclusão).
+- M4.30 — Procedure para aplicar migrations (`supabase db push`) em paralelo ao lançamento da
+  nova versão do app.
+
+#### `feat/contas/migrar-dados-visitante` — Levar dados do visitante para a conta
+P2 · P · depende de `feat/contas/sincronizacao`
+
+- M4.31 — No primeiro login com dados locais, perguntar "Encontramos X despesas neste aparelho.
+  Enviar para sua conta?" e sincronizar.
+
+#### `feat/contas/recuperar-senha` — Recuperar senha
+P1 · P · depende de `feat/contas/cadastro-email-senha`
+
+- M4.32 — Fluxo "Esqueci a senha" com redefinição por e-mail e seus estados.
+
+### M5 — Central de notificações
+
+Épico: **Central de notificações**. Entra antes da família porque os convites precisam de onde
+aparecer.
+
+#### `feat/notificacoes/centro` — Centro de notificações
+P1 · M · depende de `feat/navegacao-inferior`
+
+- M5.1 — Tabela `notifications` (tipo, título, corpo, lida em, criação, referência) e
+  repositório.
+- M5.2 — Sino no canto superior direito com contador de não lidas; abre a lista por tipo
+  (convite, prazo, atividade de nota).
+- M5.3 — Marcar como lida ao abrir, deslizar para remover e "Limpar tudo" com confirmação.
+- M5.4 — Eventos locais que alimentam o centro: falha de sincronização e prazos; confirmações
+  das próprias ações continuam em Snackbar.
+
+#### `feat/notificacoes/canais-e-permissoes` — Canais e permissões
+P1 · P · depende de `feat/notificacoes/centro`
+
+- M5.5 — Canais "Prazos", "Família" e "Atividade"; pedido de `POST_NOTIFICATIONS` em contexto
+  (Android 13+).
+- M5.6 — Preferências de lembrete (antecedência de 1, 3 ou 7 dias; ligar e desligar por canal)
+  em DataStore, com atalho para as configurações do sistema.
+
+### M6 — Família
+
+Épico: **Família**. Depende de `feat/contas/sincronizacao` e
+`feat/notificacoes/canais-e-permissoes`. Fases na seção 2.3.
+
+#### `feat/familia/modelo-de-dados` — Modelo de dados da família
+P1 · G
+
+- M6.1 — Entidades locais do diagrama da seção 2.3, com migration.
+- M6.2 — Schema remoto, RLS por membro da família e testes dessas políticas com pgTAP.
+- M6.3 — Regras de domínio puras: divisão igual com arredondamento em centavos, status do ciclo
+  e permissões de registro, com testes.
+- M6.4 — Repositórios e mappers com fakes para teste.
+
+#### `feat/familia/criar-gerenciar` — Criar e gerenciar família
+P1 · M · depende de `feat/familia/modelo-de-dados`
+
+- M6.5 — Criar família (nome e foto opcional); o criador vira `DONO`.
+- M6.6 — Editar, promover a `ADMIN` e remover membro (bloqueado enquanto tiver cotas
+  pendentes).
+- M6.7 — Sair da família, com aviso se houver pendências, e apagar família (só `DONO`, com
+  confirmação).
+
+#### `feat/familia/convites` — Convites
+P1 · M · depende de `feat/familia/criar-gerenciar`
+
+- M6.8 — Convite por código com validade de 7 dias, compartilhável como link.
+- M6.9 — Entrar por código ou pelo link (deep link); aceitar e recusar.
+- M6.10 — Notificação ao criador quando alguém entra; convite usado ou vencido é invalidado.
+
+#### `feat/familia/tela-familia` — Aba Família
+P1 · M · depende de `feat/familia/convites`
+
+- M6.11 — Lista de famílias com estado vazio e criação.
+- M6.12 — Detalhe da família: membros, papel de cada um, despesas ativas e resumo a pagar e a
+  receber.
+- M6.13 — Visitante: tela explicando que família exige conta, com atalho para entrar.
+
+#### `feat/familia/despesa-um-paga-por-todos` — Um paga por todos
+P1 · G · depende de `feat/familia/tela-familia`
+
+- M6.14 — Criar despesa (título, valor, data, prazo), inclusive a partir de uma nota escaneada
+  pelo botão "Dividir com a família" na revisão.
+- M6.15 — Divisão igual, por valores ou por percentual, com escolha dos participantes e ajuste
+  de centavos.
+- M6.16 — Registrar pagamento (quem pagou e comprovante opcional) gerando as cotas dos demais.
+- M6.17 — Detalhe com as cotas por membro e notificação "Fulano registrou X, sua parte é R$ Y".
+
+#### `feat/familia/comprovantes-nuvem` — Comprovantes na nuvem
+P1 · M · depende de `feat/familia/despesa-um-paga-por-todos`
+
+- M6.18 — Upload do comprovante para um bucket privado do Supabase Storage, com URL assinada,
+  miniatura local e limpeza ao excluir.
+
+#### `feat/familia/despesa-cada-um-registra` — Cada um paga a sua
+P1 · M · depende de `feat/familia/comprovantes-nuvem`
+
+- M6.19 — Criar despesa com valor por pessoa, participantes e prazo.
+- M6.20 — Cada membro registra o pagamento com foto ou nota; indicador "3 de 5 pagaram" e lista
+  de quem pagou e quem falta.
+- M6.21 — Notificações: lembrete a quem falta antes do prazo, aviso ao criador quando alguém
+  paga e aviso de prazo encerrado.
+
+#### `feat/familia/prazos-notificacoes` — Prazos e notificações locais
+P1 · M · depende de `feat/familia/despesa-cada-um-registra`
+
+- M6.22 — Prazo por ciclo e transições `ABERTA`, `ATRASADA` e `PAGA`.
+- M6.23 — Lembretes locais agendados com `WorkManager` antes do prazo e no vencimento,
+  reagendados a cada sync. *Aceita:* tocar na notificação abre a despesa.
+- M6.24 — Indicadores na interface: selo de atraso e contagem de pendências na aba Família.
+
+#### `feat/familia/recorrencia` — Despesas recorrentes
+P2 · G · depende de `feat/familia/prazos-notificacoes`
+
+- M6.25 — Recorrência mensal com dia de vencimento e geração do próximo ciclo sem duplicar, por
+  tarefa agendada (`pg_cron` ou Edge Function com cron). *Aceita:* confirmar a disponibilidade
+  no plano gratuito ao iniciar o branch.
+- M6.26 — Permissão de registro: só o criador, todos os membros ou membros específicos. Só o
+  criador altera.
+- M6.27 — Pausar e encerrar a recorrência; histórico por competência.
+
+### M7 — Compartilhamento e configurações
+
+#### `feat/compartilhar-nota-link` — Compartilhar nota por link
+P2 · M · depende de `feat/contas/sincronizacao`
+
+- M7.1 — Link com token opaco e validade, criado e revogado só pelo dono.
+- M7.2 — Deep link verificado abrindo uma tela de visualização somente leitura, com a foto.
+- M7.3 — "Importar para minhas despesas" para quem está logado, criando uma cópia.
+
+#### `feat/compartilhar-imagem` — Compartilhar imagem da nota
+P2 · P · depende de `feat/ia/foto-do-recibo`
+
+- M7.4 — Compartilhar a foto ou um cartão de resumo da despesa pelo compartilhamento do sistema
+  (`FileProvider`).
+
+#### `feat/configuracoes/tema` — Aparência do app
+P1 · P · depende de `feat/tema-material3`
+
+- M7.5 — Seletor Sistema, Claro ou Escuro em DataStore, aplicado no app inteiro na hora.
+- M7.6 — Opção de cor dinâmica (Material You).
+
+#### `feat/configuracoes/tela` — Tela de configurações
+P1 · M · depende de `feat/configuracoes/tema`
+
+- M7.7 — Tela no Perfil (ícone de engrenagem) com as seções Conta, Aparência, Notificações,
+  Dados e Sobre.
+- M7.8 — Dados: exportar CSV, apagar dados locais com confirmação e status de sync.
+- M7.9 — Sobre: versão, licenças de código aberto e política de privacidade.
+
+### M8 — Qualidade e release
+
+#### `test/viewmodels-e-repositorios` — Testes de unidade
+P1 · M
+
+- M8.1 — Fakes de repositório e DAO, `kotlinx-coroutines-test` e Turbine; testes dos
+  ViewModels existentes.
+- M8.2 — Testes de DAO com Room em memória (Robolectric): consultas e migrations.
+
+#### `test/ui-compose` — Testes de interface
+P1 · M · depende de `test/viewmodels-e-repositorios`
+
+- M8.3 — Testes de Compose para os fluxos críticos: cadastro manual, revisão, login e criação
+  de despesa de família.
+
+#### `feat/onboarding` — Primeiro uso
+P2 · M
+
+- M8.4 — Onboarding de três telas (escanear com IA, organizar, dividir com a família) marcado
+  como concluído em DataStore.
+- M8.5 — Permissões pedidas em contexto, com justificativa (câmera, notificações, localização).
+
+#### `feat/empty-states-polimento` — Estados e polimento
+P1 · M
+
+- M8.6 — Estados vazios ilustrados para Home, Família, Notificações e Busca.
+- M8.7 — Transições entre telas, animação da lista e do gráfico, esqueletos de carregamento.
+- M8.8 — Estado de erro padronizado com "Tentar novamente".
+
+#### `feat/acessibilidade` — Acessibilidade
+P2 · M
+
+- M8.9 — Descrição de ícones e gráficos, alvos de toque de 48dp e rótulos de campos.
+- M8.10 — Contraste nos dois temas, escala de fonte até 200% e navegação por TalkBack nos fluxos
+  principais.
+
+#### `chore/release` — Build de produção
+P0 · M
+
+- M8.11 — Build release com minificação e encolhimento de recursos, com as regras de cada
+  biblioteca; assinatura por arquivo ignorado pelo Git.
+- M8.12 — Versionamento e GitHub Release com o APK e o changelog.
+- M8.13 — Política de privacidade descrevendo o que sai do aparelho (imagem ou texto da nota,
+  localização).
+
+#### `docs/readme-demo` — README final
+P0 · M
+
+- M8.14 — Badges, capturas e GIF do fluxo principal, diagrama de arquitetura e guia de
+  configuração (Firebase, Supabase, chaves), com link do vídeo de demonstração.
+
+---
+
+## 6. Backlog opcional
+
+Fora do roadmap principal. Só depois da linha de corte do M8.
+
+| Branch | Feature |
+|---|---|
+| `feat/familia/push-fcm` | Push para eventos da família, enviado por Edge Function (fase 3 da família) |
+| `feat/familia/tempo-real` | Tela da família atualizando ao vivo com o Supabase Realtime |
+| `feat/familia/saldos-e-acertos` | "Fulano me deve R$ X" e registro de acerto entre duas pessoas |
+| `feat/familia/confirmacao-de-pagamento` | Os outros membros confirmam a cota registrada por alguém |
+| `feat/familia/pagador-rotativo` | Pagador muda a cada ciclo (o rodízio de verdade) |
+| `feat/gps-localizacao-mapa` | Escolher o ponto no mapa e ver despesas por perto (exige chave do Google Maps) |
+| `feat/orcamentos` | Orçamento mensal por categoria com alertas |
+| `feat/widget-gasto-mensal` | Widget de tela inicial com o total do mês |
+| `feat/despesas-recorrentes-pessoais` | Recorrência nas despesas individuais (reaproveita o conceito de ciclo) |
+| `refactor/multi-modulo` | Dividir em módulos Gradle (`core` e `feature`) com plugins de convenção |
+| `feat/exportar-pdf` | Relatório mensal em PDF |
+
+---
+
+## 7. Definition of Done do projeto
+
+- [ ] Todos os branches P0 e P1 mergeados, ou cortados com decisão registrada.
+- [ ] CI verde em `main`, com testes de unidade e de interface cobrindo os fluxos críticos.
+- [ ] App funciona do início ao fim sem conta (visitante) e com conta (sincronizado).
+- [ ] Fluxo principal gravado: escanear nota, revisar, salvar, ver no dashboard, dividir com a
+      família.
+- [ ] Build release assinado publicado em GitHub Release.
+- [ ] README com capturas, GIF, arquitetura e configuração.
+- [ ] `AGENTS.md` e as specs descrevem o que foi entregue.
+
+---
+
+## Referências
+
+Backend:
+- Supabase, SDK Kotlin: <https://supabase.com/docs/reference/kotlin/installing>
+- Supabase, login com Google por token nativo: <https://supabase.com/docs/guides/auth/social-login/auth-google>
+- Supabase, limites do plano gratuito: <https://supabase.com/docs/guides/platform/org-based-billing>
+- Supabase, pausa de projetos gratuitos: <https://supabase.com/docs/guides/platform/free-project-pausing>
+- Supabase, limite de e-mails do provedor embutido: <https://supabase.com/docs/guides/auth/rate-limits>
+- Supabase, testes de banco com pgTAP: <https://supabase.com/docs/guides/database/testing>
+- Firebase, Cloud Storage exige o plano Blaze: <https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024>
+- Firebase AI Logic, preços: <https://firebase.google.com/docs/ai-logic/pricing>
+- Firebase AI Logic, início no Android: <https://firebase.google.com/docs/ai-logic/get-started?platform=android>
+- MongoDB, descontinuação do Atlas Device SDK: <https://www.mongodb.com/docs/device-sdks-deprecation>
+- Neon Data API: <https://neon.com/docs/data-api/get-started>
+- Neon Auth: <https://neon.com/docs/auth/overview>
+
+IA:
+- Migração do Google AI Client SDK para Firebase AI Logic:
+  <https://firebase.google.com/docs/ai-logic/migrate-from-google-ai-client-sdks>
+
+Agentes de IA:
+- Copilot coding agent, melhores práticas para tarefas:
+  <https://docs.github.com/en/copilot/how-tos/agents/copilot-coding-agent/best-practices-for-using-copilot-to-work-on-tasks>
+- Copilot coding agent, ambiente de desenvolvimento:
+  <https://docs.github.com/copilot/how-tos/use-copilot-agents/coding-agent/customize-the-agent-environment>
+- Instruções de repositório para o Copilot:
+  <https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions>
