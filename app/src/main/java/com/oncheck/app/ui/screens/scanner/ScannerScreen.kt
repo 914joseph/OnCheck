@@ -258,9 +258,11 @@ private fun decodeSampledBitmap(context: Context, uri: Uri): Bitmap {
     }
 
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use {
-        BitmapFactory.decodeStream(it, null, bounds)
-    } ?: throw FileNotFoundException(uri.toString())
+    // Com inJustDecodeBounds o decodeStream devolve nulo, então o retorno do use não diz se o
+    // arquivo abriu: a abertura é conferida antes dele.
+    val boundsStream = context.contentResolver.openInputStream(uri)
+        ?: throw FileNotFoundException(uri.toString())
+    boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
         throw IOException("O arquivo não contém uma imagem válida.")
     }
