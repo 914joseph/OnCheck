@@ -57,6 +57,8 @@ git checkout wip/snapshot -- \
 - Ao excluir uma categoria, as despesas dela vão para "Outros". Se a excluída for "Outros", vão
   para a primeira categoria restante.
 - A última categoria existente não pode ser excluída.
+- As categorias padrão podem ser renomeadas e excluídas como as demais; só a última
+  categoria existente é protegida.
 - Textos continuam literais por enquanto. A extração para `strings.xml` é o branch
   `refactor/strings-recursos`.
 
@@ -163,9 +165,9 @@ git checkout wip/snapshot -- \
   | `canDelete(listOf(ALIMENTACAO), "ALIMENTACAO")` | `false` |
   | `canDelete(DEFAULT_CATEGORIES, "NAO_EXISTE")` | `false` |
 
-  No `README.md`, acrescente uma seção "Categorias" depois de "Arquitetura": seis categorias
-  padrão que não podem ser removidas, categorias próprias do usuário, e o que acontece com as
-  despesas ao excluir uma.
+  No `README.md`, acrescente uma seção "Categorias" depois de "Arquitetura": as seis
+  categorias padrão (que podem ser renomeadas e excluídas como as demais), as categorias
+  próprias do usuário, e o que acontece com as despesas ao excluir uma.
 - **Critérios de aceitação:**
   - [ ] `./gradlew :app:testDebugUnitTest --tests "com.oncheck.app.domain.model.CategoryRulesTest"`
     passa, com pelo menos dez testes.
