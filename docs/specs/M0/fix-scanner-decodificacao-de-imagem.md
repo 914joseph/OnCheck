@@ -1,0 +1,112 @@
+# Spec — `fix/scanner-decodificacao-de-imagem`
+
+| | |
+|---|---|
+| Fase | M0 · Prioridade P1 · Tamanho P |
+| Depende de | `feat/categorias-personalizadas` (já na `main`) |
+| Épico | — |
+| Issues | M0.10, M0.11 |
+| Adequado para | ZCode. A correção já existe no computador e o Copilot não a enxerga. |
+
+## 1. Resultado esperado
+
+Uma foto tirada com a câmera ou escolhida da galeria chega à análise na orientação certa, por um
+caminho único de código, e um arquivo que não abre vira uma mensagem clara em vez de travar.
+
+## 2. Contexto
+
+O scanner tinha dois caminhos de decodificação, um para a câmera e outro para a galeria, e
+ignorava a rotação gravada na foto (EXIF). A correção já escrita unifica os dois caminhos e usa o
+`ImageDecoder` do sistema, que aplica a rotação sozinho.
+
+**Leia antes de começar**
+
+1. `app/src/main/java/com/oncheck/app/ui/screens/scanner/ScannerScreen.kt`: a versão da fotografia
+   já tem a correção. Compare com a da `main`.
+2. `app/src/main/java/com/oncheck/app/ui/screens/scanner/ScannerViewModel.kt`: `showError` e
+   `analyzeReceipt`.
+3. `app/build.gradle.kts`: `minSdk = 26`. O `ImageDecoder` só existe a partir da API 28.
+4. `docs/specs/M0/docs-instrucoes-para-agentes.md`: seção 2, para o procedimento da fotografia.
+
+**Arquivo deste branch na fotografia:**
+
+```shell
+git switch -c fix/scanner-decodificacao-de-imagem main
+git checkout wip/snapshot -- app/src/main/java/com/oncheck/app/ui/screens/scanner/ScannerScreen.kt
+```
+
+## 3. Decisões já tomadas
+
+- Um caminho só: `analyzeImage(uri)` decodifica em `Dispatchers.IO` e chama o ViewModel. Câmera
+  e galeria passam por ele.
+- `ImageDecoder` na API 28 ou mais nova; `BitmapFactory` com `inSampleSize` na API 26 e 27.
+- A imagem é limitada a 2048 pixels no lado maior (`MAX_IMAGE_DIMENSION`).
+- O callback da captura roda no executor principal, sem `Executors.newSingleThreadExecutor()`.
+- `decoder.allocator = ALLOCATOR_SOFTWARE`, porque o bitmap de hardware não serve para enviar à IA.
+
+## 4. Tarefas
+
+### M0.10 — Commitar a correção
+
+- **O que:** colocar o `ScannerScreen.kt` corrigido na árvore.
+- **Arquivos:** `app/src/main/java/com/oncheck/app/ui/screens/scanner/ScannerScreen.kt`.
+- **Como:** traga o arquivo da fotografia. No corpo do commit, explique os três motivos: a foto
+  de lado chegava deitada à análise, havia dois caminhos de decodificação para manter, e um
+  arquivo ilegível não dava mensagem.
+- **Critérios de aceitação:**
+  - [ ] `./gradlew :app:assembleDebug` e `./gradlew :app:testDebugUnitTest` terminam com
+    `BUILD SUCCESSFUL`.
+  - [ ] O commit contém só `ScannerScreen.kt`.
+  - [ ] No arquivo, não há mais `Executors`, e a galeria e a câmera chamam o mesmo
+    `analyzeImage`.
+  - [ ] `CancellationException` é relançada, e as outras exceções viram `viewModel.showError`.
+- **Verificação:** os dois comandos do Gradle.
+- **Não fazer:** trocar `GetContent` pelo Photo Picker (é `feat/ia/revisao-inteligente`), nem
+  mexer no ViewModel ou no analyzer.
+- **Ponto de verificação:** rode os dois comandos antes de seguir.
+
+### M0.11 — Conferir o caminho das APIs 26 e 27
+
+- **O que:** revisar e testar o ramo de `BitmapFactory`, que só roda em aparelhos antigos.
+- **Arquivos:** só leitura, a não ser que um critério falhe.
+- **Como:**
+  1. Leia o ramo `else` de `decodeSampledBitmap`.
+  2. Confirme que ele lida com `file://` (foto da câmera) e com `content://` (galeria) por meio
+     de `contentResolver.openInputStream(uri)`.
+  3. Esse ramo não aplica a rotação do EXIF. Não implemente a correção aqui: registre a
+     limitação no PR, na seção "Pendências".
+- **Critérios de aceitação:**
+  - [ ] Um emulador na API 26 ou 27 abre a galeria, escolhe uma foto e chega à revisão.
+  - [ ] A limitação da rotação está escrita no PR.
+- **Verificação:** emulador na API 26 ou 27. O emulador instalado é o de API 37; para essas
+  versões, descreva no PR o teste que a pessoa precisa fazer.
+- **Não fazer:** subir o `minSdk` para 28 nem adicionar `ExifInterface` neste branch.
+
+## 5. Fora do escopo
+
+- Photo Picker, zoom na foto da revisão e campos com confiança: `feat/ia/revisao-inteligente`.
+- Salvar a foto junto da despesa: `feat/ia/foto-do-recibo`.
+- Aplicar rotação do EXIF na API 26 e 27: vira issue própria se a limitação incomodar.
+
+## 6. Pegadinhas
+
+- O lint acusa `NewApi` se o `ImageDecoder` for usado sem a guarda
+  `Build.VERSION.SDK_INT >= Build.VERSION_CODES.P`. A guarda já existe; não a remova.
+- `Uri.fromFile` é aceitável aqui porque o arquivo fica no cache do próprio app e a imagem é
+  exibida dentro do app. Não compartilhe esse Uri com outros apps.
+- O arquivo de captura fica em `cacheDir` com o nome `receipt-<timestamp>.jpg`. Ele é a origem
+  da foto que o branch `feat/ia/foto-do-recibo` vai guardar.
+
+## 7. Commits sugeridos
+
+```text
+fix(scanner): decodificar imagens com ImageDecoder e unificar câmera e galeria
+```
+
+## 8. Para a pessoa revisar
+
+- Tire uma foto de um recibo com o aparelho em pé e outra de lado. As duas devem chegar à
+  revisão na orientação certa, com o texto legível.
+- Escolha da galeria uma foto que o app de câmera rotacionou só por EXIF.
+- Escolha um arquivo corrompido: a mensagem de erro aparece e o botão "Tentar novamente" volta.
+- Se tiver um emulador na API 26 ou 27, repita o teste da galeria.

@@ -1,0 +1,102 @@
+name: "Tarefa para agente"
+description: "Uma tarefa de implementação com contexto suficiente para um agente de IA executar sem perguntas"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Uma issue é uma tarefa pequena, com critério de aceitação verificável.
+        Ela precisa apontar para a spec que a detalha (veja `AGENTS.md` e
+        `docs/FLUXO-DE-TRABALHO.md`).
+
+  - type: input
+    id: branch
+    attributes:
+      label: Branch
+      description: Nome exato do branch no roadmap.
+      placeholder: feat/ia/saida-estruturada
+    validations:
+      required: true
+
+  - type: input
+    id: spec
+    attributes:
+      label: Spec
+      description: Caminho do arquivo de spec que esta issue segue.
+      placeholder: docs/specs/M2/feat-ia-saida-estruturada.md
+    validations:
+      required: true
+
+  - type: input
+    id: spec-task
+    attributes:
+      label: Tarefa na spec
+      description: Código da tarefa (por exemplo M2.3) ou "spec inteira".
+      placeholder: M2.3
+    validations:
+      required: true
+
+  - type: dropdown
+    id: agent-fit
+    attributes:
+      label: Adequado para
+      options:
+        - Copilot sozinho
+        - ZCode com a pessoa no loop
+        - Só com a pessoa no loop
+    validations:
+      required: true
+
+  - type: textarea
+    id: task
+    attributes:
+      label: Tarefa
+      description: O que fazer, no imperativo. Se a issue cobre a spec inteira, escreva "implementar a spec inteira, na ordem das tarefas".
+    validations:
+      required: true
+
+  - type: textarea
+    id: files
+    attributes:
+      label: Arquivos esperados
+      description: Quais criar e quais alterar. "Não sei" é aceito, desde que esteja escrito.
+      placeholder: |
+        Criar: app/src/main/java/com/oncheck/app/...
+        Alterar: app/src/main/java/com/oncheck/app/...
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceitação
+      description: Um por linha. Cada um precisa poder ser conferido por outra pessoa.
+      value: "- [ ] "
+    validations:
+      required: true
+
+  - type: textarea
+    id: verify
+    attributes:
+      label: Como verificar
+      description: Comandos e resultado esperado. Diga também o que conferir na tela, se houver.
+      value: |
+        ./gradlew :app:testDebugUnitTest
+        ./gradlew :app:assembleDebug
+    validations:
+      required: true
+
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Fora do escopo
+      description: O que parece relacionado mas pertence a outro branch.
+    validations:
+      required: false
+
+  - type: textarea
+    id: pitfalls
+    attributes:
+      label: Pegadinhas
+      description: Erros prováveis nesta tarefa, em uma linha cada.
+    validations:
+      required: false
