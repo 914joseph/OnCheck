@@ -23,12 +23,14 @@ Compose Screen → ViewModel (StateFlow / UiState) → Repository (domain)
 ## Categorias
 
 Cada despesa pertence a uma categoria. O app vem com seis categorias padrão:
-Alimentação, Transporte, Lazer, Saúde, Casa e Outros. Pelo botão `+`, ao lado do
-filtro da tela inicial, é possível criar categorias próprias e também renomear ou
-excluir qualquer categoria, padrão ou não.
+Alimentação, Transporte, Lazer, Saúde, Casa e Outros, com o mesmo nome para todos.
+Pelo botão `+`, ao lado do filtro da tela inicial, é possível criar categorias
+próprias, renomear as próprias e excluir qualquer categoria, padrão ou não: quem
+só usa algumas pode remover as outras.
 
 - O nome tem no máximo 40 caracteres e não pode repetir o de outra categoria,
   sem distinguir maiúsculas de minúsculas.
+- As categorias padrão não podem ser renomeadas, só excluídas.
 - Ao excluir uma categoria, as despesas registradas nela passam para Outros; se a
   excluída for Outros, elas vão para a primeira categoria que restar.
 - A última categoria restante não pode ser excluída, para que nenhuma despesa
