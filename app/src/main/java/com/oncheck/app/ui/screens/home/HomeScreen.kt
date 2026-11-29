@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oncheck.app.domain.model.CategoryRules
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.ui.common.UiState
@@ -190,13 +191,10 @@ fun HomeScreen(
     }
 
     categoryToDelete?.let { category ->
-        val fallbackCategory = categories.firstOrNull {
-            it.id == ExpenseCategory.OUTROS.id && it.id != category.id
-        } ?: categories.firstOrNull { it.id != category.id }
         DeleteCategoryDialog(
             category = category,
-            fallbackLabel = fallbackCategory?.label.orEmpty(),
-            canDelete = categories.size > 1,
+            fallbackLabel = CategoryRules.fallbackCategory(categories, category.id)?.label.orEmpty(),
+            canDelete = CategoryRules.canDelete(categories, category.id),
             enabled = !actionInProgress,
             onDismiss = {
                 categoryToDelete = null

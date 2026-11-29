@@ -6,6 +6,7 @@ import com.oncheck.app.data.local.CategoryDao
 import com.oncheck.app.data.local.CategoryEntity
 import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ExpenseEntity
+import com.oncheck.app.domain.model.CategoryRules
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.repository.ExpenseRepository
@@ -65,32 +66,20 @@ class ExpenseRepositoryImpl @Inject constructor(
 
     override suspend fun deleteCategory(id: String) {
         database.withTransaction {
-            val categories = categoryDao.getAll()
+            val categories = categoryDao.getAll().map(CategoryEntity::toDomain)
+            // canDelete só responde sim ou não: a existência é checada à parte para manter as duas mensagens.
             require(categories.any { it.id == id }) { "A categoria não existe mais." }
-            require(categories.size > 1) { "A última categoria não pode ser excluída." }
+            require(CategoryRules.canDelete(categories, id)) { "A última categoria não pode ser excluída." }
 
-            val fallbackCategory = categories.firstOrNull {
-                it.id == ExpenseCategory.OUTROS.id && it.id != id
-            } ?: categories.first { it.id != id }
+            val fallbackCategory = checkNotNull(CategoryRules.fallbackCategory(categories, id))
             categoryDao.reassignExpenses(id, fallbackCategory.id)
             categoryDao.deleteById(id)
         }
     }
 
     private suspend fun validateCategoryLabel(label: String, excludingId: String? = null): String {
-        val normalizedLabel = label.trim()
-        require(normalizedLabel.isNotEmpty()) { "Informe o nome da categoria." }
-        require(normalizedLabel.length <= MAX_CATEGORY_NAME_LENGTH) {
-            "O nome da categoria deve ter no máximo $MAX_CATEGORY_NAME_LENGTH caracteres."
-        }
-        val existing = categoryDao.findByLabel(normalizedLabel)
-        require(existing == null || existing.id == excludingId) {
-            "Já existe uma categoria com esse nome."
-        }
-        return normalizedLabel
-    }
-
-    private companion object {
-        const val MAX_CATEGORY_NAME_LENGTH = 40
+        val existing = categoryDao.findByLabel(label.trim())
+        val isDuplicate = existing != null && existing.id != excludingId
+        return CategoryRules.normalizeLabel(label, isDuplicate)
     }
 }
