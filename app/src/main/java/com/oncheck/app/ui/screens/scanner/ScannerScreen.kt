@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -66,6 +67,7 @@ fun ScannerScreen(
     viewModel: ScannerViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var cameraEnabled by remember { mutableStateOf(false) }
@@ -80,9 +82,7 @@ fun ScannerScreen(
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                val reason = exception.message?.takeIf(String::isNotBlank)
-                    ?: "Formato de imagem não suportado ou acesso negado."
-                viewModel.showError("Não foi possível ler a imagem selecionada: $reason")
+                viewModel.showError(resources.getString(scannerImageReadErrorResource(exception)))
             }
         }
     }
@@ -237,7 +237,7 @@ private fun CameraCapturePreview(
     }
 }
 
-private fun decodeSampledBitmap(context: Context, uri: Uri): Bitmap {
+internal fun decodeSampledBitmap(context: Context, uri: Uri): Bitmap {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         val source = if (uri.scheme == "file") {
             val path = uri.path ?: throw FileNotFoundException(uri.toString())
@@ -257,6 +257,10 @@ private fun decodeSampledBitmap(context: Context, uri: Uri): Bitmap {
         }
     }
 
+    return decodeSampledBitmapWithBitmapFactory(context, uri)
+}
+
+internal fun decodeSampledBitmapWithBitmapFactory(context: Context, uri: Uri): Bitmap {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     // Com inJustDecodeBounds o decodeStream devolve nulo, então o retorno do use não diz se o
     // arquivo abriu: a abertura é conferida antes dele.
