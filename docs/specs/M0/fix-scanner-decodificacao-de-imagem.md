@@ -22,7 +22,9 @@ ignorava a rotação gravada na foto (EXIF). A correção já escrita unifica os
 **Estado atual (conferido em 2026-11-29, no emulador de API 37):** o `ScannerScreen.kt` da
 `main` não abre imagem alguma. Pela galeria (PNG e JPEG) e pela câmera o app para em "Não foi
 possível abrir a imagem selecionada." ou "Não foi possível abrir a foto capturada.", sem exceção
-no log: `BitmapFactory.decodeStream` devolve nulo, embora a miniatura carregada pelo Coil apareça.
+no log, embora a miniatura carregada pelo Coil apareça. A causa, encontrada na M0.11, está na
+primeira passada do decode: com `inJustDecodeBounds`, `BitmapFactory.decodeStream` devolve nulo
+de propósito, e o `?: return null` seguinte lia isso como falha e desistia de qualquer imagem.
 O arquivo da fotografia, que usa `ImageDecoder`, abre a mesma imagem.
 
 **Leia antes de começar**
@@ -46,6 +48,8 @@ git checkout wip/snapshot -- app/src/main/java/com/oncheck/app/ui/screens/scanne
 - Um caminho só: `analyzeImage(uri)` decodifica em `Dispatchers.IO` e chama o ViewModel. Câmera
   e galeria passam por ele.
 - `ImageDecoder` na API 28 ou mais nova; `BitmapFactory` com `inSampleSize` na API 26 e 27.
+- No caminho da API 26 e 27, a abertura do stream é conferida antes do decode de dimensões: esse
+  decode devolve nulo, então o retorno dele não pode dizer se o arquivo abriu.
 - A imagem é limitada a 2048 pixels no lado maior (`MAX_IMAGE_DIMENSION`).
 - O callback da captura roda no executor principal, sem `Executors.newSingleThreadExecutor()`.
 - `decoder.allocator = ALLOCATOR_SOFTWARE`, porque o bitmap de hardware não serve para enviar à IA.
@@ -69,8 +73,8 @@ git checkout wip/snapshot -- app/src/main/java/com/oncheck/app/ui/screens/scanne
   - [ ] No emulador de API 37, escolher uma imagem da galeria e tirar uma foto chegam a
     "Analisando imagem…".
 - **Verificação:** os dois comandos do Gradle. No emulador de API 37: uma imagem da galeria e uma
-  foto da câmera. A análise em si só termina depois de `fix/ia/modelo-do-gemini` (M0.22); antes
-  disso, o que aparece é o erro do modelo.
+  foto da câmera. A análise em si depende do modelo do Gemini; com `gemini-3.5-flash-lite`, já na
+  `main`, ela termina e a nota chega à revisão (conferido em 2026-11-29).
 - **Não fazer:** trocar `GetContent` pelo Photo Picker (é `feat/ia/revisao-inteligente`), nem
   mexer no ViewModel ou no analyzer.
 - **Ponto de verificação:** rode os dois comandos antes de seguir.
@@ -80,7 +84,8 @@ git checkout wip/snapshot -- app/src/main/java/com/oncheck/app/ui/screens/scanne
 - **O que:** revisar e testar o ramo de `BitmapFactory`, que só roda em aparelhos antigos.
 - **Arquivos:** só leitura, a não ser que um critério falhe.
 - **Como:**
-  1. Leia o ramo `else` de `decodeSampledBitmap`.
+  1. Leia o trecho de `decodeSampledBitmap` da API 26 e 27: o que vem depois do `if` do
+     `ImageDecoder`, que retorna cedo (não há um `else` escrito).
   2. Confirme que ele lida com `file://` (foto da câmera) e com `content://` (galeria) por meio
      de `contentResolver.openInputStream(uri)`.
   3. Esse ramo não aplica a rotação do EXIF. Não implemente a correção aqui: registre a
@@ -112,14 +117,16 @@ git checkout wip/snapshot -- app/src/main/java/com/oncheck/app/ui/screens/scanne
   de fotos só mostra o que está indexado.
 - O seletor de fotos do sistema não expõe textos para o `uiautomator`. Nele, toque por
   coordenadas e confirme em "Done".
-- `BitmapFactory.decodeStream` foi o que devolveu nulo na API 37 no código antigo, e a causa não
-  foi identificada. Se o ramo de `BitmapFactory` falhar também na API 26 ou 27, registre no PR e
-  proponha uma issue.
+- O caminho de `BitmapFactory` tinha o mesmo defeito do código antigo (o `?:` depois do decode de
+  dimensões), corrigido na M0.11. Ele só foi exercitado na API 37, com a guarda de versão
+  invertida num build de diagnóstico, porque não há emulador de API 26 ou 27 instalado. Se falhar
+  na API 26 ou 27, registre no PR e proponha uma issue.
 
 ## 7. Commits sugeridos
 
 ```text
 fix(scanner): decodificar imagens com ImageDecoder e unificar câmera e galeria
+fix(scanner): abrir a imagem na API 26 e 27
 ```
 
 ## 8. Para a pessoa revisar
