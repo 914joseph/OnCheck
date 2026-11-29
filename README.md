@@ -22,7 +22,8 @@ Compose Screen → ViewModel (StateFlow / UiState) → Repository (domain)
 
 ## Tecnologias
 
-- Kotlin 2.4.21, Android Gradle Plugin 9.3.1 e Jetpack Compose com Material 3.
+- Kotlin 2.4.21, Android Gradle Plugin 9.5.3 e Jetpack Compose com Material 3.
+- Gradle 9.6.0, com o JDK do daemon fixado em 25.
 - MVVM, Clean Architecture simplificada, Coroutines, Flow e StateFlow.
 - Hilt para injeção de dependências e Room para persistência local.
 - Google AI Client SDK para Android (`generativeai`), usando `gemini-2.5-flash`.
@@ -31,7 +32,8 @@ Compose Screen → ViewModel (StateFlow / UiState) → Repository (domain)
 
 ## Configuração
 
-1. Instale o Android Studio com JDK 17 e Android SDK 36.
+1. Instale o Android Studio com Android SDK 37. O Gradle roda num JDK 25, fixado em
+   `gradle/gradle-daemon-jvm.properties`, e o próprio Gradle o localiza ou baixa.
 2. Na raiz do projeto, crie ou edite `local.properties` e adicione sua chave:
 
    ```properties

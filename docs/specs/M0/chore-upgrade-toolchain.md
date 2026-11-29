@@ -60,8 +60,10 @@ Android SDK 36.
   2. Em `gradle/wrapper/gradle-wrapper.properties`, troque `gradle-9.5.0-bin.zip` por
      `gradle-9.6.0-bin.zip`.
   3. Em `app/build.gradle.kts`, troque `compileSdk = 36` por `compileSdk = 37`.
-  4. Rode `./gradlew updateDaemonJvm --jvm-version=25`, com o `JAVA_HOME` indicado em
-     `AGENTS.md`. Isso gera `gradle/gradle-daemon-jvm.properties`.
+  4. Crie `gradle/gradle-daemon-jvm.properties` com `toolchainVersion=25` e uma `toolchainUrl`
+     por sistema e arquitetura, como no arquivo que este branch commita. Não gere o arquivo com
+     `./gradlew updateDaemonJvm --jvm-version=25`: neste projeto a tarefa falha, porque o build
+     não tem repositório de toolchains (ver "Pegadinhas").
 - **Critérios de aceitação:**
   - [ ] `./gradlew :app:assembleDebug` termina com `BUILD SUCCESSFUL`.
   - [ ] `./gradlew :app:testDebugUnitTest` termina com `BUILD SUCCESSFUL`.
@@ -103,6 +105,13 @@ Android SDK 36.
 - `app/build.gradle.kts` do snapshot contém só a mudança do `compileSdk`. Os demais arquivos de
   configuração do snapshot não são deste branch.
 - No CI o JDK vem do workflow. Aqui você só garante que o critério de daemon está no arquivo.
+- `./gradlew updateDaemonJvm --jvm-version=25` falha neste projeto com a mensagem
+  `Toolchain download repositories have not been configured`: por padrão a tarefa também gera
+  as URLs de download do JDK, e para isso o build precisa de um repositório de toolchains, que
+  o `settings.gradle.kts` não declara. No Gradle 9.6.0 não há opção de linha de comando para
+  gerar o arquivo sem as URLs. Para regerá-lo, seria preciso antes configurar um repositório,
+  como o plugin `org.gradle.toolchains.foojay-resolver-convention` em `settings.gradle.kts`;
+  isso fica fora deste branch.
 
 ## 7. Commits sugeridos
 
@@ -110,6 +119,7 @@ Android SDK 36.
 build: atualizar AGP, Gradle e compileSdk
 build: fixar o JDK do daemon do Gradle em 25
 docs(readme): descrever as versões das ferramentas
+docs(specs): corrigir o passo "do zero" da M0.4
 ```
 
 ## 8. Para a pessoa revisar
