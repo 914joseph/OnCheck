@@ -21,7 +21,7 @@ import java.time.ZoneId
 import javax.inject.Inject
 
 data class HomeContent(
-    val monthTotal: Double,
+    val monthTotal: Long,
     val expenses: List<Expense>,
 )
 
@@ -70,7 +70,7 @@ class HomeViewModel
                         expenses
                             .asSequence()
                             .filter { it.date >= monthStart && it.date < nextMonthStart }
-                            .sumOf(Expense::amount),
+                            .sumOf(Expense::amountCents),
                     expenses = expenses.filter { categoryId == null || it.category.id == categoryId },
                 )
             }.map<HomeContent, UiState<HomeContent>> { UiState.Success(it) }

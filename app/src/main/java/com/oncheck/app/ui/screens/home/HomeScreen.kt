@@ -38,8 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.domain.model.CategoryRules
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.ui.common.UiState
-import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -95,7 +95,7 @@ fun HomeScreen(
                 is UiState.Success -> {
                     Text("Total deste mês", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        formatCurrency(state.data.monthTotal),
+                        MoneyFormatter.format(state.data.monthTotal),
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -237,12 +237,13 @@ private fun ExpenseRow(expense: Expense) {
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            Text(formatCurrency(expense.amount), style = MaterialTheme.typography.titleMedium)
+            Text(
+                MoneyFormatter.format(expense.amountCents),
+                style = MaterialTheme.typography.titleMedium,
+            )
         }
     }
 }
-
-private fun formatCurrency(amount: Double): String = NumberFormat.getCurrencyInstance(Locale("pt", "BR")).format(amount)
 
 private fun formatDate(timestamp: Long): String =
     SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(Date(timestamp))

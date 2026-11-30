@@ -36,7 +36,7 @@ class ExpenseRepositoryImpl
                 }
             }
 
-        override suspend fun saveExpense(expense: Expense): Long =
+        override suspend fun saveExpense(expense: Expense) {
             database.withTransaction {
                 val category =
                     categoryDao.findById(expense.category.id)
@@ -45,6 +45,7 @@ class ExpenseRepositoryImpl
                     ExpenseEntity.fromDomain(expense.copy(category = category.toDomain())),
                 )
             }
+        }
 
         override suspend fun addCategory(label: String) {
             database.withTransaction {

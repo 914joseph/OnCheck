@@ -8,9 +8,9 @@ import com.oncheck.app.domain.model.ExpenseCategory
 
 @Entity(tableName = "expenses")
 data class ExpenseEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey val id: String,
     val merchantName: String,
-    val amount: Double,
+    val amountCents: Long,
     val date: Long,
     @ColumnInfo(name = "category") val categoryId: String,
     val notes: String?,
@@ -19,7 +19,7 @@ data class ExpenseEntity(
         Expense(
             id = id,
             merchantName = merchantName,
-            amount = amount,
+            amountCents = amountCents,
             date = date,
             category = category,
             notes = notes,
@@ -30,7 +30,7 @@ data class ExpenseEntity(
             ExpenseEntity(
                 id = expense.id,
                 merchantName = expense.merchantName,
-                amount = expense.amount,
+                amountCents = expense.amountCents,
                 date = expense.date,
                 categoryId = expense.category.id,
                 notes = expense.notes,

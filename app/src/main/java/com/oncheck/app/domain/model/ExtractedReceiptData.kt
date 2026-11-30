@@ -4,7 +4,7 @@ import java.io.Serializable
 
 data class ExtractedReceiptData(
     val merchantName: String,
-    val amount: Double,
+    val amountCents: Long,
     val date: Long,
     val category: ExpenseCategory,
 ) : Serializable

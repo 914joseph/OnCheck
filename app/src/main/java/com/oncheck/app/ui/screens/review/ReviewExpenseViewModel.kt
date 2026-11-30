@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExtractedReceiptData
+import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -82,7 +83,7 @@ class ReviewExpenseViewModel
                     _formState.value =
                         ReviewFormState(
                             merchantName = receipt.merchantName,
-                            amount = receipt.amount.toString(),
+                            amount = MoneyFormatter.formatPlain(receipt.amountCents),
                             date =
                                 Instant
                                     .ofEpochMilli(receipt.date)
@@ -108,12 +109,12 @@ class ReviewExpenseViewModel
 
         fun saveExpense() {
             val form = _formState.value
-            val amount = form.amount.replace(',', '.').toDoubleOrNull()
+            val amountCents = MoneyFormatter.parseToCents(form.amount)
             if (form.merchantName.isBlank()) {
                 _uiState.value = UiState.Error("Informe o nome do estabelecimento.")
                 return
             }
-            if (amount == null || !amount.isFinite()) {
+            if (amountCents == null) {
                 _uiState.value = UiState.Error("Informe um valor válido.")
                 return
             }
@@ -137,7 +138,7 @@ class ReviewExpenseViewModel
                     repository.saveExpense(
                         Expense(
                             merchantName = form.merchantName.trim(),
-                            amount = amount,
+                            amountCents = amountCents,
                             date = date,
                             category = form.category,
                             notes = form.notes.trim().ifEmpty { null },

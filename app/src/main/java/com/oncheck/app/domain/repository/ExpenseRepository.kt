@@ -9,7 +9,7 @@ interface ExpenseRepository {
 
     fun observeCategories(): Flow<List<ExpenseCategory>>
 
-    suspend fun saveExpense(expense: Expense): Long
+    suspend fun saveExpense(expense: Expense)
 
     suspend fun addCategory(label: String)
 

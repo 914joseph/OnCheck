@@ -6,6 +6,7 @@ import com.google.ai.client.generativeai.type.content
 import com.google.ai.client.generativeai.type.generationConfig
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExtractedReceiptData
+import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.repository.ReceiptAnalyzer
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
@@ -44,11 +45,15 @@ class GeminiReceiptAnalyzer(
             val json = JSONObject(response.text ?: error("A IA não retornou conteúdo."))
             val merchantName = json.getString("merchantName").trim()
             require(merchantName.isNotEmpty()) { "O estabelecimento não foi identificado." }
+            val amountCents =
+                requireNotNull(MoneyFormatter.centsFromText(json.optString("amount"))) {
+                    "Não foi possível ler o valor da nota."
+                }
 
             Result.success(
                 ExtractedReceiptData(
                     merchantName = merchantName,
-                    amount = json.getDouble("amount"),
+                    amountCents = amountCents,
                     date = parseIsoDate(json.getString("date")),
                     category = ExpenseCategory.fromValue(json.getString("category")),
                 ),
