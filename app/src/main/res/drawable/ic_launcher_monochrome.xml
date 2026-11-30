@@ -1,0 +1,34 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Símbolo de docs/assets/branding/notification_icon_dark.svg, na mesma escala do primeiro
+         plano. Os ícones temáticos só aproveitam a opacidade do desenho: a cor daqui não aparece. -->
+    <group
+        android:scaleX="0.125"
+        android:scaleY="0.125"
+        android:translateX="22"
+        android:translateY="22.125">
+        <path
+            android:pathData="M104 254V406C104 410.418 107.582 414 112 414H400C404.418 414 408 410.418 408 406V96"
+            android:strokeWidth="32"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M124 174L180 224L276 118"
+            android:strokeWidth="32"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M334 174m-38 0a38 38 0 1 1 76 0a38 38 0 1 1 -76 0" />
+        <path
+            android:pathData="M156 302C186 370 326 370 356 302"
+            android:strokeWidth="32"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round" />
+    </group>
+</vector>
