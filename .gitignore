@@ -34,3 +34,12 @@ local.properties
 
 # Capturas de tela citadas nos PRs: ficam só no computador de desenvolvimento
 capturas/
+
+# IDE
+.idea/
+*.iml
+
+# Signing
+*.jks
+*.keystore
+keystore.properties
