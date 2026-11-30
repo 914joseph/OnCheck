@@ -1,5 +1,7 @@
 # OnCheck
 
+[![Android CI](https://github.com/914joseph/OnCheck/actions/workflows/android-ci.yml/badge.svg)](https://github.com/914joseph/OnCheck/actions/workflows/android-ci.yml)
+
 Aplicativo Android nativo para acompanhar despesas pessoais e agilizar o registro
 de compras por meio da leitura de recibos com IA generativa. Os dados confirmados
 pelo usuário são armazenados localmente no Room.
