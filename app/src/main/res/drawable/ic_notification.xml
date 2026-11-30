@@ -1,0 +1,28 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <!-- Símbolo de docs/assets/branding/notification_icon_dark.svg. O sistema tinge o ícone
+         pequeno da notificação, por isso só há branco sobre fundo transparente. -->
+    <path
+        android:pathData="M104 254V406C104 410.418 107.582 414 112 414H400C404.418 414 408 410.418 408 406V96"
+        android:strokeWidth="32"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M124 174L180 224L276 118"
+        android:strokeWidth="32"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M334 174m-38 0a38 38 0 1 1 76 0a38 38 0 1 1 -76 0" />
+    <path
+        android:pathData="M156 302C186 370 326 370 356 302"
+        android:strokeWidth="32"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+</vector>
