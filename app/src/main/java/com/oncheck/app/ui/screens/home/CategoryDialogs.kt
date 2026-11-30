@@ -104,9 +104,10 @@ fun CategoryEditorDialog(
                 label = { Text("Nome da categoria") },
                 singleLine = true,
                 isError = errorMessage != null,
-                supportingText = errorMessage?.let { message ->
-                    { Text(message, color = MaterialTheme.colorScheme.error) }
-                },
+                supportingText =
+                    errorMessage?.let { message ->
+                        { Text(message, color = MaterialTheme.colorScheme.error) }
+                    },
             )
         },
         confirmButton = {

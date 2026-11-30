@@ -33,10 +33,12 @@ fun OnCheckNavGraph() {
             )
         }
         composable(REVIEW_ROUTE) { backStackEntry ->
-            val initialReceipt = remember(backStackEntry) {
-                navController.previousBackStackEntry?.savedStateHandle
-                    ?.get<ExtractedReceiptData>(RECEIPT_DATA_KEY)
-            }
+            val initialReceipt =
+                remember(backStackEntry) {
+                    navController.previousBackStackEntry
+                        ?.savedStateHandle
+                        ?.get<ExtractedReceiptData>(RECEIPT_DATA_KEY)
+                }
             ReviewExpenseScreen(
                 initialReceipt = initialReceipt,
                 onBack = { navController.popBackStack() },

@@ -1,10 +1,10 @@
 package com.oncheck.app.ui.screens.scanner
 
 import com.oncheck.app.R
-import java.io.FileNotFoundException
-import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.FileNotFoundException
+import java.io.IOException
 
 class ScannerImageReadErrorTest {
     @Test

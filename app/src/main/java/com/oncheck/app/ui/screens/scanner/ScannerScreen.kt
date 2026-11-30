@@ -50,13 +50,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.ui.common.UiState
-import java.io.File
-import java.io.FileNotFoundException
-import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
 
 private const val MAX_IMAGE_DIMENSION = 2048
 
@@ -87,15 +87,17 @@ fun ScannerScreen(
         }
     }
 
-    val permissionRequest = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        cameraEnabled = granted
-        if (!granted) viewModel.showError("A permissão da câmera foi negada.")
-    }
-    val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) analyzeImage(uri)
-    }
+    val permissionRequest =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            cameraEnabled = granted
+            if (!granted) viewModel.showError("A permissão da câmera foi negada.")
+        }
+    val galleryPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) analyzeImage(uri)
+        }
 
     LaunchedEffect(uiState) {
         val result = uiState
@@ -174,29 +176,33 @@ private fun CameraCapturePreview(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context) }
-    val imageCapture = remember {
-        ImageCapture.Builder()
-            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-            .build()
-    }
+    val imageCapture =
+        remember {
+            ImageCapture
+                .Builder()
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                .build()
+        }
     val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
 
     DisposableEffect(cameraProviderFuture, lifecycleOwner) {
-        val listener = Runnable {
-            runCatching {
-                val cameraProvider = cameraProviderFuture.get()
-                val preview = Preview.Builder().build().also {
-                    it.surfaceProvider = previewView.surfaceProvider
-                }
-                cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(
-                    lifecycleOwner,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
-                    preview,
-                    imageCapture,
-                )
-            }.onFailure { onError(it.message ?: "Não foi possível iniciar a câmera.") }
-        }
+        val listener =
+            Runnable {
+                runCatching {
+                    val cameraProvider = cameraProviderFuture.get()
+                    val preview =
+                        Preview.Builder().build().also {
+                            it.surfaceProvider = previewView.surfaceProvider
+                        }
+                    cameraProvider.unbindAll()
+                    cameraProvider.bindToLifecycle(
+                        lifecycleOwner,
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        preview,
+                        imageCapture,
+                    )
+                }.onFailure { onError(it.message ?: "Não foi possível iniciar a câmera.") }
+            }
         cameraProviderFuture.addListener(listener, ContextCompat.getMainExecutor(context))
         onDispose {
             if (cameraProviderFuture.isDone) {
@@ -237,14 +243,18 @@ private fun CameraCapturePreview(
     }
 }
 
-internal fun decodeSampledBitmap(context: Context, uri: Uri): Bitmap {
+internal fun decodeSampledBitmap(
+    context: Context,
+    uri: Uri,
+): Bitmap {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        val source = if (uri.scheme == "file") {
-            val path = uri.path ?: throw FileNotFoundException(uri.toString())
-            ImageDecoder.createSource(File(path))
-        } else {
-            ImageDecoder.createSource(context.contentResolver, uri)
-        }
+        val source =
+            if (uri.scheme == "file") {
+                val path = uri.path ?: throw FileNotFoundException(uri.toString())
+                ImageDecoder.createSource(File(path))
+            } else {
+                ImageDecoder.createSource(context.contentResolver, uri)
+            }
         return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             var sampleSize = 1
             while (info.size.width / sampleSize > MAX_IMAGE_DIMENSION ||
@@ -260,12 +270,16 @@ internal fun decodeSampledBitmap(context: Context, uri: Uri): Bitmap {
     return decodeSampledBitmapWithBitmapFactory(context, uri)
 }
 
-internal fun decodeSampledBitmapWithBitmapFactory(context: Context, uri: Uri): Bitmap {
+internal fun decodeSampledBitmapWithBitmapFactory(
+    context: Context,
+    uri: Uri,
+): Bitmap {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     // Com inJustDecodeBounds o decodeStream devolve nulo, então o retorno do use não diz se o
     // arquivo abriu: a abertura é conferida antes dele.
-    val boundsStream = context.contentResolver.openInputStream(uri)
-        ?: throw FileNotFoundException(uri.toString())
+    val boundsStream =
+        context.contentResolver.openInputStream(uri)
+            ?: throw FileNotFoundException(uri.toString())
     boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
         throw IOException("O arquivo não contém uma imagem válida.")
@@ -278,8 +292,9 @@ internal fun decodeSampledBitmapWithBitmapFactory(context: Context, uri: Uri): B
         sampleSize *= 2
     }
     val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-    val stream = context.contentResolver.openInputStream(uri)
-        ?: throw FileNotFoundException(uri.toString())
+    val stream =
+        context.contentResolver.openInputStream(uri)
+            ?: throw FileNotFoundException(uri.toString())
     val bitmap = stream.use { BitmapFactory.decodeStream(it, null, options) }
     return bitmap ?: throw IOException("O formato da imagem não é compatível.")
 }

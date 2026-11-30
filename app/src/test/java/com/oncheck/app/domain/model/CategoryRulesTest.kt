@@ -34,36 +34,40 @@ class CategoryRulesTest {
 
     @Test
     fun `normalizeLabel rejects a label longer than the maximum length`() {
-        val error = assertThrows(IllegalArgumentException::class.java) {
-            CategoryRules.normalizeLabel("a".repeat(41), isDuplicate = false)
-        }
+        val error =
+            assertThrows(IllegalArgumentException::class.java) {
+                CategoryRules.normalizeLabel("a".repeat(41), isDuplicate = false)
+            }
 
         assertEquals("O nome da categoria deve ter no máximo 40 caracteres.", error.message)
     }
 
     @Test
     fun `normalizeLabel rejects a blank label`() {
-        val error = assertThrows(IllegalArgumentException::class.java) {
-            CategoryRules.normalizeLabel("   ", isDuplicate = false)
-        }
+        val error =
+            assertThrows(IllegalArgumentException::class.java) {
+                CategoryRules.normalizeLabel("   ", isDuplicate = false)
+            }
 
         assertEquals("Informe o nome da categoria.", error.message)
     }
 
     @Test
     fun `normalizeLabel rejects a duplicate label`() {
-        val error = assertThrows(IllegalArgumentException::class.java) {
-            CategoryRules.normalizeLabel("Mercado", isDuplicate = true)
-        }
+        val error =
+            assertThrows(IllegalArgumentException::class.java) {
+                CategoryRules.normalizeLabel("Mercado", isDuplicate = true)
+            }
 
         assertEquals("Já existe uma categoria com esse nome.", error.message)
     }
 
     @Test
     fun `normalizeLabel reports the blank label before the duplicate`() {
-        val error = assertThrows(IllegalArgumentException::class.java) {
-            CategoryRules.normalizeLabel("   ", isDuplicate = true)
-        }
+        val error =
+            assertThrows(IllegalArgumentException::class.java) {
+                CategoryRules.normalizeLabel("   ", isDuplicate = true)
+            }
 
         assertEquals("Informe o nome da categoria.", error.message)
     }

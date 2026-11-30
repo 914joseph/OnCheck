@@ -28,7 +28,10 @@ interface CategoryDao {
     suspend fun update(category: CategoryEntity)
 
     @Query("UPDATE expenses SET category = :fallbackId WHERE category = :categoryId")
-    suspend fun reassignExpenses(categoryId: String, fallbackId: String)
+    suspend fun reassignExpenses(
+        categoryId: String,
+        fallbackId: String,
+    )
 
     @Query("DELETE FROM categories WHERE id = :id")
     suspend fun deleteById(id: String)

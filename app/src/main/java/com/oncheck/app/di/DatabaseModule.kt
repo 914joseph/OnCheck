@@ -28,8 +28,11 @@ abstract class RepositoryModule {
 object DatabaseModule {
     @Provides
     @Singleton
-    fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "oncheck.db")
+    fun provideDatabase(
+        @ApplicationContext context: Context,
+    ): AppDatabase =
+        Room
+            .databaseBuilder(context, AppDatabase::class.java, "oncheck.db")
             .addMigrations(AppDatabase.MIGRATION_1_2)
             .addCallback(AppDatabase.CALLBACK)
             .build()
