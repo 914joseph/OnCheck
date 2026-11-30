@@ -9,7 +9,7 @@
         android:label="OnCheck"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/Theme.OnCheck">
         <activity
             android:name=".MainActivity"
             android:exported="true">
