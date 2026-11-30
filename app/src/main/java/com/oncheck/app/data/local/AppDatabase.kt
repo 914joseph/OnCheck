@@ -8,8 +8,8 @@ import com.oncheck.app.domain.model.ExpenseCategory
 
 @Database(
     entities = [ExpenseEntity::class, CategoryEntity::class],
-    version = 2,
-    exportSchema = false,
+    version = 4,
+    exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
@@ -30,6 +30,51 @@ abstract class AppDatabase : RoomDatabase() {
                         """.trimIndent(),
                     )
                     insertDefaultCategories(db)
+                }
+            }
+
+        val MIGRATION_2_3 =
+            object : Migration(2, 3) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS expenses_new (
+                            id TEXT NOT NULL PRIMARY KEY,
+                            merchantName TEXT NOT NULL,
+                            amountCents INTEGER NOT NULL,
+                            date INTEGER NOT NULL,
+                            category TEXT NOT NULL,
+                            notes TEXT
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        """
+                        INSERT INTO expenses_new (id, merchantName, amountCents, date, category, notes)
+                        SELECT lower(substr(h, 1, 8) || '-' || substr(h, 9, 4) || '-' || substr(h, 13, 4) || '-' ||
+                                   substr(h, 17, 4) || '-' || substr(h, 21, 12)),
+                               merchantName, CAST(ROUND(amount * 100) AS INTEGER), date, category, notes
+                        FROM (SELECT *, hex(randomblob(16)) AS h FROM expenses)
+                        """.trimIndent(),
+                    )
+                    db.execSQL("DROP TABLE expenses")
+                    db.execSQL("ALTER TABLE expenses_new RENAME TO expenses")
+                }
+            }
+
+        val MIGRATION_3_4 =
+            object : Migration(3, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE expenses ADD COLUMN ownerId TEXT")
+                    db.execSQL("ALTER TABLE expenses ADD COLUMN createdAt INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE expenses ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE expenses ADD COLUMN deletedAt INTEGER")
+                    db.execSQL("ALTER TABLE expenses ADD COLUMN syncStatus TEXT NOT NULL DEFAULT 'LOCAL'")
+                    db.execSQL("UPDATE expenses SET createdAt = date, updatedAt = date")
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS index_expenses_ownerId_updatedAt " +
+                            "ON expenses (ownerId, updatedAt)",
+                    )
                 }
             }
 

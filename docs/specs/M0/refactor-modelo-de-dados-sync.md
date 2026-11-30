@@ -51,7 +51,8 @@ lê `json.getDouble("amount")`.
 - Colunas de sincronização: `ownerId`, `createdAt`, `updatedAt`, `deletedAt`, `syncStatus`.
 - `SyncStatus` tem três valores. `LOCAL`: dado do modo visitante, nunca enviado. `PENDING`:
   alterado, esperando envio. `SYNCED`: igual ao remoto. Neste branch toda escrita usa `LOCAL`.
-- Schemas ficam versionados em `app/schemas/com.oncheck.app.AppDatabase/<versão>.json`.
+- Schemas ficam versionados em `app/schemas/com.oncheck.app.data.local.AppDatabase/<versão>.json`:
+  o compilador do Room nomeia a pasta pelo nome qualificado da classe `AppDatabase`.
 - Testes de migration rodam com Robolectric, dentro de `testDebugUnitTest`, para rodarem no CI
   sem emulador.
 - As colunas de sincronização são detalhe de persistência. O `Expense` do domínio não as expõe
@@ -134,7 +135,7 @@ Cada tarefa deixa o app compilando e testando. Faça na ordem.
 - **O que:** ligar a exportação de schema do Room, guardar os schemas das versões 1 e 2 e criar
   o teste de migration.
 - **Arquivos:** alterar `data/local/AppDatabase.kt` e `app/build.gradle.kts`; criar
-  `app/schemas/com.oncheck.app.AppDatabase/1.json` e `2.json`; criar
+  `app/schemas/com.oncheck.app.data.local.AppDatabase/1.json` e `2.json`; criar
   `app/src/test/java/com/oncheck/app/data/local/MigrationTest.kt`.
 - **Como:**
   1. Em `AppDatabase`, troque `exportSchema = false` por `exportSchema = true`.
@@ -145,8 +146,10 @@ Cada tarefa deixa o app compilando e testando. Faça na ordem.
      ksp { arg("room.schemaLocation", "$projectDir/schemas") }
      ```
 
-  3. Rode `./gradlew :app:kspDebugKotlin`. Nasce `app/schemas/com.oncheck.app.AppDatabase/2.json`,
-     porque a versão atual é 2.
+  3. Rode `./gradlew :app:kspDebugKotlin`. Nasce
+     `app/schemas/com.oncheck.app.data.local.AppDatabase/2.json`, porque a versão atual é 2.
+     A pasta leva o nome qualificado da classe `AppDatabase`: é o compilador do Room que a
+     escolhe, e é esse caminho que o `MigrationTestHelper` procura.
   4. O schema da versão 1 nunca foi exportado. Gere-o a partir do commit `b951a93`, numa árvore
      separada. Nessa pasta, repita os passos 1 e 2, rode `./gradlew :app:kspDebugKotlin` e copie
      o `1.json` de lá para este repositório.
@@ -155,7 +158,12 @@ Cada tarefa deixa o app compilando e testando. Faça na ordem.
      git worktree add ../oncheck-v1 b951a93
      ```
 
-     Depois: `git worktree remove ../oncheck-v1`.
+     Depois: `git worktree remove --force ../oncheck-v1`, porque a árvore fica com alterações.
+
+     Dois ajustes só nessa árvore, que é descartável. Ela não tem `local.properties`, então
+     exporte `ANDROID_HOME` antes de rodar. E `b951a93` declara `compileSdk = 36`, com o qual as
+     dependências atuais não compilam: troque o `compileSdk` por 37 lá. O schema não depende de
+     nenhum dos dois.
 
   5. Dependências de teste, em `app/build.gradle.kts`: `androidx.room:room-testing` na mesma
      versão do Room, `org.robolectric:robolectric`, `androidx.test:core` e
@@ -164,20 +172,30 @@ Cada tarefa deixa o app compilando e testando. Faça na ordem.
      ```kotlin
      android {
          testOptions { unitTests { isIncludeAndroidResources = true } }
-         sourceSets { getByName("test").assets.srcDir("$projectDir/schemas") }
+         sourceSets { getByName("debug").assets.srcDir("$projectDir/schemas") }
      }
      ```
+
+     Os schemas entram pelos assets de `debug` porque o AGP 9.5 não empacota assets do source set
+     de teste unitário: o Robolectric só enxerga os assets do app. O efeito é os JSON irem no APK
+     de debug; no de release, não.
 
   6. Escreva `MigrationTest` com `@RunWith(AndroidJUnit4::class)` e `MigrationTestHelper`. Dois
      testes:
      - `migrate 1 para 2 cria e semeia a tabela de categorias`: crie o banco na versão 1, insira
-       uma despesa com `category = 'LAZER'`, rode `runMigrationsAndValidate(2, AppDatabase.MIGRATION_1_2)`
-       e confira seis linhas em `categories` e a despesa intacta.
+       uma despesa com `category = 'LAZER'`, rode a migration `1 → 2` com validação e confira
+       seis linhas em `categories` e a despesa intacta.
      - `banco novo na versao 2 ja tem as categorias padrao`: abra pelo Room, com o callback, e
        confira as seis linhas.
 
-  O construtor de `MigrationTestHelper` mudou entre versões do Room. Use o da versão do projeto,
-  conferindo no código-fonte em `~/.gradle/caches/modules-2/files-2.1/androidx.room/`.
+  Do `MigrationTestHelper`, use o construtor que recebe um `SQLiteDriver`: `Instrumentation`, o
+  arquivo do banco, `AndroidSQLiteDriver()` e `AppDatabase::class`. O construtor padrão compara o
+  caminho do banco usando `/` e falha em teste JVM no Windows. Com esse construtor,
+  `createDatabase(version)` e `runMigrationsAndValidate(version, migrations)` devolvem uma
+  `SQLiteConnection`; leia os resultados com `prepare(...)`, `step()` e os getters.
+
+  Os construtores de `MigrationTestHelper` mudam entre versões do Room. Confira no código-fonte
+  em `~/.gradle/caches/modules-2/files-2.1/androidx.room/`.
 - **Critérios de aceitação:**
   - [ ] `app/schemas/` tem `1.json` e `2.json` commitados.
   - [ ] `./gradlew :app:testDebugUnitTest` roda `MigrationTest` e passa.
@@ -196,7 +214,7 @@ Cada tarefa deixa o app compilando e testando. Faça na ordem.
   `data/remote/GeminiReceiptAnalyzer.kt`, `ui/screens/home/HomeViewModel.kt`,
   `ui/screens/home/HomeScreen.kt`, `ui/screens/review/ReviewExpenseViewModel.kt` e
   `app/src/test/java/com/oncheck/app/data/local/MigrationTest.kt`; criar
-  `app/schemas/com.oncheck.app.AppDatabase/3.json`.
+  `app/schemas/com.oncheck.app.data.local.AppDatabase/3.json`.
 - **Como:**
   1. **Domínio.** `Expense.id` vira `val id: String = UUID.randomUUID().toString()` e `amount`
      vira `val amountCents: Long`. `ExtractedReceiptData.amount` vira `val amountCents: Long`.
@@ -237,8 +255,8 @@ Cada tarefa deixa o app compilando e testando. Faça na ordem.
      `ReviewExpenseViewModel`, o campo é preenchido com `MoneyFormatter.formatPlain(receipt.amountCents)`
      e lido com `MoneyFormatter.parseToCents(form.amount)`.
   8. **Teste.** Em `MigrationTest`: `migrate 2 para 3 preserva as despesas`. Crie o banco na
-     versão 2, insira duas despesas com `amount = 45.9` e `amount = 120.0`, rode
-     `runMigrationsAndValidate(3, AppDatabase.MIGRATION_2_3)` e confira: duas linhas;
+     versão 2, insira duas despesas com `amount = 45.9` e `amount = 120.0`, rode a migration
+     `2 → 3` com validação e confira: duas linhas;
      `amountCents` igual a `4590` e a `12000`; cada `id` casa com
      `[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`; as demais colunas iguais.
 - **Critérios de aceitação:**
@@ -255,7 +273,7 @@ Cada tarefa deixa o app compilando e testando. Faça na ordem.
 - **O que:** acrescentar à entidade as colunas de que a sincronização vai precisar, com
   migration 3 → 4.
 - **Arquivos:** criar `app/src/main/java/com/oncheck/app/data/local/SyncStatus.kt` e
-  `app/schemas/com.oncheck.app.AppDatabase/4.json`; alterar `data/local/ExpenseEntity.kt`,
+  `app/schemas/com.oncheck.app.data.local.AppDatabase/4.json`; alterar `data/local/ExpenseEntity.kt`,
   `data/local/ExpenseDao.kt`, `data/local/AppDatabase.kt`, `di/DatabaseModule.kt`,
   `data/repository/ExpenseRepositoryImpl.kt` e `MigrationTest.kt`.
 - **Como:**
@@ -305,8 +323,8 @@ Cada tarefa deixa o app compilando e testando. Faça na ordem.
   6. Em `ExpenseRepositoryImpl.saveExpense`, preencha `createdAt` e `updatedAt` com
      `System.currentTimeMillis()` ao converter para entidade.
   7. **Teste.** Em `MigrationTest`: `migrate 3 para 4 preserva as despesas e preenche as datas`.
-     Na versão 3, insira uma despesa com `date = 1700000000000`. Depois de
-     `runMigrationsAndValidate(4, AppDatabase.MIGRATION_3_4)`, confira `createdAt` e `updatedAt`
+     Na versão 3, insira uma despesa com `date = 1700000000000`. Depois de rodar a migration
+     `3 → 4` com validação, confira `createdAt` e `updatedAt`
      iguais ao `date`, `ownerId` e `deletedAt` nulos, `syncStatus` igual a `LOCAL`, e uma linha em
      `sqlite_master` para o índice `index_expenses_ownerId_updatedAt`.
 - **Critérios de aceitação:**
@@ -327,9 +345,9 @@ Cada tarefa deixa o app compilando e testando. Faça na ordem.
 
 ## 6. Pegadinhas
 
-- `NumberFormat` com pt-BR põe um espaço inseparável (`\u00A0`) entre `R$` e o número. Nos testes,
-  compare depois de trocar `\u00A0` por espaço. `NumberFormat` não é seguro entre threads: crie
-  uma instância por chamada.
+- Não volte a usar `NumberFormat` para dinheiro: além de não ser seguro entre threads, ele põe um
+  espaço inseparável (`\u00A0`) entre `R$` e o número. O `MoneyFormatter` monta o texto por conta
+  própria, com espaço comum.
 - O Room só aceita a migration se a tabela final for idêntica ao que a entidade descreve,
   inclusive `NOT NULL`, valores padrão e nomes de colunas. Por isso os `defaultValue` da entidade
   são iguais aos da migration.
@@ -337,9 +355,12 @@ Cada tarefa deixa o app compilando e testando. Faça na ordem.
   colunas separadas por `_`.
 - Depois de mudar a entidade, rode `kspDebugKotlin` antes de `testDebugUnitTest`: o schema novo
   sai do KSP, e o `MigrationTestHelper` lê os schemas da pasta de schemas.
-- Se `MigrationTest` reclamar que não encontra o schema, o problema é a pasta de schemas não
-  estar chegando como asset do teste unitário. Confira o passo 5 de M0.19. Se ainda assim não
-  funcionar, pare e relate: migrar esses testes para `androidTest` é uma decisão da pessoa.
+- Em `sqlite_master`, a tabela `expenses` tem também `sqlite_autoindex_expenses_1`, o índice
+  automático da chave primária de texto. Procure o índice da sincronização pelo nome.
+- Se `MigrationTest` reclamar que não encontra o schema, a pasta de schemas não está chegando
+  como asset. Os JSON devem aparecer em `assets/` dentro de
+  `app/build/outputs/apk/debug/app-debug.apk`, no caminho do passo 3 de M0.19. Se ainda assim não
+  funcionar, pare e relate: mudar esses testes para `androidTest` é uma decisão da pessoa.
 - Robolectric baixa o Android da API do `compileSdk` na primeira execução. Precisa de internet.
 
 ## 7. Commits sugeridos

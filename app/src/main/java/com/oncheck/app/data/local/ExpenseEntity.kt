@@ -2,38 +2,48 @@ package com.oncheck.app.data.local
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 
-@Entity(tableName = "expenses")
+@Entity(tableName = "expenses", indices = [Index("ownerId", "updatedAt")])
 data class ExpenseEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey val id: String,
     val merchantName: String,
-    val amount: Double,
+    val amountCents: Long,
     val date: Long,
     @ColumnInfo(name = "category") val categoryId: String,
     val notes: String?,
+    val ownerId: String? = null,
+    @ColumnInfo(defaultValue = "0") val createdAt: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0L,
+    val deletedAt: Long? = null,
+    @ColumnInfo(defaultValue = "LOCAL") val syncStatus: SyncStatus = SyncStatus.LOCAL,
 ) {
     fun toDomain(category: ExpenseCategory) =
         Expense(
             id = id,
             merchantName = merchantName,
-            amount = amount,
+            amountCents = amountCents,
             date = date,
             category = category,
             notes = notes,
         )
 
     companion object {
-        fun fromDomain(expense: Expense) =
-            ExpenseEntity(
-                id = expense.id,
-                merchantName = expense.merchantName,
-                amount = expense.amount,
-                date = expense.date,
-                categoryId = expense.category.id,
-                notes = expense.notes,
-            )
+        fun fromDomain(
+            expense: Expense,
+            now: Long,
+        ) = ExpenseEntity(
+            id = expense.id,
+            merchantName = expense.merchantName,
+            amountCents = expense.amountCents,
+            date = expense.date,
+            categoryId = expense.category.id,
+            notes = expense.notes,
+            createdAt = now,
+            updatedAt = now,
+        )
     }
 }

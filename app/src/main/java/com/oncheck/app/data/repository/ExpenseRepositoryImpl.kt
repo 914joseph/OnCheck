@@ -36,15 +36,19 @@ class ExpenseRepositoryImpl
                 }
             }
 
-        override suspend fun saveExpense(expense: Expense): Long =
+        override suspend fun saveExpense(expense: Expense) {
             database.withTransaction {
                 val category =
                     categoryDao.findById(expense.category.id)
                         ?: throw IllegalArgumentException("A categoria selecionada não existe mais.")
                 expenseDao.insert(
-                    ExpenseEntity.fromDomain(expense.copy(category = category.toDomain())),
+                    ExpenseEntity.fromDomain(
+                        expense.copy(category = category.toDomain()),
+                        now = System.currentTimeMillis(),
+                    ),
                 )
             }
+        }
 
         override suspend fun addCategory(label: String) {
             database.withTransaction {
