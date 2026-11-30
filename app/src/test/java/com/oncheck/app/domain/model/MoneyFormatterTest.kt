@@ -73,6 +73,10 @@ class MoneyFormatterTest {
         assertNull(MoneyFormatter.parseToCents("12.3.4"))
         assertNull(MoneyFormatter.parseToCents("12,3,4"))
         assertNull(MoneyFormatter.parseToCents("R$"))
+        assertNull(MoneyFormatter.parseToCents("1.23,45"))
+        assertNull(MoneyFormatter.parseToCents("1R2"))
+        assertNull(MoneyFormatter.parseToCents("12R$"))
+        assertNull(MoneyFormatter.parseToCents("$12"))
     }
 
     @Test

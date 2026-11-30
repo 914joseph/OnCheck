@@ -452,6 +452,12 @@ P0 · G · depende de `feat/categorias-personalizadas`
 - M0.21 — Colunas de sincronização: `ownerId`, `createdAt`, `updatedAt`, `deletedAt` e
   `syncStatus`, com índice e migration 3 → 4 com teste.
 
+#### `fix/money-formatter-validation` — Rejeitar formatos monetários malformados
+P1 · P · depende de `refactor/modelo-de-dados-sync`
+
+- M0.23 — Validar agrupamento de milhares e posição do prefixo `R$` para evitar que entradas
+  malformadas sejam convertidas silenciosamente em outro valor. Issue #75.
+
 ### M1 — Estrutura do app
 
 #### `feat/icone-adaptativo` — Ícone do app
