@@ -44,6 +44,7 @@ com base em "deveria funcionar". Cole no PR cada comando e a última linha da sa
 |---|---|
 | `./gradlew :app:testDebugUnitTest` | Sempre |
 | `./gradlew :app:assembleDebug` | Sempre |
+| `./gradlew ktlintCheck` | Sempre |
 | `./gradlew :app:lintDebug` | Quando a spec pedir |
 
 Um teste só: `./gradlew :app:testDebugUnitTest --tests "com.oncheck.app.pacote.ClasseTest"`.
@@ -132,6 +133,10 @@ Testes unitários em `app/src/test/java/` (JUnit 4).
 - **Estilo:** Kotlin oficial: 4 espaços, aspas duplas, vírgula no último argumento, linhas de até
   120 colunas. Identificadores em inglês; texto para o usuário em português do Brasil.
   Comentário só para explicar um porquê que o código não mostra.
+- **ktlint:** o estilo é o `ktlint_official`, declarado no `.editorconfig`, e o CI bloqueia o PR
+  quando há violação. Se o `ktlintCheck` acusar algo, rode `./gradlew ktlintFormat` e confira o
+  diff: ele reindenta raw strings (`"""…"""`), e o conteúdo delas é o valor. Função `@Composable`
+  mantém a inicial maiúscula; ela é isenta da regra de nomeação no `.editorconfig`.
 - **Dependências:** só as previstas na spec, declaradas em `app/build.gradle.kts` no estilo do
   arquivo. Prefira AndroidX e Google.
 - **APIs:** não invente. Sem certeza sobre um método ou parâmetro, confira no código-fonte do

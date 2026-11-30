@@ -15,23 +15,25 @@ data class ExpenseEntity(
     @ColumnInfo(name = "category") val categoryId: String,
     val notes: String?,
 ) {
-    fun toDomain(category: ExpenseCategory) = Expense(
-        id = id,
-        merchantName = merchantName,
-        amount = amount,
-        date = date,
-        category = category,
-        notes = notes,
-    )
+    fun toDomain(category: ExpenseCategory) =
+        Expense(
+            id = id,
+            merchantName = merchantName,
+            amount = amount,
+            date = date,
+            category = category,
+            notes = notes,
+        )
 
     companion object {
-        fun fromDomain(expense: Expense) = ExpenseEntity(
-            id = expense.id,
-            merchantName = expense.merchantName,
-            amount = expense.amount,
-            date = expense.date,
-            categoryId = expense.category.id,
-            notes = expense.notes,
-        )
+        fun fromDomain(expense: Expense) =
+            ExpenseEntity(
+                id = expense.id,
+                merchantName = expense.merchantName,
+                amount = expense.amount,
+                date = expense.date,
+                categoryId = expense.category.id,
+                notes = expense.notes,
+            )
     }
 }

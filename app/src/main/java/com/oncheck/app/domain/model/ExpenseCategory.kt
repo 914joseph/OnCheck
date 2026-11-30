@@ -15,14 +15,15 @@ data class ExpenseCategory(
         val CASA = ExpenseCategory("CASA", "Casa", isDefault = true)
         val OUTROS = ExpenseCategory("OUTROS", "Outros", isDefault = true)
 
-        val DEFAULT_CATEGORIES = listOf(
-            ALIMENTACAO,
-            TRANSPORTE,
-            LAZER,
-            SAUDE,
-            CASA,
-            OUTROS,
-        )
+        val DEFAULT_CATEGORIES =
+            listOf(
+                ALIMENTACAO,
+                TRANSPORTE,
+                LAZER,
+                SAUDE,
+                CASA,
+                OUTROS,
+            )
 
         fun fromValue(value: String): ExpenseCategory =
             DEFAULT_CATEGORIES.firstOrNull { it.id.equals(value.trim(), ignoreCase = true) } ?: OUTROS

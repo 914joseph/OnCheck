@@ -13,7 +13,10 @@ interface ExpenseRepository {
 
     suspend fun addCategory(label: String)
 
-    suspend fun updateCategory(id: String, label: String)
+    suspend fun updateCategory(
+        id: String,
+        label: String,
+    )
 
     suspend fun deleteCategory(id: String)
 }

@@ -21,9 +21,10 @@ class GeminiReceiptAnalyzer(
         GenerativeModel(
             modelName = MODEL_NAME,
             apiKey = apiKey,
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-            },
+            generationConfig =
+                generationConfig {
+                    responseMimeType = "application/json"
+                },
         )
     }
 
@@ -33,22 +34,25 @@ class GeminiReceiptAnalyzer(
         }
 
         return try {
-            val response = model.generateContent(
-                content {
-                    image(bitmap)
-                    text(RECEIPT_PROMPT)
-                },
-            )
+            val response =
+                model.generateContent(
+                    content {
+                        image(bitmap)
+                        text(RECEIPT_PROMPT)
+                    },
+                )
             val json = JSONObject(response.text ?: error("A IA não retornou conteúdo."))
             val merchantName = json.getString("merchantName").trim()
             require(merchantName.isNotEmpty()) { "O estabelecimento não foi identificado." }
 
-            Result.success(ExtractedReceiptData(
-                merchantName = merchantName,
-                amount = json.getDouble("amount"),
-                date = parseIsoDate(json.getString("date")),
-                category = ExpenseCategory.fromValue(json.getString("category")),
-            ))
+            Result.success(
+                ExtractedReceiptData(
+                    merchantName = merchantName,
+                    amount = json.getDouble("amount"),
+                    date = parseIsoDate(json.getString("date")),
+                    category = ExpenseCategory.fromValue(json.getString("category")),
+                ),
+            )
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
@@ -56,13 +60,18 @@ class GeminiReceiptAnalyzer(
         }
     }
 
-    private fun parseIsoDate(value: String): Long = runCatching {
-        Instant.parse(value).toEpochMilli()
-    }.recoverCatching {
-        OffsetDateTime.parse(value).toInstant().toEpochMilli()
-    }.recoverCatching {
-        LocalDate.parse(value).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    }.getOrThrow()
+    private fun parseIsoDate(value: String): Long =
+        runCatching {
+            Instant.parse(value).toEpochMilli()
+        }.recoverCatching {
+            OffsetDateTime.parse(value).toInstant().toEpochMilli()
+        }.recoverCatching {
+            LocalDate
+                .parse(value)
+                .atStartOfDay(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
+        }.getOrThrow()
 
     private companion object {
         const val MODEL_NAME = "gemini-3.5-flash-lite"

@@ -14,6 +14,5 @@ import javax.inject.Singleton
 object NetworkModule {
     @Provides
     @Singleton
-    fun provideReceiptAnalyzer(): ReceiptAnalyzer =
-        GeminiReceiptAnalyzer(BuildConfig.GEMINI_API_KEY)
+    fun provideReceiptAnalyzer(): ReceiptAnalyzer = GeminiReceiptAnalyzer(BuildConfig.GEMINI_API_KEY)
 }

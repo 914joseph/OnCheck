@@ -5,7 +5,7 @@
 | Fase | M0 · Prioridade P0 (M0.16 é P2) · Tamanho P |
 | Depende de | `chore/limpeza-repositorio` (já na `main`) |
 | Épico | — |
-| Issues | M0.14, M0.15, M0.16 |
+| Issues | M0.14, M0.15, M0.16, e o follow-up da M0.16 |
 | Adequado para | ZCode, com a pessoa no loop. O workflow precisa estar na `main` antes de o Copilot ter ambiente de build, e só uma execução real na aba Actions prova que ele funciona. |
 
 ## 1. Resultado esperado
@@ -171,7 +171,47 @@ impede um PR quebrado de entrar.
   - [ ] O passo "Lint de Kotlin" aparece no CI e não derruba o build.
   - [ ] O relatório do ktlint é publicado como artefato.
 - **Verificação:** aba *Actions*. No aparelho: não se aplica.
-- **Não fazer:** reformatar o código existente neste branch. Ele entra como issue própria.
+- **Não fazer:** reformatar o código existente neste branch. Ele entra como issue própria: é a
+  seção "M0.16 follow-up", logo abaixo.
+
+### M0.16 follow-up — Adaptar o código ao ktlint e definir o estilo de Kotlin (P2)
+
+Tarefa criada depois da M0.16, a partir do "Não fazer" dela. Issue #71; não tem código próprio no
+roadmap.
+
+- **O que:** fazer o código existente passar no ktlint, com o estilo declarado no `.editorconfig`, e
+  tornar a checagem bloqueante no CI.
+- **Arquivos:** alterar `.editorconfig`, `.github/workflows/android-ci.yml` e os arquivos Kotlin e os
+  scripts Kotlin que o plugin cobre.
+- **Como:**
+  1. Declare o estilo em `[*.{kt,kts}]` do `.editorconfig`: `ktlint_code_style = ktlint_official`.
+     Função `@Composable` tem nome começando por letra maiúscula, por convenção do Compose. Isente
+     essas funções da regra `function-naming` com
+     `ktlint_function_naming_ignore_when_annotated_with = Composable`, que é a saída que a
+     documentação do ktlint dá para o Compose.
+  2. Rode `./gradlew ktlintFormat` nos conjuntos de fontes que o plugin cobre: `main`, `test`,
+     `androidTest` e os scripts Kotlin de `app/`.
+  3. Rode `./gradlew ktlintCheck --continue` e trate o que o formatador não corrigir. A correção
+     tem de ser de configuração ou de formatação. Se ela pedir renomear, mover ou reescrever código,
+     pare e leve à pessoa.
+  4. Remova `continue-on-error: true` do passo "Lint de Kotlin". Mantenha o `--continue` e o upload
+     do relatório com `if: always()`.
+- **Critérios de aceitação:**
+  - [ ] O estilo `ktlint_official` está explícito e é consistente com as regras do projeto.
+  - [ ] `./gradlew ktlintCheck` passa sem violações.
+  - [ ] O passo "Lint de Kotlin" falha o job quando há violações, e o artefato `ktlint-report`
+    continua disponível.
+  - [ ] A formatação não muda o comportamento do app.
+  - [ ] Testes, build e lint Android continuam passando.
+- **Verificação:** `./gradlew ktlintFormat`, `./gradlew ktlintCheck`, `./gradlew :app:testDebugUnitTest`,
+  `./gradlew :app:assembleDebug` e `./gradlew :app:lintDebug`. Na aba *Actions*, o check `build`
+  passa. Para "não muda comportamento", compare o bytecode das classes de antes e de depois com
+  `javap -p -c`, sem `-l`, que imprime as tabelas de linha.
+- **Não fazer:** renomear funções Composable para `camelCase`; desligar a regra `function-naming`
+  inteira; suprimir com `@Suppress`; mudar a versão do ktlint; estender o plugin aos scripts da
+  raiz, que não são verificados.
+- **Ponto de verificação:** depois do `ktlintFormat`, rode `./gradlew :app:testDebugUnitTest` e a
+  comparação de bytecode antes de seguir.
 
 ## 5. Fora do escopo
 
@@ -193,6 +233,23 @@ impede um PR quebrado de entrar.
   Depois do merge ele passa a rodar também em `push` na `main`.
 - Se um passo do `copilot-setup-steps` falhar, o Copilot ignora os passos seguintes e começa a
   trabalhar com o que tiver. Por isso o passo de aquecimento é o último.
+- `ktlintFormat` só corrige o que tem autocorreção. Depois dele restavam 10 violações de
+  `function-naming`, todas funções `@Composable`. A saída foi configurar o `.editorconfig`, não
+  editar código.
+- Rode `ktlintCheck` com `--continue`. Sem a flag, o Gradle interrompe as verificações seguintes
+  quando uma falha, e o relatório sai incompleto. Cuidado ao ler o resultado: um conjunto de fontes
+  que "não falhou" pode só não ter sido verificado.
+- O formatador muda o valor de raw strings. A regra de indentação de strings do `ktlint_official`
+  leva a abertura `"""` para uma linha própria e reindenta o conteúdo, e o conteúdo é o valor da
+  string. Em `AppDatabase.kt`, o SQL da `MIGRATION_1_2` passou a sair do `trimIndent()` com outra
+  indentação. Antes o `trimIndent()` não tirava nada, porque a string começava com conteúdo na
+  primeira linha. O schema criado no SQLite é o mesmo. Foi a única mudança de valor em execução
+  deste branch, e só apareceu comparando o bytecode.
+- O compilador do Compose grava a posição de cada chamada (`coluna@linha`) em constantes das classes
+  das telas. Depois de formatar, essas classes diferem do bytecode de antes só nessas constantes.
+  Não é mudança de comportamento.
+- Com `core.autocrlf=true`, o formatador deixa os arquivos com LF na cópia de trabalho e o git avisa
+  que vai converter. O que é commitado é LF de qualquer jeito.
 
 ## 7. Commits sugeridos
 
@@ -201,6 +258,10 @@ ci: compilar, testar e rodar lint em todo PR
 ci: ambiente de desenvolvimento para o Copilot coding agent
 ci(ktlint): checar estilo de Kotlin em modo informativo
 docs(readme): badge de CI
+docs(specs): descrever o follow-up da M0.16
+chore(style): adotar ktlint_official como estilo de Kotlin
+style(ktlint): aplicar o formatador ao código existente
+ci(ktlint): bloquear o merge quando há violação de estilo
 ```
 
 ## 8. Para a pessoa revisar
@@ -209,3 +270,6 @@ docs(readme): badge de CI
 - Depois do merge, rode "Copilot Setup Steps" na mão uma vez.
 - Para conferir o ambiente do agente: atribua ao Copilot uma issue pequena de um branch
   posterior e veja se ele consegue rodar os testes no log da sessão.
+- No PR do follow-up, o commit do formatador muda 24 arquivos, mas só em espaços e quebras de
+  linha, vírgula final em listas de várias linhas, ordem de imports e chaves em um `if`/`else`.
+  Abra `MIGRATION_1_2` em `AppDatabase.kt`, que é onde o valor em execução mudou.

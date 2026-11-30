@@ -13,28 +13,33 @@ import com.oncheck.app.domain.model.ExpenseCategory
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
+
     abstract fun categoryDao(): CategoryDao
 
     companion object {
-        val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL(
-                    """CREATE TABLE IF NOT EXISTS categories (
-                        id TEXT NOT NULL PRIMARY KEY,
-                        label TEXT NOT NULL,
-                        isDefault INTEGER NOT NULL
-                    )""".trimIndent(),
-                )
-                insertDefaultCategories(db)
+        val MIGRATION_1_2 =
+            object : Migration(1, 2) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS categories (
+                            id TEXT NOT NULL PRIMARY KEY,
+                            label TEXT NOT NULL,
+                            isDefault INTEGER NOT NULL
+                        )
+                        """.trimIndent(),
+                    )
+                    insertDefaultCategories(db)
+                }
             }
-        }
 
-        val CALLBACK = object : RoomDatabase.Callback() {
-            override fun onCreate(db: SupportSQLiteDatabase) {
-                super.onCreate(db)
-                insertDefaultCategories(db)
+        val CALLBACK =
+            object : RoomDatabase.Callback() {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    super.onCreate(db)
+                    insertDefaultCategories(db)
+                }
             }
-        }
 
         private fun insertDefaultCategories(db: SupportSQLiteDatabase) {
             ExpenseCategory.DEFAULT_CATEGORIES.forEach { category ->

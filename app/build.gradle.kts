@@ -8,14 +8,21 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
-val localProperties = Properties().apply {
-    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
-}
-val geminiApiKey = localProperties.getProperty("GEMINI_API_KEY", "")
-    .replace("\\", "\\\\")
-    .replace("\"", "\\\"")
-    .replace("\n", "\\n")
-    .replace("\r", "\\r")
+val localProperties =
+    Properties().apply {
+        rootProject
+            .file("local.properties")
+            .takeIf { it.exists() }
+            ?.inputStream()
+            ?.use(::load)
+    }
+val geminiApiKey =
+    localProperties
+        .getProperty("GEMINI_API_KEY", "")
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
 
 android {
     namespace = "com.oncheck.app"

@@ -6,17 +6,19 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
-private val LightColors = lightColorScheme(
-    primary = OnCheckBlue,
-    secondary = OnCheckBlue,
-    tertiary = OnCheckLightBlue,
-)
+private val LightColors =
+    lightColorScheme(
+        primary = OnCheckBlue,
+        secondary = OnCheckBlue,
+        tertiary = OnCheckLightBlue,
+    )
 
-private val DarkColors = darkColorScheme(
-    primary = OnCheckDarkBlue,
-    secondary = OnCheckDarkBlue,
-    tertiary = OnCheckBlue,
-)
+private val DarkColors =
+    darkColorScheme(
+        primary = OnCheckDarkBlue,
+        secondary = OnCheckDarkBlue,
+        tertiary = OnCheckBlue,
+    )
 
 @Composable
 fun OnCheckTheme(

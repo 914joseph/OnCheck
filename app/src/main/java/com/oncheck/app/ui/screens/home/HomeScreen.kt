@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -184,8 +184,11 @@ fun HomeScreen(
             onConfirm = { label ->
                 categoryActionError = null
                 val category = categoryBeingEdited
-                if (category == null) viewModel.addCategory(label)
-                else viewModel.updateCategory(category.id, label)
+                if (category == null) {
+                    viewModel.addCategory(label)
+                } else {
+                    viewModel.updateCategory(category.id, label)
+                }
             },
         )
     }
@@ -239,8 +242,7 @@ private fun ExpenseRow(expense: Expense) {
     }
 }
 
-private fun formatCurrency(amount: Double): String =
-    NumberFormat.getCurrencyInstance(Locale("pt", "BR")).format(amount)
+private fun formatCurrency(amount: Double): String = NumberFormat.getCurrencyInstance(Locale("pt", "BR")).format(amount)
 
 private fun formatDate(timestamp: Long): String =
     SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(Date(timestamp))
