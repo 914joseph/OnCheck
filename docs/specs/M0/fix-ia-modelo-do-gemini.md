@@ -27,8 +27,10 @@ no painel do AI Studio mesmo falhando, o que confunde quem olha só a contagem.
    `MODEL_NAME`.
 2. `README.md`: a linha que cita o modelo, na seção "Tecnologias".
 
-**Estado atual:** a constante já está em `gemini-3.5-flash-lite`, alterada pela pessoa e ainda sem
-commit. O README ainda cita `gemini-2.5-flash`.
+**Estado atual (conferido em 2026-11-30, no `0099e5e`):** a constante e o README já estão em
+`gemini-3.5-flash-lite`, desde `db84143` (PR #66), e `grep -rn "gemini-2.5-flash" app README.md` não
+retorna nada. Não sobrou código para este branch alterar; o que ele entrega é a verificação, cujos
+achados estão na seção 6.
 
 ## 3. Decisões já tomadas
 
@@ -42,7 +44,8 @@ commit. O README ainda cita `gemini-2.5-flash`.
 
 ### M0.22 — Trocar o modelo do Gemini
 
-- **O que:** levar para este branch a troca já feita na constante e atualizar o README.
+- **O que:** levar para este branch a troca já feita na constante e atualizar o README. Os dois já
+  entraram na `main` pelo `db84143` (PR #66); o que restou foi a verificação.
 - **Arquivos:** alterar `data/remote/GeminiReceiptAnalyzer.kt` e `README.md`.
 - **Como:**
   1. A constante fica `const val MODEL_NAME = "gemini-3.5-flash-lite"`.
@@ -57,7 +60,8 @@ commit. O README ainda cita `gemini-2.5-flash`.
     categoria preenchidos.
 - **Verificação:** os dois comandos e o grep. No emulador, use uma nota falsa, sem dados de
   ninguém, e confira também o que ficou pendente na M0.10: foto em pé e de lado chegam na
-  orientação certa.
+  orientação certa. A orientação se confere pelo bitmap que chega ao analyzer (seção 6), não pela
+  leitura da nota.
 - **Não fazer:** trocar o SDK, o prompt ou o parser (`feat/ia/migracao-firebase-ai` e
   `feat/ia/saida-estruturada`). Escolher outro modelo sem testar. Imprimir ou copiar
   `local.properties`.
@@ -76,6 +80,12 @@ commit. O README ainda cita `gemini-2.5-flash`.
   confie na lista: teste uma chamada.
 - Com o SDK antigo, a resposta de erro aparece na tela como JSON cru. É efeito do SDK descontinuado,
   corrigido em `feat/ia/migracao-firebase-ai` (M2.7).
+- A leitura certa não prova a orientação: o `gemini-3.5-flash-lite` também lê a nota girada 90°.
+  Para conferir a orientação, meça o bitmap que chega ao analyzer (um `Log` num build de
+  diagnóstico, sem commit). Em 2026-11-30, na API 37, a nota em pé e a de lado com EXIF 6 chegaram
+  720×1100, a mesma nota deitada sem EXIF chegou 1100×720, e a foto da câmera chegou 960×1280.
+- A análise levou de 7 a 20 s nesse dia, não os 2 s das sessões anteriores. Espere a tela de
+  revisão ou a de erro antes de conferir o resultado.
 
 ## 7. Commits sugeridos
 
