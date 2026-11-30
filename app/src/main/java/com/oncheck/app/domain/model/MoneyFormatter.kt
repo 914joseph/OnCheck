@@ -26,11 +26,21 @@ object MoneyFormatter {
 
     /** Número que chegou como texto: "45.90", "45,90", "R$ 45,90". Null se não reconhecer. */
     fun centsFromText(text: String): Long? {
-        val digits = text.filterNot { it == 'R' || it == '$' || it.isWhitespace() }
-        val isRecognizable = digits.all { it in '0'..'9' || it == '.' || it == ',' }
-        if (!isRecognizable) return null
+        val compact = text.filterNot(Char::isWhitespace).removePrefix("R$")
+        if (compact.isEmpty() || compact.any { it == 'R' || it == '$' }) return null
+        if (!compact.all { it in '0'..'9' || it == '.' || it == ',' }) return null
 
-        val decimal = if (',' in digits) digits.replace(".", "").replace(',', '.') else digits
+        val commaIndex = compact.indexOf(',')
+        if (commaIndex != compact.lastIndexOf(',')) return null
+
+        val integerPart = if (commaIndex >= 0) compact.substring(0, commaIndex) else compact.substringBefore('.')
+        val decimalPart = if (commaIndex >= 0) compact.substring(commaIndex + 1) else compact.substringAfter('.', "")
+        val hasDecimalSeparator = commaIndex >= 0 || '.' in compact
+
+        if (!integerPart.isValidIntegerPart(hasThousandsSeparators = commaIndex >= 0)) return null
+        if (!decimalPart.all { it in '0'..'9' }) return null
+
+        val decimal = integerPart.replace(".", "") + if (hasDecimalSeparator) ".$decimalPart" else ""
         val reais = decimal.toBigDecimalOrNull() ?: return null
 
         return runCatching { reais.toCents() }.getOrNull()
@@ -48,4 +58,12 @@ object MoneyFormatter {
         movePointRight(CENTS_SCALE)
             .setScale(0, RoundingMode.HALF_UP)
             .longValueExact()
+
+    private fun String.isValidIntegerPart(hasThousandsSeparators: Boolean): Boolean {
+        if (!hasThousandsSeparators || '.' !in this) return all { it in '0'..'9' }
+
+        val groups = split('.')
+        return groups.first().let { it.length in 1..3 && it.all { digit -> digit in '0'..'9' } } &&
+            groups.drop(1).all { group -> group.length == 3 && group.all { digit -> digit in '0'..'9' } }
+    }
 }
