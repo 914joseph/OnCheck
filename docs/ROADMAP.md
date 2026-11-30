@@ -423,7 +423,7 @@ P0 · P
 - M0.13 — `.editorconfig` com o estilo do projeto: 4 espaços em Kotlin, UTF-8, 120 colunas.
 
 #### `ci/github-actions` — Integração contínua
-P0 · P (M0.16 é P2) · depende de `chore/limpeza-repositorio`
+P0 · P (M0.16 e o follow-up dela são P2) · depende de `chore/limpeza-repositorio`
 
 - M0.14 — Workflow em PR e push na `main`: `assembleDebug`, `testDebugUnitTest` e `lintDebug`,
   com cache do Gradle e publicação de relatórios quando falha. *Aceita:* badge no README; PR com
@@ -431,6 +431,8 @@ P0 · P (M0.16 é P2) · depende de `chore/limpeza-repositorio`
 - M0.15 — `copilot-setup-steps.yml`: JDK, Android SDK e cache para o Copilot coding agent
   compilar e testar no ambiente dele. *Aceita:* rodou com sucesso pela aba Actions.
 - M0.16 — Lint de Kotlin (ktlint) no CI, em modo informativo no início. P2
+- Follow-up da M0.16 — Adaptar o código ao ktlint, declarar o estilo `ktlint_official` no
+  `.editorconfig` e tornar a checagem bloqueante. Issue #71, criada depois da M0.16. P2
 
 #### `chore/labels-e-milestones` — Labels e milestones no GitHub
 P1 · P · **feito pela pessoa na interface do GitHub, ou pelo ZCode com o `gh` instalado** · depende de `ci/github-actions`
