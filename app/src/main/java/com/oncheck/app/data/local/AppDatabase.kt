@@ -9,7 +9,7 @@ import com.oncheck.app.domain.model.ExpenseCategory
 @Database(
     entities = [ExpenseEntity::class, CategoryEntity::class],
     version = 2,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
