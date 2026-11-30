@@ -461,12 +461,13 @@ P1 · P · depende de `refactor/modelo-de-dados-sync`
 ### M1 — Estrutura do app
 
 #### `feat/icone-adaptativo` — Ícone do app
-P0 · P · o logo definitivo é bem-vindo; a spec traz um provisório para não travar
+P0 · P · artes definitivas disponíveis em `docs/assets/branding/`
 
-- M1.1 — Ícone adaptativo (`mipmap-anydpi-v26`, primeiro plano e fundo vetoriais). O `minSdk` 26
-  dispensa PNGs legados. *Aceita:* ícone correto no launcher e em fundos claros e escuros.
-- M1.2 — Camada monocromática para ícones temáticos (Android 13+).
-- M1.3 — Ícone pequeno de notificação (branco sobre transparente) e `android:roundIcon`.
+- M1.1 — Adaptar as artes do ícone às camadas do ícone adaptativo (`mipmap-anydpi-v26`), com
+  variantes claro/escuro. O `minSdk` 26 dispensa PNGs legados. *Aceita:* ícone correto no
+  launcher sem corte.
+- M1.2 — Adaptar o símbolo monocromático fornecido para ícones temáticos (Android 13+).
+- M1.3 — Adaptar o símbolo fornecido para ícone pequeno de notificação (branco sobre transparente).
 
 #### `feat/tema-material3` — Sistema de tema
 P0 · M · depende de `feat/icone-adaptativo`
@@ -488,7 +489,8 @@ P1 · P · depende de `feat/tema-material3`
 #### `feat/splash-screen` — Splash screen
 P0 · P · depende de `feat/icone-adaptativo`, `feat/tema-material3` e `refactor/strings-recursos`
 
-- M1.8 — `core-splashscreen`: tema de splash com o logo sobre a cor da marca e
+- M1.8 — `core-splashscreen`: adaptar as artes `splash_screen_light.svg` e
+  `splash_screen_dark.svg` de `docs/assets/branding/` para o tema de splash e chamar
   `installSplashScreen()` na `MainActivity`. *Aceita:* sem flash branco; transição suave.
 - M1.9 — `setKeepOnScreenCondition` preparado para aguardar a restauração da sessão (usada em
   M4). Testar em API 26 e em API 36.
