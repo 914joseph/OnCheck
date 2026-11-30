@@ -40,8 +40,6 @@ jobs:
         run: ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --no-daemon --console=plain
 
       - name: Lint de Kotlin
-        # Informativo enquanto o código existente não é adaptado ao ktlint.
-        continue-on-error: true
         # Sem --continue o Gradle para na primeira verificação que falha e o relatório fica incompleto.
         run: ./gradlew ktlintCheck --continue --no-daemon --console=plain
 
