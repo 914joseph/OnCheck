@@ -8,7 +8,7 @@ import com.oncheck.app.domain.model.ExpenseCategory
 
 @Database(
     entities = [ExpenseEntity::class, CategoryEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -59,6 +59,22 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                     db.execSQL("DROP TABLE expenses")
                     db.execSQL("ALTER TABLE expenses_new RENAME TO expenses")
+                }
+            }
+
+        val MIGRATION_3_4 =
+            object : Migration(3, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE expenses ADD COLUMN ownerId TEXT")
+                    db.execSQL("ALTER TABLE expenses ADD COLUMN createdAt INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE expenses ADD COLUMN updatedAt INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE expenses ADD COLUMN deletedAt INTEGER")
+                    db.execSQL("ALTER TABLE expenses ADD COLUMN syncStatus TEXT NOT NULL DEFAULT 'LOCAL'")
+                    db.execSQL("UPDATE expenses SET createdAt = date, updatedAt = date")
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS index_expenses_ownerId_updatedAt " +
+                            "ON expenses (ownerId, updatedAt)",
+                    )
                 }
             }
 

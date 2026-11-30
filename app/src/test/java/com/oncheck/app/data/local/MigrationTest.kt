@@ -74,7 +74,16 @@ class MigrationTest {
 
         val connection = helper.runMigrationsAndValidate(3, listOf(AppDatabase.MIGRATION_2_3))
 
-        val expenses = readExpenses(connection)
+        val expenses =
+            readExpenses(
+                connection,
+                "id",
+                "merchantName",
+                "amountCents",
+                "date",
+                "category",
+                "notes",
+            )
         assertEquals(2, expenses.size)
         assertEquals(
             listOf(
@@ -99,6 +108,45 @@ class MigrationTest {
     }
 
     @Test
+    fun `migrate 3 para 4 preserva as despesas e preenche as datas`() {
+        helper.createDatabase(3).use { connection ->
+            connection
+                .prepare(
+                    """
+                    INSERT INTO expenses (id, merchantName, amountCents, date, category, notes)
+                    VALUES ('$EXPENSE_ID', 'Mercado do Bairro', 4590, 1700000000000, 'ALIMENTACAO', NULL)
+                    """.trimIndent(),
+                ).use { it.step() }
+        }
+
+        val connection = helper.runMigrationsAndValidate(4, listOf(AppDatabase.MIGRATION_3_4))
+
+        assertEquals(
+            mapOf(
+                "id" to EXPENSE_ID,
+                "merchantName" to "Mercado do Bairro",
+                "amountCents" to 4590L,
+                "date" to 1700000000000L,
+                "category" to "ALIMENTACAO",
+                "notes" to null,
+                "ownerId" to null,
+                "createdAt" to 1700000000000L,
+                "updatedAt" to 1700000000000L,
+                "deletedAt" to null,
+                "syncStatus" to "LOCAL",
+            ),
+            readExpenses(connection, *EXPENSE_COLUMNS).single(),
+        )
+        connection
+            .prepare(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'index_expenses_ownerId_updatedAt'",
+            ).use { statement ->
+                assertTrue(statement.step())
+                assertEquals(1, statement.getInt(0))
+            }
+    }
+
+    @Test
     fun `banco novo na versao 2 ja tem as categorias padrao`() {
         val database =
             Room
@@ -113,35 +161,46 @@ class MigrationTest {
         assertEquals(6, runBlocking { database.categoryDao().getAll() }.size)
     }
 
-    private fun readExpenses(connection: SQLiteConnection): List<Map<String, Any?>> {
+    private fun readExpenses(
+        connection: SQLiteConnection,
+        vararg columns: String,
+    ): List<Map<String, Any?>> {
         val expenses = mutableListOf<Map<String, Any?>>()
-        connection.prepare("SELECT * FROM expenses ORDER BY date").use { statement ->
+        connection.prepare("SELECT ${columns.joinToString()} FROM expenses ORDER BY date").use { statement ->
             while (statement.step()) {
-                expenses += statement.readExpense()
+                expenses += columns.associateWith { statement.read(it) }
             }
         }
         return expenses
     }
 
-    private fun SQLiteStatement.readExpense(): Map<String, Any?> {
-        val columns = getColumnNames()
-
-        fun text(column: String) = getText(columns.indexOf(column))
-
-        fun long(column: String) = getLong(columns.indexOf(column))
-
-        return mapOf(
-            "id" to text("id"),
-            "merchantName" to text("merchantName"),
-            "amountCents" to long("amountCents"),
-            "date" to long("date"),
-            "category" to text("category"),
-            "notes" to if (isNull(columns.indexOf("notes"))) null else text("notes"),
-        )
+    private fun SQLiteStatement.read(column: String): Any? {
+        val index = getColumnNames().indexOf(column)
+        return when {
+            isNull(index) -> null
+            column in LONG_COLUMNS -> getLong(index)
+            else -> getText(index)
+        }
     }
 
     private companion object {
         const val TEST_DATABASE = "migration-test.db"
+        const val EXPENSE_ID = "3f3a8647-dde4-6632-2e00-a7de1f789762"
         val UUID_PATTERN = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+        val LONG_COLUMNS = setOf("amountCents", "date", "createdAt", "updatedAt", "deletedAt")
+        val EXPENSE_COLUMNS =
+            arrayOf(
+                "id",
+                "merchantName",
+                "amountCents",
+                "date",
+                "category",
+                "notes",
+                "ownerId",
+                "createdAt",
+                "updatedAt",
+                "deletedAt",
+                "syncStatus",
+            )
     }
 }

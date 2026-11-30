@@ -42,7 +42,10 @@ class ExpenseRepositoryImpl
                     categoryDao.findById(expense.category.id)
                         ?: throw IllegalArgumentException("A categoria selecionada não existe mais.")
                 expenseDao.insert(
-                    ExpenseEntity.fromDomain(expense.copy(category = category.toDomain())),
+                    ExpenseEntity.fromDomain(
+                        expense.copy(category = category.toDomain()),
+                        now = System.currentTimeMillis(),
+                    ),
                 )
             }
         }
