@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -49,6 +50,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.oncheck.app.R
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.CancellationException
@@ -113,14 +115,14 @@ fun ScannerScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Analisar recibo", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.scanner_title), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(12.dp))
-        Text("Fotografe ou selecione uma imagem para extrair os dados com Gemini.")
+        Text(stringResource(R.string.scanner_hint))
         Spacer(Modifier.height(16.dp))
         selectedImage?.let { uri ->
             AsyncImage(
                 model = uri,
-                contentDescription = "Imagem do recibo selecionado",
+                contentDescription = stringResource(R.string.scanner_selected_image_description),
                 modifier = Modifier.size(180.dp),
             )
             Spacer(Modifier.height(12.dp))
@@ -136,16 +138,16 @@ fun ScannerScreen(
             UiState.Loading -> {
                 CircularProgressIndicator()
                 Spacer(Modifier.height(12.dp))
-                Text("Analisando imagem…")
+                Text(stringResource(R.string.scanner_analyzing))
             }
             is UiState.Error -> {
                 Text(state.message, color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = viewModel::retry) { Text("Tentar novamente") }
+                Button(onClick = viewModel::retry) { Text(stringResource(R.string.action_retry)) }
             }
             else -> {
                 Button(onClick = { galleryPicker.launch("image/*") }) {
-                    Text("Selecionar imagem")
+                    Text(stringResource(R.string.scanner_select_image))
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
@@ -159,12 +161,16 @@ fun ScannerScreen(
                         }
                     },
                 ) {
-                    Text(if (cameraEnabled) "Câmera ativa" else "Abrir câmera")
+                    Text(
+                        stringResource(
+                            if (cameraEnabled) R.string.scanner_camera_active else R.string.scanner_open_camera,
+                        ),
+                    )
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedButton(onClick = onBack) { Text("Voltar") }
+        OutlinedButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
     }
 }
 
@@ -239,7 +245,7 @@ private fun CameraCapturePreview(
                 )
             },
         ) {
-            Text("Tirar foto")
+            Text(stringResource(R.string.scanner_take_photo))
         }
     }
 }

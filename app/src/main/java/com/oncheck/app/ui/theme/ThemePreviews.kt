@@ -15,8 +15,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.oncheck.app.R
 
 @Composable
 private fun ThemePreviewGallery() {
@@ -27,11 +29,11 @@ private fun ThemePreviewGallery() {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "Título da tela",
+                    text = stringResource(R.string.theme_preview_title),
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
-                    text = "Texto de corpo usando as cores padrão do tema.",
+                    text = stringResource(R.string.theme_preview_body),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -40,11 +42,11 @@ private fun ThemePreviewGallery() {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = "Cartão de exemplo",
+                            text = stringResource(R.string.theme_preview_card_title),
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = "Superfície secundária e contraste de texto.",
+                            text = stringResource(R.string.theme_preview_card_subtitle),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -53,24 +55,24 @@ private fun ThemePreviewGallery() {
                     FilterChip(
                         selected = true,
                         onClick = {},
-                        label = { Text("Selecionado") },
+                        label = { Text(stringResource(R.string.theme_preview_chip_selected)) },
                     )
                     FilterChip(
                         selected = false,
                         onClick = {},
-                        label = { Text("Disponível") },
+                        label = { Text(stringResource(R.string.theme_preview_chip_available)) },
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {}) {
-                        Text("Confirmar")
+                        Text(stringResource(R.string.action_confirm))
                     }
                     OutlinedButton(onClick = {}) {
-                        Text("Cancelar")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
                 Text(
-                    text = "Mensagem de erro de exemplo",
+                    text = stringResource(R.string.theme_preview_error_message),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
                 )

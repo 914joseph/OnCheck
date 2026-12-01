@@ -1,6 +1,60 @@
 <resources>
+    <string name="app_name">OnCheck</string>
+
+    <string name="action_scan">Escanear</string>
+    <string name="action_ok">OK</string>
+    <string name="action_edit">Editar</string>
+    <string name="action_delete">Excluir</string>
+    <string name="action_close">Fechar</string>
+    <string name="action_confirm">Confirmar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_retry">Tentar novamente</string>
+    <string name="action_back">Voltar</string>
+
+    <string name="home_month_total">Total deste mês</string>
+    <string name="home_filter_by_category">Filtrar por categoria</string>
+    <string name="home_filter_all">Todas</string>
+    <string name="home_empty_list">Nenhuma despesa encontrada. Escaneie um recibo para começar.</string>
+    <string name="expense_subtitle">%1$s · %2$s</string>
+
+    <string name="category_add">Adicionar categoria</string>
+    <string name="category_manager_title">Categorias</string>
+    <string name="category_default_badge">Padrão</string>
+    <string name="category_new">Nova Categoria</string>
+    <string name="category_editor_new_title">Nova Categoria</string>
+    <string name="category_editor_edit_title">Editar Categoria</string>
+    <string name="category_name_label">Nome da categoria</string>
+    <string name="category_delete_title">Excluir categoria</string>
+    <string name="category_delete_message">Excluir \'%1$s\'? As despesas vinculadas serão movidas para \'%2$s\'.</string>
+    <string name="category_delete_last_error">A última categoria não pode ser excluída.</string>
+    <string name="category_action_error_title">Não foi possível atualizar as categorias</string>
+
+    <string name="review_title">Revisar despesa</string>
+    <string name="review_merchant_label">Estabelecimento</string>
+    <string name="review_amount_label">Valor</string>
+    <string name="review_date_label">Data (AAAA-MM-DD)</string>
+    <string name="review_category_label">Categoria</string>
+    <string name="review_notes_label">Observações (opcional)</string>
+    <string name="review_confirm">Confirmar e salvar</string>
+
+    <string name="scanner_title">Analisar recibo</string>
+    <string name="scanner_hint">Fotografe ou selecione uma imagem para extrair os dados com Gemini.</string>
+    <string name="scanner_selected_image_description">Imagem do recibo selecionada</string>
+    <string name="scanner_analyzing">Analisando imagem…</string>
+    <string name="scanner_select_image">Selecionar imagem</string>
+    <string name="scanner_open_camera">Abrir câmera</string>
+    <string name="scanner_camera_active">Câmera ativa</string>
+    <string name="scanner_take_photo">Tirar foto</string>
     <string name="scanner_image_file_not_found">Não foi possível abrir a imagem selecionada.</string>
     <string name="scanner_image_access_denied">O app não tem permissão para acessar a imagem selecionada.</string>
     <string name="scanner_image_invalid">O arquivo não contém uma imagem válida.</string>
     <string name="scanner_image_read_failed">Não foi possível ler a imagem selecionada. Selecione outra imagem e tente novamente.</string>
+
+    <string name="theme_preview_title">Título da tela</string>
+    <string name="theme_preview_body">Texto de corpo usando as cores padrão do tema.</string>
+    <string name="theme_preview_card_title">Cartão de exemplo</string>
+    <string name="theme_preview_card_subtitle">Superfície secundária e contraste de texto.</string>
+    <string name="theme_preview_chip_selected">Selecionado</string>
+    <string name="theme_preview_chip_available">Disponível</string>
+    <string name="theme_preview_error_message">Mensagem de erro de exemplo</string>
 </resources>
