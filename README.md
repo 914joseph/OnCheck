@@ -46,6 +46,7 @@ só usa algumas pode remover as outras.
 - Hilt para injeção de dependências e Room para persistência local.
 - Firebase AI Logic para Android, usando a Gemini Developer API e `gemini-3.5-flash-lite`.
   O modelo é revisado a cada fase de IA, porque o Google retira modelos.
+- ML Kit Text Recognition, com o modelo latino embutido para ler recibos offline.
 - CameraX para suporte à captura de imagens e Coil para carregamento de imagens.
 - Jetpack Navigation Compose.
 
