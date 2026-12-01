@@ -23,6 +23,18 @@
     <string name="home_filter_all">Todas</string>
     <string name="home_empty_list">Nenhuma despesa encontrada. Escaneie um recibo para começar.</string>
     <string name="expense_subtitle">%1$s · %2$s</string>
+    <string name="expense_detail_title">Detalhe da despesa</string>
+    <string name="expense_detail_amount">Valor</string>
+    <string name="expense_detail_date">Data: %1$s</string>
+    <string name="expense_detail_category">Categoria: %1$s</string>
+    <string name="expense_detail_notes">Observações: %1$s</string>
+    <string name="expense_delete_title">Excluir despesa?</string>
+    <string name="expense_delete_message">A despesa será removida da lista. Você poderá desfazer essa ação por alguns segundos.</string>
+    <string name="expense_deleted">Despesa excluída</string>
+    <string name="expense_undo">Desfazer</string>
+    <string name="expense_restore_error_title">Não foi possível restaurar a despesa</string>
+    <string name="expense_edit_title">Editar despesa</string>
+    <string name="expense_save">Salvar</string>
 
     <string name="category_add">Adicionar categoria</string>
     <string name="category_manager_title">Categorias</string>

@@ -1,0 +1,118 @@
+package com.oncheck.app.data.repository
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.oncheck.app.data.local.AppDatabase
+import com.oncheck.app.data.local.ExpenseEntity
+import com.oncheck.app.data.local.SyncStatus
+import com.oncheck.app.domain.model.Expense
+import com.oncheck.app.domain.model.ExpenseCategory
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ExpenseRepositoryImplTest {
+    @Test
+    fun `edit preserves sync metadata and delete can be undone`() =
+        runBlocking {
+            val database = newDatabase()
+            try {
+                val dao = database.expenseDao()
+                val repository = ExpenseRepositoryImpl(database, dao, database.categoryDao())
+                dao.insert(
+                    ExpenseEntity(
+                        id = EXPENSE_ID,
+                        merchantName = "Mercado",
+                        amountCents = 1_000,
+                        date = 1_700_000_000_000,
+                        categoryId = ExpenseCategory.ALIMENTACAO.id,
+                        notes = null,
+                        ownerId = "owner",
+                        createdAt = 100,
+                        updatedAt = 200,
+                        syncStatus = SyncStatus.SYNCED,
+                    ),
+                )
+
+                repository.updateExpense(
+                    Expense(
+                        id = EXPENSE_ID,
+                        merchantName = "Mercado novo",
+                        amountCents = 2_500,
+                        date = 1_700_000_000_001,
+                        category = ExpenseCategory.TRANSPORTE,
+                        notes = "Estacionamento",
+                    ),
+                )
+
+                val updated = checkNotNull(dao.findById(EXPENSE_ID))
+                assertEquals("Mercado novo", updated.merchantName)
+                assertEquals(2_500, updated.amountCents)
+                assertEquals(1_700_000_000_001, updated.date)
+                assertEquals(ExpenseCategory.TRANSPORTE.id, updated.categoryId)
+                assertEquals("Estacionamento", updated.notes)
+                assertEquals("owner", updated.ownerId)
+                assertEquals(100, updated.createdAt)
+                assertTrue(updated.updatedAt >= 200)
+                assertEquals(SyncStatus.SYNCED, updated.syncStatus)
+
+                repository.deleteExpense(EXPENSE_ID)
+                val deletedAt = checkNotNull(dao.findById(EXPENSE_ID)?.deletedAt)
+                assertTrue(repository.observeExpenses().first().isEmpty())
+                repository.deleteExpense(EXPENSE_ID)
+                assertEquals(deletedAt, dao.findById(EXPENSE_ID)?.deletedAt)
+
+                repository.restoreExpense(EXPENSE_ID)
+                assertEquals(null, dao.findById(EXPENSE_ID)?.deletedAt)
+                assertEquals(1, repository.observeExpenses().first().size)
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun `update rejects a missing expense`() =
+        runBlocking {
+            val database = newDatabase()
+            try {
+                val repository = ExpenseRepositoryImpl(database, database.expenseDao(), database.categoryDao())
+                val exception =
+                    runCatching {
+                        repository.updateExpense(
+                            Expense(
+                                id = "missing",
+                                merchantName = "Mercado",
+                                amountCents = 1_000,
+                                date = 1_700_000_000_000,
+                                category = ExpenseCategory.ALIMENTACAO,
+                            ),
+                        )
+                    }.exceptionOrNull()
+
+                assertTrue(exception is IllegalArgumentException)
+                assertEquals("A despesa não existe mais.", exception?.message)
+                assertFalse(repository.observeExpenses().first().any { it.id == "missing" })
+            } finally {
+                database.close()
+            }
+        }
+
+    private fun newDatabase(): AppDatabase =
+        Room
+            .inMemoryDatabaseBuilder(
+                ApplicationProvider.getApplicationContext(),
+                AppDatabase::class.java,
+            ).addCallback(AppDatabase.CALLBACK)
+            .allowMainThreadQueries()
+            .build()
+
+    private companion object {
+        const val EXPENSE_ID = "eaf16ea9-44f2-4c7b-8c82-bbd7e9bc63ac"
+    }
+}

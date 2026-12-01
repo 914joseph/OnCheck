@@ -37,6 +37,9 @@ class HomeViewModel
         private val _categoryMutationState = MutableStateFlow<UiState<Unit>?>(null)
         val categoryMutationState = _categoryMutationState.asStateFlow()
 
+        private val _undoDeleteState = MutableStateFlow<UiState<Unit>?>(null)
+        val undoDeleteState = _undoDeleteState.asStateFlow()
+
         val categories =
             repository
                 .observeCategories()
@@ -103,6 +106,28 @@ class HomeViewModel
 
         fun consumeCategoryMutationState() {
             _categoryMutationState.value = null
+        }
+
+        fun undoDelete(id: String) {
+            if (_undoDeleteState.value == UiState.Loading) return
+            viewModelScope.launch {
+                _undoDeleteState.value = UiState.Loading
+                try {
+                    repository.restoreExpense(id)
+                    _undoDeleteState.value = UiState.Success(Unit)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    _undoDeleteState.value =
+                        UiState.Error(
+                            exception.message ?: "Não foi possível restaurar a despesa.",
+                        )
+                }
+            }
+        }
+
+        fun consumeUndoDeleteState() {
+            _undoDeleteState.value = null
         }
 
         private fun runCategoryMutation(action: suspend () -> Unit) {

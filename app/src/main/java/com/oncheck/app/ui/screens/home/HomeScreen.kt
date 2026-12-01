@@ -24,6 +24,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -32,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,20 +50,26 @@ import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.ui.common.UiState
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.oncheck.app.ui.common.formatDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onAddManually: () -> Unit,
+    onExpenseClick: (String) -> Unit,
+    deletedExpenseId: String?,
+    onUndoConsumed: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val selectedCategoryId by viewModel.selectedCategoryIdState.collectAsStateWithLifecycle()
     val categoryMutationState by viewModel.categoryMutationState.collectAsStateWithLifecycle()
+    val undoDeleteState by viewModel.undoDeleteState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val deletedMessage = stringResource(R.string.expense_deleted)
+    val undoLabel = stringResource(R.string.expense_undo)
+    var lastHandledDeletedExpenseId by rememberSaveable { mutableStateOf<String?>(null) }
     var showCategoryManager by remember { mutableStateOf(false) }
     var showCategoryEditor by remember { mutableStateOf(false) }
     var categoryBeingEdited by remember { mutableStateOf<ExpenseCategory?>(null) }
@@ -83,7 +94,39 @@ fun HomeScreen(
 
     val actionInProgress = categoryMutationState == UiState.Loading
 
+    LaunchedEffect(deletedExpenseId) {
+        val id = deletedExpenseId
+        if (id == null) {
+            lastHandledDeletedExpenseId = null
+            return@LaunchedEffect
+        }
+        if (lastHandledDeletedExpenseId == id) {
+            onUndoConsumed()
+            return@LaunchedEffect
+        }
+        lastHandledDeletedExpenseId = id
+        val result =
+            snackbarHostState.showSnackbar(
+                message = deletedMessage,
+                actionLabel = undoLabel,
+                withDismissAction = true,
+                duration = SnackbarDuration.Long,
+            )
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(id)
+        onUndoConsumed()
+    }
+
+    LaunchedEffect(undoDeleteState) {
+        if (undoDeleteState is UiState.Success) viewModel.consumeUndoDeleteState()
+    }
+
     Scaffold(
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = 72.dp),
+            )
+        },
         topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) },
     ) { padding ->
         Column(
@@ -148,7 +191,7 @@ fun HomeScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             items(state.data.expenses, key = Expense::id) { expense ->
-                                ExpenseRow(expense)
+                                ExpenseRow(expense, onClick = { onExpenseClick(expense.id) })
                             }
                             item { Spacer(Modifier.height(72.dp)) }
                         }
@@ -238,11 +281,30 @@ fun HomeScreen(
             },
         )
     }
+
+    (undoDeleteState as? UiState.Error)?.let { state ->
+        AlertDialog(
+            onDismissRequest = viewModel::consumeUndoDeleteState,
+            title = { Text(stringResource(R.string.expense_restore_error_title)) },
+            text = { Text(state.message) },
+            confirmButton = {
+                TextButton(onClick = viewModel::consumeUndoDeleteState) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            },
+        )
+    }
 }
 
 @Composable
-private fun ExpenseRow(expense: Expense) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun ExpenseRow(
+    expense: Expense,
+    onClick: () -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -262,6 +324,3 @@ private fun ExpenseRow(expense: Expense) {
         }
     }
 }
-
-private fun formatDate(timestamp: Long): String =
-    SimpleDateFormat("dd/MM/yyyy", Locale("pt", "BR")).format(Date(timestamp))

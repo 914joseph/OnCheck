@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -11,6 +12,27 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE deletedAt IS NULL ORDER BY date DESC")
     fun observeAll(): Flow<List<ExpenseEntity>>
 
+    @Query("SELECT * FROM expenses WHERE id = :id AND deletedAt IS NULL LIMIT 1")
+    fun observeById(id: String): Flow<ExpenseEntity?>
+
+    @Query("SELECT * FROM expenses WHERE id = :id LIMIT 1")
+    suspend fun findById(id: String): ExpenseEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(expense: ExpenseEntity): Long
+
+    @Update
+    suspend fun update(expense: ExpenseEntity)
+
+    @Query("UPDATE expenses SET deletedAt = :at, updatedAt = :at WHERE id = :id AND deletedAt IS NULL")
+    suspend fun markDeleted(
+        id: String,
+        at: Long,
+    )
+
+    @Query("UPDATE expenses SET deletedAt = NULL, updatedAt = :at WHERE id = :id")
+    suspend fun restore(
+        id: String,
+        at: Long,
+    )
 }
