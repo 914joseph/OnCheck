@@ -73,6 +73,11 @@
     <string name="scanner_image_access_denied">O app não tem permissão para acessar a imagem selecionada.</string>
     <string name="scanner_image_invalid">O arquivo não contém uma imagem válida.</string>
     <string name="scanner_image_read_failed">Não foi possível ler a imagem selecionada. Selecione outra imagem e tente novamente.</string>
+    <string name="receipt_error_no_connection">Sem internet. Conecte-se e tente de novo, ou preencha manualmente.</string>
+    <string name="receipt_error_quota_exceeded">A IA atingiu o limite de uso. Tente mais tarde ou preencha manualmente.</string>
+    <string name="receipt_error_blocked_content">A IA não conseguiu analisar esta imagem. Tente outra foto.</string>
+    <string name="receipt_error_timeout">A análise demorou demais. Tente de novo.</string>
+    <string name="receipt_error_unknown">Não foi possível analisar o recibo.</string>
 
     <string name="theme_preview_title">Título da tela</string>
     <string name="theme_preview_body">Texto de corpo usando as cores padrão do tema.</string>
