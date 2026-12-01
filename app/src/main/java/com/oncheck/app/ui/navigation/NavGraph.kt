@@ -87,6 +87,7 @@ fun OnCheckNavGraph() {
         }
         composable<ExpenseDetailRoute> {
             ExpenseDetailScreen(
+                onBack = { navController.popBackStack() },
                 onEdit = { id -> navController.navigate(ExpenseEditRoute(id)) },
                 onDeleted = { id ->
                     navController
