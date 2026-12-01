@@ -1,10 +1,11 @@
 # Roadmap do OnCheck
 
-**Versão:** 1.3 · **Data:** 28/11/2026
+**Versão:** 1.4 · **Data:** 01/12/2026
 **Objetivo:** levar o OnCheck (leitura de recibos com IA + controle de despesas) até um app
 completo para a inscrição na VibeDroid, construído em **branch → PR → issues** por feature.
 
-> **Histórico:** a 1.3 restringiu os agentes a GitHub Copilot e ZCode, com verificação em
+> **Histórico:** a 1.4 detalhou o histórico de despesas, a lixeira sincronizada e os fluxos de
+> navegação e família. A 1.3 restringiu os agentes a GitHub Copilot e ZCode, com verificação em
 > emulador feita pelo ZCode, e registrou que o Copilot não cria issues e nomeia os próprios
 > branches com o prefixo `copilot/`. A 1.2 adaptou o plano para o desenvolvimento ser feito por
 > agentes de IA: um branch inicial com as instruções para agentes, specs de M0 a M2, a correção
@@ -336,10 +337,10 @@ para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
 | Fase | Milestone | Branches |
 |---|---|---|
 | M0 | Fundação e organização | `docs/instrucoes-para-agentes` · `chore/upgrade-toolchain` · `feat/categorias-personalizadas` · `fix/scanner-decodificacao-de-imagem` · `fix/ia/modelo-do-gemini` · `chore/limpeza-repositorio` · `ci/github-actions` · `chore/labels-e-milestones` · `refactor/modelo-de-dados-sync` |
-| M1 | Estrutura do app | `feat/icone-adaptativo` · `feat/tema-material3` · `refactor/strings-recursos` · `feat/splash-screen` · `feat/navegacao-inferior` · `feat/cadastro-manual-despesa` · `feat/editar-excluir-despesa` |
+| M1 | Estrutura do app | `feat/icone-adaptativo` · `feat/tema-material3` · `refactor/strings-recursos` · `feat/splash-screen` · `feat/navegacao-inferior` · `feat/cadastro-manual-despesa` · `feat/editar-excluir-despesa` · `feat/detalhe-despesa-voltar` |
 | M2 | IA de recibos (prioridade máxima) | `feat/ia/saida-estruturada` · `feat/ia/migracao-firebase-ai` · `feat/ia/ocr-ml-kit` · `feat/ia/pipeline-hibrido` · `spike/benchmark-extracao` · `feat/ia/revisao-inteligente` · `feat/ia/foto-do-recibo` |
 | M3 | Despesas e dashboard | `feat/dashboard-home` · `feat/gps-localizacao` · `feat/busca-e-filtros` · `feat/exportar-csv` |
-| M4 | Contas, modo visitante e sincronização | `spike/contas-prova-de-conceito` · `feat/contas/schema-remoto` · `feat/contas/cliente-supabase` · `feat/contas/modo-visitante` · `feat/contas/cadastro-email-senha` · `feat/contas/login-google` · `feat/contas/perfil` · `feat/contas/gerenciar-conta` · `feat/contas/sincronizacao` · `feat/contas/migrar-dados-visitante` · `feat/contas/recuperar-senha` |
+| M4 | Contas, modo visitante e sincronização | `spike/contas-prova-de-conceito` · `feat/contas/schema-remoto` · `feat/contas/cliente-supabase` · `feat/contas/modo-visitante` · `feat/contas/cadastro-email-senha` · `feat/contas/login-google` · `feat/contas/perfil` · `feat/contas/gerenciar-conta` · `feat/contas/sincronizacao` · `feat/contas/migrar-dados-visitante` · `feat/contas/recuperar-senha` · `feat/contas/lixeira-despesas` |
 | M5 | Central de notificações | `feat/notificacoes/centro` · `feat/notificacoes/canais-e-permissoes` |
 | M6 | Família | `feat/familia/modelo-de-dados` · `feat/familia/criar-gerenciar` · `feat/familia/convites` · `feat/familia/tela-familia` · `feat/familia/despesa-um-paga-por-todos` · `feat/familia/comprovantes-nuvem` · `feat/familia/despesa-cada-um-registra` · `feat/familia/prazos-notificacoes` · `feat/familia/recorrencia` |
 | M7 | Compartilhamento e configurações | `feat/compartilhar-nota-link` · `feat/compartilhar-imagem` · `feat/configuracoes/tema` · `feat/configuracoes/tela` |
@@ -522,6 +523,12 @@ P0 · M · depende de `feat/cadastro-manual-despesa`
   `ExpenseForm`. *Aceita:* mudanças refletem na Home na hora.
 - M1.17 — Exclusão com confirmação e Snackbar "Despesa excluída · Desfazer".
 
+#### `feat/detalhe-despesa-voltar` — Navegação de retorno no detalhe
+P1 · P · depende de `feat/editar-excluir-despesa`
+
+- M1.18 — Botão com chevron para voltar ao topo esquerdo do detalhe da despesa, navegando de volta
+  dentro do app sem depender do botão ou gesto de voltar do dispositivo.
+
 ### M2 — IA de recibos (prioridade máxima)
 
 Épico: **IA de recibos**. `feat/ia/migracao-firebase-ai` usa o Firebase apenas como proxy do
@@ -602,7 +609,7 @@ P0 · M · depende de `feat/editar-excluir-despesa`
 
 - M3.1 — Card de total do mês com comparação ao mês anterior e seletor de mês.
 - M3.2 — Gráfico por categoria em Compose Canvas, com legenda de valor e percentual.
-- M3.3 — Lista cronológica agrupada por dia.
+- M3.3 — Botão "Histórico" na tela Despesas e timeline cronológica agrupada por dia, semana e mês.
 - M3.4 — Filtros por categoria valem para o mês selecionado, com estado vazio por mês.
 - M3.5 — Cálculos em classe pura (`DashboardCalculator`) com testes unitários.
 
@@ -619,7 +626,8 @@ P1 · M · depende de `feat/cadastro-manual-despesa`
 P1 · M · depende de `feat/dashboard-home`
 
 - M3.10 — Busca por estabelecimento, observação e local (consulta no Room com *debounce*).
-- M3.11 — Filtro por período e ordenação por data ou valor.
+- M3.11 — Filtro do Histórico por mês/ano ou intervalo de datas escolhido pelo usuário; ordenação
+  por data ou valor.
 - M3.12 — Chips removíveis para os filtros ativos, combinando busca, categoria e período.
 
 #### `feat/exportar-csv` — Exportar despesas em CSV
@@ -733,6 +741,13 @@ P1 · P · depende de `feat/contas/cadastro-email-senha`
 
 - M4.32 — Fluxo "Esqueci a senha" com redefinição por e-mail e seus estados.
 
+#### `feat/contas/lixeira-despesas` — Lixeira de despesas
+P1 · M · depende de `feat/contas/sincronizacao` e `feat/editar-excluir-despesa`
+
+- M4.33 — Botão "Lixeira" na tela Despesas; listar despesas excluídas, permitir selecionar várias
+  e excluí-las permanentemente com confirmação; remover automaticamente após 30 dias e sincronizar
+  a exclusão permanente entre dispositivos sem ressuscitar registros.
+
 ### M5 — Central de notificações
 
 Épico: **Central de notificações**. Entra antes da família porque os convites precisam de onde
@@ -774,7 +789,8 @@ P1 · G
 #### `feat/familia/criar-gerenciar` — Criar e gerenciar família
 P1 · M · depende de `feat/familia/modelo-de-dados`
 
-- M6.5 — Criar família (nome e foto opcional); o criador vira `DONO`.
+- M6.5 — Botão "Criar Nova Família" com formulário (nome e foto opcional); ao salvar, o criador
+  vira `DONO`.
 - M6.6 — Editar, promover a `ADMIN` e remover membro (bloqueado enquanto tiver cotas
   pendentes).
 - M6.7 — Sair da família, com aviso se houver pendências, e apagar família (só `DONO`, com
@@ -783,16 +799,18 @@ P1 · M · depende de `feat/familia/modelo-de-dados`
 #### `feat/familia/convites` — Convites
 P1 · M · depende de `feat/familia/criar-gerenciar`
 
-- M6.8 — Convite por código com validade de 7 dias, compartilhável como link.
-- M6.9 — Entrar por código ou pelo link (deep link); aceitar e recusar.
+- M6.8 — Gerar convite por código com validade de 7 dias e link compartilhável a partir da família.
+- M6.9 — Abrir convite por código ou deep link e mostrar modal "[Usuário] te convidou para fazer
+  parte da Família [Família]", com ações para aceitar ou recusar.
 - M6.10 — Notificação ao criador quando alguém entra; convite usado ou vencido é invalidado.
 
 #### `feat/familia/tela-familia` — Aba Família
 P1 · M · depende de `feat/familia/convites`
 
-- M6.11 — Lista de famílias com estado vazio e criação.
-- M6.12 — Detalhe da família: membros, papel de cada um, despesas ativas e resumo a pagar e a
-  receber.
+- M6.11 — Lista de famílias com estado vazio e criação; além do filtro por categoria padrão,
+  permitir filtrar entre "Criadas por Mim" e "Criadas por Outros".
+- M6.12 — Detalhe da família com seus dados e membros que aceitaram o convite, papel de cada um,
+  despesas ativas e resumo a pagar e a receber.
 - M6.13 — Visitante: tela explicando que família exige conta, com atalho para entrar.
 
 #### `feat/familia/despesa-um-paga-por-todos` — Um paga por todos
