@@ -30,6 +30,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +68,7 @@ private const val MAX_IMAGE_DIMENSION = 2048
 fun ScannerScreen(
     onBack: () -> Unit,
     onReceiptReady: (ExtractedReceiptData) -> Unit,
+    onManualEntry: () -> Unit,
     viewModel: ScannerViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -149,6 +151,9 @@ fun ScannerScreen(
                 Text(state.message, color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = viewModel::retry) { Text(stringResource(R.string.action_retry)) }
+                TextButton(onClick = onManualEntry) {
+                    Text(stringResource(R.string.scanner_fill_manually))
+                }
             }
             else -> {
                 Button(onClick = { galleryPicker.launch("image/*") }) {
