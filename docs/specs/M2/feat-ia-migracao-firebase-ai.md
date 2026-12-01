@@ -29,8 +29,8 @@ Supabase (seção 2.2 do roadmap).
 3. `app/build.gradle.kts`: o bloco que lê `local.properties` e o `buildConfigField`.
 4. `README.md`: seções "Configuração" e o aviso sobre o SDK descontinuado.
 
-**Estado atual:** a chave `GEMINI_API_KEY` é lida de `local.properties` no build e vai para
-`BuildConfig`. `NetworkModule` cria `GeminiReceiptAnalyzer(BuildConfig.GEMINI_API_KEY)`. O modelo
+**Estado anterior à migração:** a chave da Gemini era lida de `local.properties` no build e ia
+para `BuildConfig`; `NetworkModule` a passava ao analisador. O modelo
 vem da constante `MODEL_NAME`, hoje `gemini-3.5-flash-lite` desde
 `fix/ia/modelo-do-gemini` (M0.22): o `gemini-2.5-flash` passou a responder 404 para chaves novas.
 
@@ -93,14 +93,14 @@ vem da constante `MODEL_NAME`, hoje `gemini-3.5-flash-lite` desde
      linha `buildConfigField`.
   2. Se nenhum arquivo usar `BuildConfig` (`grep -rn "BuildConfig" app/src/main`), remova também
      `buildConfig = true` de `buildFeatures`.
-  3. No README: troque o passo da `GEMINI_API_KEY` pelos quatro passos que a pessoa fez em M2.5,
+  3. No README: troque o passo da chave da Gemini pelos quatro passos que a pessoa fez em M2.5,
      remova o aviso sobre o SDK descontinuado e diga que a IA passa pelo Firebase AI Logic.
 - **Critérios de aceitação:**
-  - [ ] `grep -rn "GEMINI_API_KEY" . --exclude-dir=build --exclude-dir=.gradle --exclude-dir=.idea`
-    não retorna nada, fora de `local.properties`.
+  - [ ] A busca pelo identificador antigo da chave não retorna resultados no repositório, exceto
+    em `local.properties`.
   - [ ] O README não menciona mais chave de IA no `local.properties`.
   - [ ] `./gradlew :app:assembleDebug` passa.
-- **Verificação:** o grep e o comando. A pessoa remove a linha `GEMINI_API_KEY` do
+- **Verificação:** a busca e o comando. A pessoa remove a linha da chave antiga de
   `local.properties`: o ZCode não lê nem altera esse arquivo.
 - **Não fazer:** ler ou imprimir `local.properties`.
 
@@ -183,5 +183,5 @@ docs(readme): configurar o Firebase AI Logic
   categoria.
 - Modo avião: mensagem de sem internet, com "Tentar novamente" e "Preencher manualmente".
 - Foto de um objeto que não é nota: mensagem de conteúdo, sem travar.
-- Procurar `GEMINI_API_KEY` no APK do debug, por exemplo abrindo o APK como arquivo compacto:
+- Procurar a chave antiga no APK do debug, por exemplo abrindo o APK como arquivo compacto:
   não pode aparecer.

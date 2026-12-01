@@ -3,6 +3,7 @@ package com.oncheck.app.ui.screens.scanner
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.oncheck.app.data.remote.toReceiptError
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.repository.ExpenseRepository
@@ -38,11 +39,11 @@ class ScannerViewModel
                     receiptAnalyzer
                         .analyzeReceipt(bitmap, categories)
                         .onSuccess { _uiState.value = UiState.Success(it) }
-                        .onFailure { _uiState.value = UiState.Error(it.message ?: "Falha ao analisar o recibo.") }
+                        .onFailure { _uiState.value = UiState.Error(it.toReceiptError().userMessage) }
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: Exception) {
-                    _uiState.value = UiState.Error(exception.message ?: "Falha ao analisar o recibo.")
+                    _uiState.value = UiState.Error(exception.toReceiptError().userMessage)
                 }
             }
         }
