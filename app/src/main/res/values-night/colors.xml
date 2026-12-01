@@ -1,3 +1,4 @@
 <resources>
     <color name="window_background">#111318</color>
+    <color name="splash_background">#0F1418</color>
 </resources>

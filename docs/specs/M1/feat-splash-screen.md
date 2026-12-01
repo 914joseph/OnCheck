@@ -24,8 +24,11 @@ isso e dá ao app o controle da abertura.
 1. `app/src/main/res/values/themes.xml` e `values-night/themes.xml`: o `Theme.OnCheck` criado em
    `feat/tema-material3`.
 2. `app/src/main/res/values/colors.xml` e `values-night/colors.xml`.
-3. `app/src/main/res/drawable/ic_launcher_foreground.xml`: o desenho do logo.
-4. `app/src/main/java/com/oncheck/app/MainActivity.kt`.
+3. `docs/assets/branding/splash_screen_light.svg` e
+   `docs/assets/branding/splash_screen_dark.svg`: artes oficiais da splash.
+4. `app/src/main/res/drawable/ic_launcher_foreground.xml`: referência para converter a arte em
+   drawable vetorial Android.
+5. `app/src/main/java/com/oncheck/app/MainActivity.kt`.
 
 **Estado atual:** o `<application>` do manifest usa `@style/Theme.OnCheck`. Não há dependência
 de splash screen.
@@ -33,8 +36,14 @@ de splash screen.
 ## 3. Decisões já tomadas
 
 - Biblioteca `androidx.core:core-splashscreen`, na versão estável mais recente.
-- Logo da splash em arquivo próprio, maior do que o primeiro plano do ícone, que tem margem para
-  as máscaras do launcher.
+- A splash usa as artes claro/escuro existentes em `docs/assets/branding/`. O fundo claro é
+  `#FFFFFF`; o escuro é `#0F1418`.
+- Como `windowSplashScreenAnimatedIcon` recebe o ícone central da splash, os drawables Android
+  contêm o símbolo extraído das artes correspondentes, sem o fundo de tela nem o texto "OnCheck".
+- O drawable tem viewport de 288 dp, mas a arte precisa caber no círculo central de 192 dp
+  recortado pelo Android; não basta manter os caminhos dentro dos limites quadrados do viewport.
+- O logo da splash fica em arquivos próprios, com variantes claro/escuro, sem a margem de
+  segurança necessária ao primeiro plano do ícone do launcher.
 - O tema de abertura se chama `Theme.OnCheck.Splash` e entrega para `Theme.OnCheck`.
 
 ## 4. Tarefas
@@ -44,39 +53,22 @@ de splash screen.
 - **O que:** instalar a splash screen com o logo e a cor da marca.
 - **Arquivos:** alterar `app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`,
   `MainActivity.kt`, `values/colors.xml`, `values-night/colors.xml`, `values/themes.xml`; criar
-  `app/src/main/res/drawable/ic_splash_logo.xml`.
+  `app/src/main/res/drawable/ic_splash_logo.xml` e
+  `app/src/main/res/drawable-night/ic_splash_logo.xml`.
 - **Como:**
   1. Em `app/build.gradle.kts`, acrescente
      `implementation("androidx.core:core-splashscreen:<versão estável mais recente>")`. Confira a
      versão no repositório do Maven antes de commitar.
-  2. `splash_background` em `values/colors.xml` com `#315DA8`, a cor da marca, e em
-     `values-night/colors.xml` com `#1B2A4A`, um azul bem escuro. Em ambos, o logo é branco.
-  3. `drawable/ic_splash_logo.xml`: o recibo com o visto em branco, ocupando o viewport com
-     margem pequena.
-
-     ```xml
-     <vector xmlns:android="http://schemas.android.com/apk/res/android"
-         android:width="72dp"
-         android:height="72dp"
-         android:viewportWidth="72"
-         android:viewportHeight="72">
-         <path
-             android:fillColor="#FFFFFF"
-             android:strokeColor="#FFFFFF"
-             android:strokeWidth="3"
-             android:strokeLineJoin="round"
-             android:pathData="M16,12h40a4,4 0 0 1 4,4v44l-7,-4l-7,4l-7,-4l-7,4l-7,-4l-7,4v-44a4,4 0 0 1 4,-4z" />
-         <path
-             android:strokeColor="#315DA8"
-             android:strokeWidth="4"
-             android:strokeLineCap="round"
-             android:strokeLineJoin="round"
-             android:pathData="M27,38l7,7l15,-16" />
-     </vector>
-     ```
-
-  4. Em `values/themes.xml`, acrescente o tema da splash. O logo é branco nas duas modalidades,
-     então só o fundo muda, e `values-night` não precisa de cópia deste estilo.
+  2. `splash_background` em `values/colors.xml` usa `#FFFFFF`, conforme o fundo de
+     `splash_screen_light.svg`; em `values-night/colors.xml` usa `#0F1418`, conforme
+     `splash_screen_dark.svg`.
+  3. Converta o símbolo de cada SVG em um drawable vetorial Android: a variante clara usa o
+     símbolo escuro com o visto verde; a variante `drawable-night` usa o símbolo branco com o
+     visto verde. Não use o ícone provisório da spec antiga nem inclua o fundo ou o wordmark no
+     ícone animado do sistema. No viewport de 288 dp, mantenha todo o desenho dentro do círculo
+     central de 192 dp para evitar que o recorte do sistema corte o logo.
+  4. Em `values/themes.xml`, acrescente o tema da splash. A referência ao drawable seleciona a
+     variante clara ou escura pelo modo do sistema; `values-night` não precisa de cópia do estilo.
 
      ```xml
      <style name="Theme.OnCheck.Splash" parent="Theme.SplashScreen">
