@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -49,6 +50,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.oncheck.app.R
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.CancellationException
@@ -69,6 +71,9 @@ fun ScannerScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
+    val cameraPermissionDeniedMessage = stringResource(R.string.scanner_camera_permission_denied)
+    val cameraStartFailedMessage = stringResource(R.string.scanner_camera_start_failed)
+    val cameraCaptureFailedMessage = stringResource(R.string.scanner_camera_capture_failed)
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var cameraEnabled by remember { mutableStateOf(false) }
@@ -93,7 +98,7 @@ fun ScannerScreen(
             ActivityResultContracts.RequestPermission(),
         ) { granted ->
             cameraEnabled = granted
-            if (!granted) viewModel.showError("A permissão da câmera foi negada.")
+            if (!granted) viewModel.showError(cameraPermissionDeniedMessage)
         }
     val galleryPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -113,14 +118,14 @@ fun ScannerScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Analisar recibo", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.scanner_title), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(12.dp))
-        Text("Fotografe ou selecione uma imagem para extrair os dados com Gemini.")
+        Text(stringResource(R.string.scanner_hint))
         Spacer(Modifier.height(16.dp))
         selectedImage?.let { uri ->
             AsyncImage(
                 model = uri,
-                contentDescription = "Imagem do recibo selecionado",
+                contentDescription = stringResource(R.string.scanner_selected_image_description),
                 modifier = Modifier.size(180.dp),
             )
             Spacer(Modifier.height(12.dp))
@@ -130,22 +135,24 @@ fun ScannerScreen(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 onCapture = analyzeImage,
                 onError = viewModel::showError,
+                cameraStartFailedMessage = cameraStartFailedMessage,
+                cameraCaptureFailedMessage = cameraCaptureFailedMessage,
             )
         }
         when (val state = uiState) {
             UiState.Loading -> {
                 CircularProgressIndicator()
                 Spacer(Modifier.height(12.dp))
-                Text("Analisando imagem…")
+                Text(stringResource(R.string.scanner_analyzing))
             }
             is UiState.Error -> {
                 Text(state.message, color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(12.dp))
-                Button(onClick = viewModel::retry) { Text("Tentar novamente") }
+                Button(onClick = viewModel::retry) { Text(stringResource(R.string.action_retry)) }
             }
             else -> {
                 Button(onClick = { galleryPicker.launch("image/*") }) {
-                    Text("Selecionar imagem")
+                    Text(stringResource(R.string.scanner_select_image))
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
@@ -159,12 +166,16 @@ fun ScannerScreen(
                         }
                     },
                 ) {
-                    Text(if (cameraEnabled) "Câmera ativa" else "Abrir câmera")
+                    Text(
+                        stringResource(
+                            if (cameraEnabled) R.string.scanner_camera_active else R.string.scanner_open_camera,
+                        ),
+                    )
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedButton(onClick = onBack) { Text("Voltar") }
+        OutlinedButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
     }
 }
 
@@ -173,6 +184,8 @@ private fun CameraCapturePreview(
     modifier: Modifier,
     onCapture: (Uri) -> Unit,
     onError: (String) -> Unit,
+    cameraStartFailedMessage: String,
+    cameraCaptureFailedMessage: String,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -202,7 +215,7 @@ private fun CameraCapturePreview(
                         preview,
                         imageCapture,
                     )
-                }.onFailure { onError(it.message ?: "Não foi possível iniciar a câmera.") }
+                }.onFailure { onError(it.message ?: cameraStartFailedMessage) }
             }
         cameraProviderFuture.addListener(listener, ContextCompat.getMainExecutor(context))
         onDispose {
@@ -233,13 +246,13 @@ private fun CameraCapturePreview(
                         }
 
                         override fun onError(exception: ImageCaptureException) {
-                            onError(exception.message ?: "Não foi possível capturar a foto.")
+                            onError(exception.message ?: cameraCaptureFailedMessage)
                         }
                     },
                 )
             },
         ) {
-            Text("Tirar foto")
+            Text(stringResource(R.string.scanner_take_photo))
         }
     }
 }

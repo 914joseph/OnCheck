@@ -25,9 +25,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oncheck.app.R
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.ui.common.UiState
 
@@ -52,7 +54,7 @@ fun ReviewExpenseScreen(
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Revisar despesa") }) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.review_title)) }) },
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
@@ -61,26 +63,26 @@ fun ReviewExpenseScreen(
             OutlinedTextField(
                 value = form.merchantName,
                 onValueChange = { viewModel.updateForm(form.copy(merchantName = it)) },
-                label = { Text("Estabelecimento") },
+                label = { Text(stringResource(R.string.review_merchant_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
             OutlinedTextField(
                 value = form.amount,
                 onValueChange = { viewModel.updateForm(form.copy(amount = it)) },
-                label = { Text("Valor") },
+                label = { Text(stringResource(R.string.review_amount_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
             OutlinedTextField(
                 value = form.date,
                 onValueChange = { viewModel.updateForm(form.copy(date = it)) },
-                label = { Text("Data (AAAA-MM-DD)") },
+                label = { Text(stringResource(R.string.review_date_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
             Column {
-                Text("Categoria", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.review_category_label), style = MaterialTheme.typography.labelLarge)
                 TextButton(onClick = { categoryMenuExpanded = true }) {
                     Text(categories.firstOrNull { it.id == form.category.id }?.label ?: form.category.label)
                 }
@@ -102,7 +104,7 @@ fun ReviewExpenseScreen(
             OutlinedTextField(
                 value = form.notes,
                 onValueChange = { viewModel.updateForm(form.copy(notes = it)) },
-                label = { Text("Observações (opcional)") },
+                label = { Text(stringResource(R.string.review_notes_label)) },
                 modifier = Modifier.fillMaxWidth(),
             )
             when (val state = uiState) {
@@ -115,10 +117,10 @@ fun ReviewExpenseScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = uiState != UiState.Loading,
             ) {
-                Text("Confirmar e salvar")
+                Text(stringResource(R.string.review_confirm))
             }
             TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-                Text("Cancelar")
+                Text(stringResource(R.string.action_cancel))
             }
             Spacer(Modifier.height(4.dp))
         }

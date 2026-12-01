@@ -23,7 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.oncheck.app.R
 import com.oncheck.app.domain.model.CategoryRules
 import com.oncheck.app.domain.model.ExpenseCategory
 
@@ -37,7 +39,7 @@ fun CategoryManagerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Categorias") },
+        title = { Text(stringResource(R.string.category_manager_title)) },
         text = {
             Column {
                 LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
@@ -51,7 +53,7 @@ fun CategoryManagerDialog(
                                     Text(category.label)
                                     if (category.isDefault) {
                                         Text(
-                                            "Padrão",
+                                            stringResource(R.string.category_default_badge),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -60,8 +62,10 @@ fun CategoryManagerDialog(
                                 TextButton(
                                     onClick = { onEdit(category) },
                                     enabled = CategoryRules.canEdit(category),
-                                ) { Text("Editar") }
-                                TextButton(onClick = { onDelete(category) }) { Text("Excluir") }
+                                ) { Text(stringResource(R.string.action_edit)) }
+                                TextButton(onClick = { onDelete(category) }) {
+                                    Text(stringResource(R.string.action_delete))
+                                }
                             }
                             HorizontalDivider()
                         }
@@ -69,12 +73,12 @@ fun CategoryManagerDialog(
                 }
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
-                    Text("Nova Categoria")
+                    Text(stringResource(R.string.category_new))
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Fechar") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         },
     )
 }
@@ -101,7 +105,7 @@ fun CategoryEditorDialog(
                     name = it.take(40)
                     onNameChanged()
                 },
-                label = { Text("Nome da categoria") },
+                label = { Text(stringResource(R.string.category_name_label)) },
                 singleLine = true,
                 isError = errorMessage != null,
                 supportingText =
@@ -114,10 +118,12 @@ fun CategoryEditorDialog(
             TextButton(
                 onClick = { onConfirm(name) },
                 enabled = enabled,
-            ) { Text("Confirmar") }
+            ) { Text(stringResource(R.string.action_confirm)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = enabled) { Text("Cancelar") }
+            TextButton(onClick = onDismiss, enabled = enabled) {
+                Text(stringResource(R.string.action_cancel))
+            }
         },
     )
 }
@@ -133,13 +139,13 @@ fun DeleteCategoryDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Excluir categoria") },
+        title = { Text(stringResource(R.string.category_delete_title)) },
         text = {
             Text(
                 if (canDelete) {
-                    "Excluir '${category.label}'? As despesas vinculadas serão movidas para '$fallbackLabel'."
+                    stringResource(R.string.category_delete_message, category.label, fallbackLabel)
                 } else {
-                    "A última categoria não pode ser excluída."
+                    stringResource(R.string.category_delete_last_error)
                 },
             )
         },
@@ -147,10 +153,12 @@ fun DeleteCategoryDialog(
             TextButton(
                 onClick = onConfirm,
                 enabled = canDelete && enabled,
-            ) { Text("Excluir") }
+            ) { Text(stringResource(R.string.action_delete)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = enabled) { Text("Cancelar") }
+            TextButton(onClick = onDismiss, enabled = enabled) {
+                Text(stringResource(R.string.action_cancel))
+            }
         },
     )
 }
