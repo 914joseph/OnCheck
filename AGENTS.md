@@ -40,6 +40,23 @@ decisões no PR.
 Um PR só está pronto quando você rodou os comandos abaixo e eles passaram. Nunca relate sucesso
 com base em "deveria funcionar". Cole no PR cada comando e a última linha da saída.
 
+## Critérios de aceitação das issues
+
+- Os critérios de aceitação são requisitos obrigatórios. Em um branch com várias issues, mantenha
+  no PR uma lista separada por issue, cobrindo cada critério e a evidência correspondente.
+- Só marque um critério como concluído depois de verificar o comportamento que ele descreve.
+  Build e testes gerais não substituem verificações manuais, no aparelho ou com dados reais que a
+  issue pedir.
+- Antes de declarar a issue pronta ou fechar o PR, confirme que todos os critérios foram
+  implementados e verificados. Não declare o trabalho completo enquanto houver critério pendente
+  ou sem evidência; registre-o em "Pendências" e explique o que falta, sem inventar resultados.
+- Se um critério depender de aparelho, imagem, conta ou outra entrada indisponível, ou se
+  contradisser outra issue/spec, não o omita nem contorne outro requisito para marcá-lo como
+  concluído. Registre o bloqueio e peça orientação antes de encerrar.
+- Em branches com várias issues, respeite os pontos de verificação e a ordem da spec. Se um
+  critério se aplica a uma etapa intermediária e uma issue posterior muda esse estado, registre
+  quando foi verificado e explique a mudança esperada no estado final.
+
 | Comando | Quando |
 |---|---|
 | `./gradlew :app:testDebugUnitTest` | Sempre |
