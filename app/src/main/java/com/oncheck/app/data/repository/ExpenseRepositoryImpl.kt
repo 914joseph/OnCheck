@@ -36,6 +36,24 @@ class ExpenseRepositoryImpl
                 }
             }
 
+        override fun observeExpense(id: String): Flow<Expense?> =
+            combine(expenseDao.observeById(id), observeCategories()) { entity, categories ->
+                entity?.let { expense ->
+                    val category =
+                        categories.firstOrNull { it.id == expense.categoryId }
+                            ?: ExpenseCategory.fromValue(expense.categoryId)
+                    expense.toDomain(category)
+                }
+            }
+
+        override suspend fun getExpense(id: String): Expense? {
+            val entity = expenseDao.findById(id) ?: return null
+            val category =
+                categoryDao.findById(entity.categoryId)?.toDomain()
+                    ?: ExpenseCategory.fromValue(entity.categoryId)
+            return entity.toDomain(category)
+        }
+
         override suspend fun saveExpense(expense: Expense) {
             database.withTransaction {
                 val category =
@@ -47,6 +65,46 @@ class ExpenseRepositoryImpl
                         now = System.currentTimeMillis(),
                     ),
                 )
+            }
+        }
+
+        override suspend fun updateExpense(expense: Expense) {
+            database.withTransaction {
+                val current =
+                    expenseDao.findById(expense.id)
+                        ?: throw IllegalArgumentException("A despesa não existe mais.")
+                val category =
+                    categoryDao.findById(expense.category.id)
+                        ?: throw IllegalArgumentException("A categoria selecionada não existe mais.")
+                expenseDao.update(
+                    current.copy(
+                        merchantName = expense.merchantName,
+                        amountCents = expense.amountCents,
+                        date = expense.date,
+                        categoryId = category.id,
+                        notes = expense.notes,
+                        updatedAt = System.currentTimeMillis(),
+                    ),
+                )
+            }
+        }
+
+        override suspend fun deleteExpense(id: String) {
+            database.withTransaction {
+                val expense =
+                    expenseDao.findById(id)
+                        ?: throw IllegalArgumentException("A despesa não existe mais.")
+                if (expense.deletedAt == null) {
+                    expenseDao.markDeleted(id, System.currentTimeMillis())
+                }
+            }
+        }
+
+        override suspend fun restoreExpense(id: String) {
+            database.withTransaction {
+                expenseDao.findById(id)
+                    ?: throw IllegalArgumentException("A despesa não existe mais.")
+                expenseDao.restore(id, System.currentTimeMillis())
             }
         }
 
