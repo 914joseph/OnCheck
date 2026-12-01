@@ -11,6 +11,12 @@
     <string name="action_retry">Tentar novamente</string>
     <string name="action_back">Voltar</string>
 
+    <string name="tab_expenses">Despesas</string>
+    <string name="tab_family">Família</string>
+    <string name="tab_profile">Perfil</string>
+    <string name="family_placeholder">Suas famílias vão aparecer aqui.</string>
+    <string name="profile_placeholder">Seu perfil vai aparecer aqui.</string>
+
     <string name="home_month_total">Total deste mês</string>
     <string name="home_filter_by_category">Filtrar por categoria</string>
     <string name="home_filter_all">Todas</string>
