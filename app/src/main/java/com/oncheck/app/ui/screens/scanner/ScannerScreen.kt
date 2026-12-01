@@ -16,7 +16,9 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +31,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +45,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -53,6 +58,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.ExtractedReceiptData
+import com.oncheck.app.domain.receipt.AnalysisStep
+import com.oncheck.app.domain.receipt.ExtractionMode
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +85,9 @@ fun ScannerScreen(
     val cameraCaptureFailedMessage = stringResource(R.string.scanner_camera_capture_failed)
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val analysisStep by viewModel.analysisStep.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val debugModeEnabled = viewModel.canChangeExtractionMode
     var cameraEnabled by remember { mutableStateOf(false) }
     var selectedImage by remember { mutableStateOf<Uri?>(null) }
 
@@ -115,74 +125,111 @@ fun ScannerScreen(
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(R.string.scanner_title), style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(12.dp))
-        Text(stringResource(R.string.scanner_hint))
-        Spacer(Modifier.height(16.dp))
-        selectedImage?.let { uri ->
-            AsyncImage(
-                model = uri,
-                contentDescription = stringResource(R.string.scanner_selected_image_description),
-                modifier = Modifier.size(180.dp),
-            )
-            Spacer(Modifier.height(12.dp))
-        }
-        if (cameraEnabled && uiState !is UiState.Loading) {
-            CameraCapturePreview(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                onCapture = analyzeImage,
-                onError = viewModel::showError,
-                cameraStartFailedMessage = cameraStartFailedMessage,
-                cameraCaptureFailedMessage = cameraCaptureFailedMessage,
-            )
-        }
-        when (val state = uiState) {
-            UiState.Loading -> {
-                CircularProgressIndicator()
-                Spacer(Modifier.height(12.dp))
-                Text(stringResource(R.string.scanner_analyzing))
-            }
-            is UiState.Error -> {
-                Text(state.message, color = MaterialTheme.colorScheme.error)
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = viewModel::retry) { Text(stringResource(R.string.action_retry)) }
-                TextButton(onClick = onManualEntry) {
-                    Text(stringResource(R.string.scanner_fill_manually))
-                }
-            }
-            else -> {
-                Button(onClick = { galleryPicker.launch("image/*") }) {
-                    Text(stringResource(R.string.scanner_select_image))
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = {
-                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                            PackageManager.PERMISSION_GRANTED
-                        ) {
-                            cameraEnabled = true
-                        } else {
-                            permissionRequest.launch(Manifest.permission.CAMERA)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                stringResource(R.string.scanner_title),
+                modifier =
+                    Modifier.pointerInput(debugModeEnabled, uiState) {
+                        if (debugModeEnabled && uiState != UiState.Loading) {
+                            detectTapGestures(
+                                onLongPress = {
+                                    val mode = viewModel.advanceExtractionMode()
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(resources.getString(mode.labelResource()))
+                                    }
+                                },
+                            )
                         }
                     },
-                ) {
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.scanner_hint))
+            Spacer(Modifier.height(16.dp))
+            selectedImage?.let { uri ->
+                AsyncImage(
+                    model = uri,
+                    contentDescription = stringResource(R.string.scanner_selected_image_description),
+                    modifier = Modifier.size(180.dp),
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+            if (cameraEnabled && uiState !is UiState.Loading) {
+                CameraCapturePreview(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    onCapture = analyzeImage,
+                    onError = viewModel::showError,
+                    cameraStartFailedMessage = cameraStartFailedMessage,
+                    cameraCaptureFailedMessage = cameraCaptureFailedMessage,
+                )
+            }
+            when (val state = uiState) {
+                UiState.Loading -> {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         stringResource(
-                            if (cameraEnabled) R.string.scanner_camera_active else R.string.scanner_open_camera,
+                            if (analysisStep == AnalysisStep.READING_TEXT) {
+                                R.string.scanner_step_reading_text
+                            } else {
+                                R.string.scanner_step_interpreting
+                            },
                         ),
                     )
                 }
+                is UiState.Error -> {
+                    Text(state.message, color = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = viewModel::retry) { Text(stringResource(R.string.action_retry)) }
+                    TextButton(onClick = onManualEntry) {
+                        Text(stringResource(R.string.scanner_fill_manually))
+                    }
+                }
+                else -> {
+                    Button(onClick = { galleryPicker.launch("image/*") }) {
+                        Text(stringResource(R.string.scanner_select_image))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                                PackageManager.PERMISSION_GRANTED
+                            ) {
+                                cameraEnabled = true
+                            } else {
+                                permissionRequest.launch(Manifest.permission.CAMERA)
+                            }
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                if (cameraEnabled) R.string.scanner_camera_active else R.string.scanner_open_camera,
+                            ),
+                        )
+                    }
+                }
             }
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
         }
-        Spacer(Modifier.height(12.dp))
-        OutlinedButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp),
+        )
     }
 }
+
+private fun ExtractionMode.labelResource(): Int =
+    when (this) {
+        ExtractionMode.IMAGE_AND_TEXT -> R.string.scanner_mode_image_and_text
+        ExtractionMode.IMAGE_ONLY -> R.string.scanner_mode_image_only
+        ExtractionMode.TEXT_ONLY -> R.string.scanner_mode_text_only
+    }
 
 @Composable
 private fun CameraCapturePreview(

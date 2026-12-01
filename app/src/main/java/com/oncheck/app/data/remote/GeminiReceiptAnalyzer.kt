@@ -13,7 +13,9 @@ import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExtractedReceiptData
+import com.oncheck.app.domain.model.ReceiptAnalysisFailure
 import com.oncheck.app.domain.model.ReceiptError
+import com.oncheck.app.domain.receipt.ExtractionMode
 import com.oncheck.app.domain.repository.ReceiptAnalyzer
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
@@ -24,6 +26,8 @@ class GeminiReceiptAnalyzer : ReceiptAnalyzer {
     override suspend fun analyzeReceipt(
         bitmap: Bitmap,
         categories: List<ExpenseCategory>,
+        ocrText: String?,
+        mode: ExtractionMode,
     ): Result<ExtractedReceiptData> =
         try {
             val receiptCategories = categories.ifEmpty { ExpenseCategory.DEFAULT_CATEGORIES }
@@ -39,8 +43,8 @@ class GeminiReceiptAnalyzer : ReceiptAnalyzer {
             val response =
                 model.generateContent(
                     content {
-                        image(bitmap)
-                        text(buildReceiptPrompt(receiptCategories))
+                        if (mode != ExtractionMode.TEXT_ONLY) image(bitmap)
+                        text(buildReceiptPrompt(receiptCategories, ocrText, mode))
                     },
                 )
             val zone = ZoneId.systemDefault()
@@ -73,7 +77,7 @@ internal fun Throwable.toReceiptError(): ReceiptError {
     var current: Throwable? = this
     while (current != null) {
         when (current) {
-            is ReceiptAnalysisException -> return current.receiptError
+            is ReceiptAnalysisFailure -> return current.receiptError
             is IOException -> return ReceiptError.SEM_CONEXAO
             is QuotaExceededException -> return ReceiptError.LIMITE_DE_USO
             is ContentBlockedException, is PromptBlockedException -> return ReceiptError.CONTEUDO_BLOQUEADO
@@ -86,8 +90,8 @@ internal fun Throwable.toReceiptError(): ReceiptError {
 }
 
 internal class ReceiptAnalysisException(
-    val receiptError: ReceiptError,
-) : Exception()
+    receiptError: ReceiptError,
+) : ReceiptAnalysisFailure(receiptError)
 
 internal fun buildReceiptResponseSchema(categories: List<ExpenseCategory>): Schema {
     val categoryIds = categories.map { it.id }.ifEmpty { listOf(ExpenseCategory.OUTROS.id) }
@@ -114,10 +118,16 @@ internal fun buildReceiptResponseSchema(categories: List<ExpenseCategory>): Sche
     )
 }
 
-internal fun buildReceiptPrompt(categories: List<ExpenseCategory>): String {
+internal fun buildReceiptPrompt(categories: List<ExpenseCategory>): String =
+    buildReceiptPrompt(categories, "Analise a imagem do recibo ou nota fiscal e extraia os dados com rigor.")
+
+private fun buildReceiptPrompt(
+    categories: List<ExpenseCategory>,
+    instruction: String,
+): String {
     val categoryIds = categories.joinToString(", ") { "${it.id} (${it.label})" }
     return """
-        Analise a imagem do recibo ou nota fiscal e extraia os dados com rigor.
+        $instruction
         Escolha a categoria somente entre estes IDs e rótulos: $categoryIds.
         Responda apenas com um objeto JSON, sem Markdown ou texto adicional, com as chaves
         "merchantName", "amount", "date", "category" e "confidence".
@@ -127,4 +137,39 @@ internal fun buildReceiptPrompt(categories: List<ExpenseCategory>): String {
         dúvida e "BAIXA" quando não for encontrado ou estiver muito incerto.
         Use a data no formato yyyy-MM-dd e informe a categoria pelo ID exato, não pelo rótulo.
         """.trimIndent()
+}
+
+internal fun buildReceiptPrompt(
+    categories: List<ExpenseCategory>,
+    ocrText: String?,
+    mode: ExtractionMode,
+): String {
+    val basePrompt =
+        buildReceiptPrompt(
+            categories,
+            if (mode == ExtractionMode.TEXT_ONLY) {
+                "Analise somente o texto do recibo e extraia os dados com rigor."
+            } else {
+                "Analise a imagem do recibo ou nota fiscal e extraia os dados com rigor."
+            },
+        )
+    return when (mode) {
+        ExtractionMode.IMAGE_ONLY -> basePrompt
+        ExtractionMode.IMAGE_AND_TEXT ->
+            """
+            $basePrompt
+
+            O texto a seguir foi reconhecido por OCR e pode conter erros. A imagem é a fonte principal;
+            use o texto como referência para conferir os caracteres exatos.
+            Texto do OCR:
+            ${ocrText.orEmpty()}
+            """.trimIndent()
+        ExtractionMode.TEXT_ONLY ->
+            """
+            $basePrompt
+
+            Texto reconhecido por OCR:
+            ${ocrText.orEmpty()}
+            """.trimIndent()
+    }
 }

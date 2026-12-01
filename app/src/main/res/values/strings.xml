@@ -60,7 +60,12 @@
     <string name="scanner_title">Analisar recibo</string>
     <string name="scanner_hint">Fotografe ou selecione uma imagem para extrair os dados com Gemini.</string>
     <string name="scanner_selected_image_description">Imagem do recibo selecionada</string>
-    <string name="scanner_analyzing">Analisando imagem…</string>
+    <string name="scanner_step_reading_text">Lendo a imagem…</string>
+    <string name="scanner_step_interpreting">Interpretando…</string>
+    <string name="scanner_mode_image_and_text">Modo: imagem + texto</string>
+    <string name="scanner_mode_image_only">Modo: somente imagem</string>
+    <string name="scanner_mode_text_only">Modo: somente texto</string>
+    <string name="scanner_offline_analysis_failed">Sem internet, e não foi possível ler a nota. Conecte-se ou preencha manualmente.</string>
     <string name="scanner_fill_manually">Preencher manualmente</string>
     <string name="scanner_select_image">Selecionar imagem</string>
     <string name="scanner_open_camera">Abrir câmera</string>

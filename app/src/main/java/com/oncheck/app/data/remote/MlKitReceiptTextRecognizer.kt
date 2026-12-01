@@ -32,8 +32,20 @@ class MlKitReceiptTextRecognizer
             try {
                 return withContext(Dispatchers.Default) {
                     val result = client.process(InputImage.fromBitmap(bitmap, 0)).await()
-                    val lines = result.textBlocks.flatMap { block -> block.lines.map { it.text } }
-                    if (lines.isEmpty()) null else RecognizedReceiptText(result.text, lines)
+                    val recognizedLines = result.textBlocks.flatMap { block -> block.lines }
+                    val positionedLines =
+                        recognizedLines.mapNotNull { line ->
+                            line.boundingBox?.let { bounds ->
+                                PositionedLine(line.text, bounds.left, bounds.top, bounds.bottom)
+                            }
+                        }
+                    val lines =
+                        if (positionedLines.size == recognizedLines.size) {
+                            recognizedLinesInReadingOrder(positionedLines)
+                        } else {
+                            recognizedLines.map { it.text }
+                        }
+                    if (lines.isEmpty()) null else RecognizedReceiptText(lines.joinToString("\n"), lines)
                 }
             } finally {
                 if (isDebuggable) {
@@ -47,3 +59,40 @@ class MlKitReceiptTextRecognizer
             const val TAG = "OnCheckOcr"
         }
     }
+
+internal fun recognizedLinesInReadingOrder(lines: List<PositionedLine>): List<String> {
+    val fragments = lines.sortedWith(compareBy({ it.top }, { it.left }))
+    val rows = mutableListOf<LineRow>()
+
+    for (fragment in fragments) {
+        val row = rows.firstOrNull { it.overlapsVertically(fragment) }
+        if (row == null) {
+            rows.add(LineRow(mutableListOf(fragment)))
+        } else {
+            row.fragments.add(fragment)
+        }
+    }
+
+    return rows
+        .sortedBy { row -> row.fragments.minOf { it.top } }
+        .map { row -> row.fragments.sortedBy { it.left }.joinToString(" ") { it.text } }
+}
+
+internal data class PositionedLine(
+    val text: String,
+    val left: Int,
+    val top: Int,
+    val bottom: Int,
+)
+
+private data class LineRow(
+    val fragments: MutableList<PositionedLine>,
+) {
+    fun overlapsVertically(line: PositionedLine): Boolean {
+        val rowTop = fragments.minOf { it.top }
+        val rowBottom = fragments.maxOf { it.bottom }
+        val overlap = minOf(rowBottom, line.bottom) - maxOf(rowTop, line.top)
+        val minimumHeight = minOf(rowBottom - rowTop, line.bottom - line.top)
+        return overlap * 2 >= minimumHeight
+    }
+}

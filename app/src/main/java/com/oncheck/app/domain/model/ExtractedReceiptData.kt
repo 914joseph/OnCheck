@@ -8,4 +8,5 @@ data class ExtractedReceiptData(
     val date: Long,
     val category: ExpenseCategory,
     val confidence: ReceiptConfidence = ReceiptConfidence(),
+    val warnings: List<ExtractionWarning> = emptyList(),
 ) : Serializable
