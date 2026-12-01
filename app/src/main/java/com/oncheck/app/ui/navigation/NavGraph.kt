@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -22,22 +23,32 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.ExtractedReceiptData
+import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
 import com.oncheck.app.ui.screens.family.FamilyScreen
 import com.oncheck.app.ui.screens.home.HomeScreen
 import com.oncheck.app.ui.screens.profile.ProfileScreen
+import com.oncheck.app.ui.screens.review.ExpenseEditScreen
 import com.oncheck.app.ui.screens.review.ReviewExpenseScreen
 import com.oncheck.app.ui.screens.scanner.ScannerScreen
 
 private const val RECEIPT_DATA_KEY = "extracted_receipt"
+private const val DELETED_EXPENSE_ID_KEY = "deleted_expense_id"
 
 @Composable
 fun OnCheckNavGraph() {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = MainRoute) {
-        composable<MainRoute> {
+        composable<MainRoute> { backStackEntry ->
+            val deletedExpenseId by
+                backStackEntry.savedStateHandle
+                    .getStateFlow<String?>(DELETED_EXPENSE_ID_KEY, null)
+                    .collectAsStateWithLifecycle()
             MainScreen(
                 onScan = { navController.navigate(ScannerRoute) },
                 onAddManually = { navController.navigate(ReviewRoute) },
+                onExpenseClick = { id -> navController.navigate(ExpenseDetailRoute(id)) },
+                deletedExpenseId = deletedExpenseId,
+                onUndoConsumed = { backStackEntry.savedStateHandle[DELETED_EXPENSE_ID_KEY] = null },
             )
         }
         composable<ScannerRoute> {
@@ -74,6 +85,23 @@ fun OnCheckNavGraph() {
                 viewModel = hiltViewModel(),
             )
         }
+        composable<ExpenseDetailRoute> {
+            ExpenseDetailScreen(
+                onEdit = { id -> navController.navigate(ExpenseEditRoute(id)) },
+                onDeleted = { id ->
+                    navController
+                        .getBackStackEntry<MainRoute>()
+                        .savedStateHandle[DELETED_EXPENSE_ID_KEY] = id
+                    navController.popBackStack()
+                },
+            )
+        }
+        composable<ExpenseEditRoute> {
+            ExpenseEditScreen(
+                onSaved = { navController.popBackStack() },
+                onCancel = { navController.popBackStack() },
+            )
+        }
     }
 }
 
@@ -82,6 +110,9 @@ fun OnCheckNavGraph() {
 private fun MainScreen(
     onScan: () -> Unit,
     onAddManually: () -> Unit,
+    onExpenseClick: (String) -> Unit,
+    deletedExpenseId: String?,
+    onUndoConsumed: () -> Unit,
 ) {
     val tabNavController = rememberNavController()
     val backStackEntry by tabNavController.currentBackStackEntryAsState()
@@ -123,7 +154,14 @@ private fun MainScreen(
             startDestination = HomeRoute,
             modifier = Modifier.padding(padding),
         ) {
-            composable<HomeRoute> { HomeScreen(onAddManually = onAddManually) }
+            composable<HomeRoute> {
+                HomeScreen(
+                    onAddManually = onAddManually,
+                    onExpenseClick = onExpenseClick,
+                    deletedExpenseId = deletedExpenseId,
+                    onUndoConsumed = onUndoConsumed,
+                )
+            }
             composable<FamilyRoute> { FamilyScreen() }
             composable<ProfileRoute> { ProfileScreen() }
         }

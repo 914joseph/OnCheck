@@ -19,3 +19,13 @@ object ScannerRoute
 
 @Serializable
 object ReviewRoute
+
+@Serializable
+data class ExpenseDetailRoute(
+    val id: String,
+)
+
+@Serializable
+data class ExpenseEditRoute(
+    val id: String,
+)
