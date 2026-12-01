@@ -65,8 +65,8 @@ Base: commit `b951a93` (`main`), retrato de quando o M0 começou.
 2. Sem diretório `res/`: nenhum `strings.xml`, tema próprio ou ícone. O manifest usa
    `android:label="OnCheck"` e `Theme.Material.Light.NoActionBar`, então o app é sempre claro.
 3. IA frágil: JSON lido à mão com `org.json`; o prompt só conhece as 6 categorias padrão, então
-   uma despesa em categoria personalizada cai sempre em "Outros"; a chave da API vai no APK via
-   `BuildConfig`; o SDK `generativeai` está descontinuado.
+   uma despesa em categoria personalizada cai sempre em "Outros"; a configuração de acesso à IA
+   era compilada no APK via `BuildConfig`; o SDK `generativeai` está descontinuado.
 4. Modelo de dados não pronto para nuvem: `id` por autoincremento local, `amount: Double`, sem
    `ownerId`, `updatedAt` ou `deletedAt`.
 5. Sem CI, sem templates de PR/issue e schemas do Room não exportados (`exportSchema = false`),
@@ -338,7 +338,7 @@ para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
 |---|---|---|
 | M0 | Fundação e organização | `docs/instrucoes-para-agentes` · `chore/upgrade-toolchain` · `feat/categorias-personalizadas` · `fix/scanner-decodificacao-de-imagem` · `fix/ia/modelo-do-gemini` · `chore/limpeza-repositorio` · `ci/github-actions` · `chore/labels-e-milestones` · `refactor/modelo-de-dados-sync` |
 | M1 | Estrutura do app | `feat/icone-adaptativo` · `feat/tema-material3` · `refactor/strings-recursos` · `feat/splash-screen` · `feat/navegacao-inferior` · `feat/cadastro-manual-despesa` · `feat/editar-excluir-despesa` · `feat/detalhe-despesa-voltar` |
-| M2 | IA de recibos (prioridade máxima) | `feat/ia/saida-estruturada` · `feat/ia/migracao-firebase-ai` · `feat/ia/ocr-ml-kit` · `feat/ia/pipeline-hibrido` · `spike/benchmark-extracao` · `feat/ia/revisao-inteligente` · `feat/ia/foto-do-recibo` |
+| M2 | IA de recibos (prioridade máxima) | `feat/ia/saida-estruturada` · `feat/ia/migracao-firebase-ai` · `feat/ia/ocr-ml-kit` · `feat/ia/pipeline-hibrido` · `spike/benchmark-extracao` · `spike/ia/avaliar-modelos-llm` · `feat/ia/revisao-inteligente` · `feat/ia/foto-do-recibo` |
 | M3 | Despesas e dashboard | `feat/dashboard-home` · `feat/gps-localizacao` · `feat/busca-e-filtros` · `feat/exportar-csv` |
 | M4 | Contas, modo visitante e sincronização | `spike/contas-prova-de-conceito` · `feat/contas/schema-remoto` · `feat/contas/cliente-supabase` · `feat/contas/modo-visitante` · `feat/contas/cadastro-email-senha` · `feat/contas/login-google` · `feat/contas/perfil` · `feat/contas/gerenciar-conta` · `feat/contas/sincronizacao` · `feat/contas/migrar-dados-visitante` · `feat/contas/recuperar-senha` · `feat/contas/lixeira-despesas` |
 | M5 | Central de notificações | `feat/notificacoes/centro` · `feat/notificacoes/canais-e-permissoes` |
@@ -550,7 +550,7 @@ P1 · M · depende de `feat/ia/saida-estruturada`
 - M2.5 — Projeto Firebase (feito pela pessoa) e troca de `com.google.ai.client.generativeai` por
   `com.google.firebase:firebase-ai`, com saída em JSON por schema. *Aceita:* leitura de uma nota
   de teste devolve estabelecimento, valor, data e categoria.
-- M2.6 — Remover `GEMINI_API_KEY` do build e do `BuildConfig`. *Aceita:* a chave não está no APK;
+- M2.6 — Remover a chave da IA do build e do `BuildConfig`. *Aceita:* a chave não está no APK;
   README atualizado.
 - M2.7 — Erros tipados com mensagem em português (sem internet, limite de uso, conteúdo bloqueado,
   tempo esgotado) e revisão do nome do modelo, hoje `gemini-3.5-flash-lite`.
@@ -583,6 +583,14 @@ P1 · M · depende de `feat/ia/pipeline-hibrido`
   latência.
 - M2.17 — Relatório em `docs/benchmarks/` e decisão por regra escrita antes da medição, em
   `docs/adr/0002-modo-padrao-de-extracao.md`.
+
+#### `spike/ia/avaliar-modelos-llm` — Comparar modelos LLM para recibos
+P2 · P · depende de `spike/benchmark-extracao`
+
+- M2.25 (#100) — Comparar o modelo atual com alternativas disponíveis no Firebase AI Logic, usando o
+  mesmo conjunto de recibos, prompt e schema. Registrar acerto por campo, latência e falhas
+  técnicas sem incluir imagens ou dados pessoais no repositório. Só recomendar uma troca quando
+  os resultados forem melhores e reproduzíveis; não alterar o modelo de produção neste spike.
 
 #### `feat/ia/revisao-inteligente` — Revisão com transparência
 P0 · M · depende de `spike/benchmark-extracao`

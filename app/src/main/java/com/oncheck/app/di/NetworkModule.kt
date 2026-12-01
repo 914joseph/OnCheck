@@ -1,6 +1,5 @@
 package com.oncheck.app.di
 
-import com.oncheck.app.BuildConfig
 import com.oncheck.app.data.remote.GeminiReceiptAnalyzer
 import com.oncheck.app.domain.repository.ReceiptAnalyzer
 import dagger.Module
@@ -14,5 +13,5 @@ import javax.inject.Singleton
 object NetworkModule {
     @Provides
     @Singleton
-    fun provideReceiptAnalyzer(): ReceiptAnalyzer = GeminiReceiptAnalyzer(BuildConfig.GEMINI_API_KEY)
+    fun provideReceiptAnalyzer(): ReceiptAnalyzer = GeminiReceiptAnalyzer()
 }

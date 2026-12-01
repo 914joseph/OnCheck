@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "308201183599",
+    "project_id": "oncheck-7be6f",
+    "storage_bucket": "oncheck-7be6f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:308201183599:android:1f0cb5819d30d8fb5db09a",
+        "android_client_info": {
+          "package_name": "com.oncheck.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC8Js8tL6LzJ2JLiBGTqVgFKlRIQvSPTLI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

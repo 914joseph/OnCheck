@@ -17,7 +17,7 @@ Compose Screen → ViewModel (StateFlow / UiState) → Repository (domain)
 ```
 
 - **domain**: modelos, categorias e contratos dos repositórios.
-- **data**: persistência local com Room, integração Gemini e implementação dos
+- **data**: persistência local com Room, integração Firebase AI Logic e implementação dos
   repositórios.
 - **ui**: telas Compose, ViewModels, navegação e tema Material 3.
 - **di**: módulos Hilt para banco de dados e análise de recibos.
@@ -44,7 +44,7 @@ só usa algumas pode remover as outras.
 - Gradle 9.6.0, com o JDK do daemon fixado em 25.
 - MVVM, Clean Architecture simplificada, Coroutines, Flow e StateFlow.
 - Hilt para injeção de dependências e Room para persistência local.
-- Google AI Client SDK para Android (`generativeai`), usando `gemini-3.5-flash-lite`.
+- Firebase AI Logic para Android, usando a Gemini Developer API e `gemini-3.5-flash-lite`.
   O modelo é revisado a cada fase de IA, porque o Google retira modelos.
 - CameraX para suporte à captura de imagens e Coil para carregamento de imagens.
 - Jetpack Navigation Compose.
@@ -53,16 +53,26 @@ só usa algumas pode remover as outras.
 
 1. Instale o Android Studio com Android SDK 37. O Gradle roda num JDK 25, fixado em
    `gradle/gradle-daemon-jvm.properties`, e o próprio Gradle o localiza ou baixa.
-2. Na raiz do projeto, crie ou edite `local.properties` e adicione sua chave:
-
-   ```properties
-   GEMINI_API_KEY=sua_chave_da_api
-   ```
-
-   O Android Studio normalmente também mantém nesse arquivo a propriedade
-   `sdk.dir`. O arquivo `local.properties` está no `.gitignore`; não adicione
-   chaves ao código-fonte nem as envie ao repositório.
-3. Sincronize o Gradle e execute a configuração `app` em um emulador ou
+2. No [Firebase Console](https://console.firebase.google.com/), crie um projeto
+   (Google Analytics não é necessário) e adicione um app Android com o pacote
+   `com.oncheck.app`.
+3. Em **AI Services > AI Logic**, conclua a configuração usando **Gemini
+   Developer API** (não Vertex AI).
+4. Baixe o `google-services.json` do app Android e coloque-o em `app/`. Esse
+   arquivo identifica o app e o projeto Firebase; a chave Firebase nele é um
+   identificador público de configuração, não a chave da Gemini Developer API.
+   O Firebase AI Logic intermedeia as chamadas, portanto não crie nem adicione
+   uma chave da Gemini Developer API ao projeto.
+5. Restrinja a chave Firebase para o app Android `com.oncheck.app` e o SHA-1
+   do certificado de debug. Para obter o SHA-1 no PowerShell, na raiz do
+   projeto, execute `.\gradlew.bat :app:signingReport` e use o valor da seção
+   `Variant: debug`. Em produção, também será necessário configurar o
+   certificado de assinatura usado pela distribuição.
+6. O Firebase AI Logic exige App Check. O build de debug usa o provedor Debug:
+   execute o app e registre o token exibido no log em **Security > App Check >
+   Apps > Manage debug tokens**. Não compartilhe nem versione esse token.
+   Para publicar o app, configure um provedor de produção, como Play Integrity.
+7. Sincronize o Gradle e execute a configuração `app` em um emulador ou
    dispositivo Android.
 
 Também é possível compilar e executar os testes unitários pelo terminal:
@@ -71,16 +81,6 @@ Também é possível compilar e executar os testes unitários pelo terminal:
 ./gradlew :app:assembleDebug
 ./gradlew :app:testDebugUnitTest
 ```
-
-A chave é carregada no `BuildConfig` durante a compilação, portanto não é
-versionada no código-fonte. Como qualquer segredo incluído em um APK pode ser
-extraído por quem o instala, esta configuração atende ao desenvolvimento local;
-para uma publicação de produção, prefira intermediar as chamadas à IA por um
-backend seguro.
-
-> O projeto utiliza o Google AI Client SDK Android solicitado para esta base.
-> Essa versão do SDK está descontinuada; avalie a migração para uma integração
-> mantida antes de iniciar uma publicação de produção.
 
 ## Documentação
 

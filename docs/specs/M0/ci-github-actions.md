@@ -222,8 +222,8 @@ roadmap.
 
 ## 6. Pegadinhas
 
-- Sem `local.properties`, `BuildConfig.GEMINI_API_KEY` fica vazio e o build continua. Não crie
-  esse arquivo no CI.
+- A configuração atual não inclui credenciais da Gemini no `BuildConfig`. Não crie
+  `local.properties` no CI.
 - `gradle-daemon-jvm.properties` pede JDK 25. Se a action de JDK não oferecer a versão 25, o
   Gradle tenta baixar o JDK sozinho pelas URLs gravadas nesse arquivo, o que deixa a primeira
   execução lenta. Prefira instalar o JDK 25 explicitamente.
