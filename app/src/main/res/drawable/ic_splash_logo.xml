@@ -1,0 +1,34 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <!-- Símbolo de docs/assets/branding/splash_screen_light.svg, maior que o primeiro plano do
+         ícone, mas contido no círculo central de 192dp da splash. -->
+    <group
+        android:scaleX="0.36"
+        android:scaleY="0.36"
+        android:translateX="51.84"
+        android:translateY="52.2">
+        <path
+            android:pathData="M104 254V406C104 410.418 107.582 414 112 414H400C404.418 414 408 410.418 408 406V96"
+            android:strokeWidth="24"
+            android:strokeColor="#FF1A2026"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M124 174L180 224L276 118"
+            android:strokeWidth="24"
+            android:strokeColor="#FF10A352"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FF1A2026"
+            android:pathData="M334 174m-34 0a34 34 0 1 1 68 0a34 34 0 1 1 -68 0" />
+        <path
+            android:pathData="M156 302C186 370 326 370 356 302"
+            android:strokeWidth="24"
+            android:strokeColor="#FF1A2026"
+            android:strokeLineCap="round" />
+    </group>
+</vector>
