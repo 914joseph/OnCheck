@@ -18,6 +18,7 @@
     <string name="profile_placeholder">Seu perfil vai aparecer aqui.</string>
 
     <string name="home_month_total">Total deste mês</string>
+    <string name="home_add_manually">Adicionar manualmente</string>
     <string name="home_filter_by_category">Filtrar por categoria</string>
     <string name="home_filter_all">Todas</string>
     <string name="home_empty_list">Nenhuma despesa encontrada. Escaneie um recibo para começar.</string>
@@ -36,6 +37,7 @@
     <string name="category_action_error_title">Não foi possível atualizar as categorias</string>
 
     <string name="review_title">Revisar despesa</string>
+    <string name="review_new_title">Nova despesa</string>
     <string name="review_merchant_label">Estabelecimento</string>
     <string name="review_amount_label">Valor</string>
     <string name="review_date_label">Data (AAAA-MM-DD)</string>
@@ -47,6 +49,7 @@
     <string name="scanner_hint">Fotografe ou selecione uma imagem para extrair os dados com Gemini.</string>
     <string name="scanner_selected_image_description">Imagem do recibo selecionada</string>
     <string name="scanner_analyzing">Analisando imagem…</string>
+    <string name="scanner_fill_manually">Preencher manualmente</string>
     <string name="scanner_select_image">Selecionar imagem</string>
     <string name="scanner_open_camera">Abrir câmera</string>
     <string name="scanner_camera_active">Câmera ativa</string>

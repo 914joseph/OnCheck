@@ -18,17 +18,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
-
-data class ReviewFormState(
-    val merchantName: String = "",
-    val amount: String = "",
-    val date: String = LocalDate.now().toString(),
-    val category: ExpenseCategory = ExpenseCategory.OUTROS,
-    val notes: String = "",
-)
 
 @HiltViewModel
 class ReviewExpenseViewModel
@@ -36,7 +27,7 @@ class ReviewExpenseViewModel
     constructor(
         private val repository: ExpenseRepository,
     ) : ViewModel() {
-        private val _formState = MutableStateFlow(ReviewFormState())
+        private val _formState = MutableStateFlow(ExpenseFormState())
         val formState = _formState.asStateFlow()
 
         private val _uiState = MutableStateFlow<UiState<Boolean>>(UiState.Success(false))
@@ -81,7 +72,7 @@ class ReviewExpenseViewModel
                             ?: availableCategories.firstOrNull()
                             ?: receipt.category
                     _formState.value =
-                        ReviewFormState(
+                        ExpenseFormState(
                             merchantName = receipt.merchantName,
                             amount = MoneyFormatter.formatPlain(receipt.amountCents),
                             date =
@@ -103,33 +94,20 @@ class ReviewExpenseViewModel
             }
         }
 
-        fun updateForm(form: ReviewFormState) {
+        fun updateForm(form: ExpenseFormState) {
             _formState.value = form
         }
 
         fun saveExpense() {
             val form = _formState.value
-            val amountCents = MoneyFormatter.parseToCents(form.amount)
-            if (form.merchantName.isBlank()) {
-                _uiState.value = UiState.Error("Informe o nome do estabelecimento.")
-                return
-            }
-            if (amountCents == null) {
-                _uiState.value = UiState.Error("Informe um valor válido.")
-                return
-            }
-            val date =
-                runCatching {
-                    LocalDate
-                        .parse(form.date)
-                        .atStartOfDay(ZoneId.systemDefault())
-                        .toInstant()
-                        .toEpochMilli()
-                }.getOrNull()
-            if (date == null) {
-                _uiState.value = UiState.Error("Informe uma data válida no formato AAAA-MM-DD.")
-                return
-            }
+            val validatedForm =
+                when (val result = ExpenseFormValidator.validate(form)) {
+                    is ExpenseFormResult.Invalid -> {
+                        _uiState.value = UiState.Error(result.message)
+                        return
+                    }
+                    is ExpenseFormResult.Valid -> result
+                }
 
             if (_uiState.value == UiState.Loading) return
             _uiState.value = UiState.Loading
@@ -137,11 +115,11 @@ class ReviewExpenseViewModel
                 try {
                     repository.saveExpense(
                         Expense(
-                            merchantName = form.merchantName.trim(),
-                            amountCents = amountCents,
-                            date = date,
-                            category = form.category,
-                            notes = form.notes.trim().ifEmpty { null },
+                            merchantName = validatedForm.merchantName,
+                            amountCents = validatedForm.amountCents,
+                            date = validatedForm.date,
+                            category = validatedForm.category,
+                            notes = validatedForm.notes,
                         ),
                     )
                     _uiState.value = UiState.Success(true)

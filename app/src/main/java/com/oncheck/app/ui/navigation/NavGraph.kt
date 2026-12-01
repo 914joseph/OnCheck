@@ -35,11 +35,20 @@ fun OnCheckNavGraph() {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = MainRoute) {
         composable<MainRoute> {
-            MainScreen(onScan = { navController.navigate(ScannerRoute) })
+            MainScreen(
+                onScan = { navController.navigate(ScannerRoute) },
+                onAddManually = { navController.navigate(ReviewRoute) },
+            )
         }
         composable<ScannerRoute> {
             ScannerScreen(
                 onBack = { navController.popBackStack() },
+                onManualEntry = {
+                    navController.currentBackStackEntry
+                        ?.savedStateHandle
+                        ?.remove<ExtractedReceiptData>(RECEIPT_DATA_KEY)
+                    navController.navigate(ReviewRoute)
+                },
                 onReceiptReady = { receipt ->
                     navController.currentBackStackEntry?.savedStateHandle?.set(RECEIPT_DATA_KEY, receipt)
                     navController.navigate(ReviewRoute)
@@ -70,7 +79,10 @@ fun OnCheckNavGraph() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainScreen(onScan: () -> Unit) {
+private fun MainScreen(
+    onScan: () -> Unit,
+    onAddManually: () -> Unit,
+) {
     val tabNavController = rememberNavController()
     val backStackEntry by tabNavController.currentBackStackEntryAsState()
     val selectedTab =
@@ -111,7 +123,7 @@ private fun MainScreen(onScan: () -> Unit) {
             startDestination = HomeRoute,
             modifier = Modifier.padding(padding),
         ) {
-            composable<HomeRoute> { HomeScreen() }
+            composable<HomeRoute> { HomeScreen(onAddManually = onAddManually) }
             composable<FamilyRoute> { FamilyScreen() }
             composable<ProfileRoute> { ProfileScreen() }
         }
