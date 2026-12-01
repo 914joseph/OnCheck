@@ -3,16 +3,11 @@ package com.oncheck.app.data.remote
 import android.graphics.Bitmap
 import com.google.ai.client.generativeai.GenerativeModel
 import com.google.ai.client.generativeai.type.content
-import com.google.ai.client.generativeai.type.generationConfig
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExtractedReceiptData
-import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.repository.ReceiptAnalyzer
 import kotlinx.coroutines.CancellationException
-import org.json.JSONObject
-import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
 import java.time.ZoneId
 
 class GeminiReceiptAnalyzer(
@@ -22,14 +17,13 @@ class GeminiReceiptAnalyzer(
         GenerativeModel(
             modelName = MODEL_NAME,
             apiKey = apiKey,
-            generationConfig =
-                generationConfig {
-                    responseMimeType = "application/json"
-                },
         )
     }
 
-    override suspend fun analyzeReceipt(bitmap: Bitmap): Result<ExtractedReceiptData> {
+    override suspend fun analyzeReceipt(
+        bitmap: Bitmap,
+        categories: List<ExpenseCategory>,
+    ): Result<ExtractedReceiptData> {
         if (apiKey.isBlank()) {
             return Result.failure(IllegalStateException("Configure GEMINI_API_KEY em local.properties."))
         }
@@ -39,25 +33,22 @@ class GeminiReceiptAnalyzer(
                 model.generateContent(
                     content {
                         image(bitmap)
-                        text(RECEIPT_PROMPT)
+                        text(buildReceiptPrompt(categories))
                     },
                 )
-            val json = JSONObject(response.text ?: error("A IA não retornou conteúdo."))
-            val merchantName = json.getString("merchantName").trim()
-            require(merchantName.isNotEmpty()) { "O estabelecimento não foi identificado." }
-            val amountCents =
-                requireNotNull(MoneyFormatter.centsFromText(json.optString("amount"))) {
-                    "Não foi possível ler o valor da nota."
-                }
-
-            Result.success(
-                ExtractedReceiptData(
-                    merchantName = merchantName,
-                    amountCents = amountCents,
-                    date = parseIsoDate(json.getString("date")),
-                    category = ExpenseCategory.fromValue(json.getString("category")),
-                ),
-            )
+            val zone = ZoneId.systemDefault()
+            when (
+                val parsed =
+                    ReceiptJsonParser.parse(
+                        json = response.text.orEmpty(),
+                        today = LocalDate.now(zone),
+                        zone = zone,
+                        categories = categories,
+                    )
+            ) {
+                is ReceiptParseResult.Success -> Result.success(parsed.data)
+                is ReceiptParseResult.Failure -> Result.failure(IllegalArgumentException(parsed.message))
+            }
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
@@ -65,28 +56,22 @@ class GeminiReceiptAnalyzer(
         }
     }
 
-    private fun parseIsoDate(value: String): Long =
-        runCatching {
-            Instant.parse(value).toEpochMilli()
-        }.recoverCatching {
-            OffsetDateTime.parse(value).toInstant().toEpochMilli()
-        }.recoverCatching {
-            LocalDate
-                .parse(value)
-                .atStartOfDay(ZoneId.systemDefault())
-                .toInstant()
-                .toEpochMilli()
-        }.getOrThrow()
-
     private companion object {
         const val MODEL_NAME = "gemini-3.5-flash-lite"
-        const val RECEIPT_PROMPT = """
-            Analise a imagem do recibo ou nota fiscal e extraia os dados com rigor.
-            Responda somente com um objeto JSON válido, sem Markdown ou texto adicional,
-            contendo exatamente estas chaves: "merchantName" (nome do estabelecimento),
-            "amount" (valor total numérico), "date" (data em formato ISO 8601) e
-            "category" (uma destas categorias: ALIMENTACAO, TRANSPORTE, LAZER, SAUDE,
-            CASA ou OUTROS). Não invente valores; se a categoria não for clara, use OUTROS.
-        """
     }
+}
+
+internal fun buildReceiptPrompt(categories: List<ExpenseCategory>): String {
+    val categoryIds = categories.joinToString(", ") { "${it.id} (${it.label})" }
+    return """
+        Analise a imagem do recibo ou nota fiscal e extraia os dados com rigor.
+        Escolha a categoria somente entre estes IDs e rótulos: $categoryIds.
+        Responda apenas com um objeto JSON, sem Markdown ou texto adicional, com as chaves
+        "merchantName", "amount", "date", "category" e "confidence".
+        Não invente valores: qualquer campo que não encontrar deve ser null.
+        "confidence" deve conter a confiança de cada campo ("merchantName", "amount", "date"
+        e "category"): use "ALTA" quando estiver claramente legível, "MEDIA" quando houver
+        dúvida e "BAIXA" quando não for encontrado ou estiver muito incerto.
+        Use a data no formato yyyy-MM-dd e informe a categoria pelo ID exato, não pelo rótulo.
+        """.trimIndent()
 }
