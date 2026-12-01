@@ -45,6 +45,9 @@
     <string name="scanner_open_camera">Abrir câmera</string>
     <string name="scanner_camera_active">Câmera ativa</string>
     <string name="scanner_take_photo">Tirar foto</string>
+    <string name="scanner_camera_permission_denied">A permissão da câmera foi negada.</string>
+    <string name="scanner_camera_start_failed">Não foi possível iniciar a câmera.</string>
+    <string name="scanner_camera_capture_failed">Não foi possível capturar a foto.</string>
     <string name="scanner_image_file_not_found">Não foi possível abrir a imagem selecionada.</string>
     <string name="scanner_image_access_denied">O app não tem permissão para acessar a imagem selecionada.</string>
     <string name="scanner_image_invalid">O arquivo não contém uma imagem válida.</string>

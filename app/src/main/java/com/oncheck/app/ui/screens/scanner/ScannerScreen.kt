@@ -71,6 +71,9 @@ fun ScannerScreen(
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
+    val cameraPermissionDeniedMessage = stringResource(R.string.scanner_camera_permission_denied)
+    val cameraStartFailedMessage = stringResource(R.string.scanner_camera_start_failed)
+    val cameraCaptureFailedMessage = stringResource(R.string.scanner_camera_capture_failed)
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var cameraEnabled by remember { mutableStateOf(false) }
@@ -95,7 +98,7 @@ fun ScannerScreen(
             ActivityResultContracts.RequestPermission(),
         ) { granted ->
             cameraEnabled = granted
-            if (!granted) viewModel.showError("A permissão da câmera foi negada.")
+            if (!granted) viewModel.showError(cameraPermissionDeniedMessage)
         }
     val galleryPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -132,6 +135,8 @@ fun ScannerScreen(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 onCapture = analyzeImage,
                 onError = viewModel::showError,
+                cameraStartFailedMessage = cameraStartFailedMessage,
+                cameraCaptureFailedMessage = cameraCaptureFailedMessage,
             )
         }
         when (val state = uiState) {
@@ -179,6 +184,8 @@ private fun CameraCapturePreview(
     modifier: Modifier,
     onCapture: (Uri) -> Unit,
     onError: (String) -> Unit,
+    cameraStartFailedMessage: String,
+    cameraCaptureFailedMessage: String,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -208,7 +215,7 @@ private fun CameraCapturePreview(
                         preview,
                         imageCapture,
                     )
-                }.onFailure { onError(it.message ?: "Não foi possível iniciar a câmera.") }
+                }.onFailure { onError(it.message ?: cameraStartFailedMessage) }
             }
         cameraProviderFuture.addListener(listener, ContextCompat.getMainExecutor(context))
         onDispose {
@@ -239,7 +246,7 @@ private fun CameraCapturePreview(
                         }
 
                         override fun onError(exception: ImageCaptureException) {
-                            onError(exception.message ?: "Não foi possível capturar a foto.")
+                            onError(exception.message ?: cameraCaptureFailedMessage)
                         }
                     },
                 )
