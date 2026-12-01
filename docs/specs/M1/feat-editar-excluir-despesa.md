@@ -182,7 +182,8 @@ tela de detalhe.
 - Seletor de data e máscara de valor no formulário: `feat/ia/revisao-inteligente`.
 - Foto do recibo no detalhe: `feat/ia/foto-do-recibo`.
 - Localização no detalhe: `feat/gps-localizacao`.
-- Exclusão em lote e lixeira: não está planejado.
+- Exclusão em lote e lixeira: ficam para `feat/contas/lixeira-despesas` (M4.33), depois da
+  sincronização.
 - Limpeza permanente de linhas excluídas: entra com a sincronização
   (`feat/contas/sincronizacao`), que precisa das exclusões para apagar na nuvem.
 
