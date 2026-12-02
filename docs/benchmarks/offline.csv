@@ -1,0 +1,31 @@
+id;tipo;valor_correto;data_correta;estabelecimento_correto;categoria_correta;modo;valor_lido;data_lida;estabelecimento_lido;categoria_lida;valor_ok;data_ok;categoria_ok;ocr_ms;total_ms
+01;nitida;18,70;2023-11-24;SUPERMERCADOS BRASIL LTDA;ALIMENTACAO;imagem com texto (offline);18,70;2023-11-24;SUPERMERCADOS BRASIL LTDA;ALIMENTACAO;sim;sim;sim;1716;1852
+02;nitida;30,40;2023-10-24;PADARIA & CONFEITARIA BELA VISTA;ALIMENTACAO;imagem com texto (offline);30,40;2023-10-24;PADARIA & CONFEITARIA BELA VISTA;ALIMENTACAO;sim;sim;sim;617;647
+03;nitida;259,70;2023-10-24;LOJAS BRASIL S.A.;OUTROS;imagem com texto (offline);259,70;2023-10-24;LOJAS BRASIL S.A.;OUTROS;sim;sim;sim;768;795
+04;nitida;ilegivel;2024-08-28;CAFETARIA D'ALMA;ALIMENTACAO;imagem com texto (offline);8,00;2024-08-28;Rua Saareai rarn. CAFETARIA D'ALMA;ALIMENTACAO;n/a;sim;sim;574;611
+05;nitida;ilegivel;2023-12-03;PET SHOP AMIGO FIEL LTDA;OUTROS;imagem com texto (offline);falhou;falhou;falhou;falhou;n/a;falhou;falhou;1119;1166
+06;nitida;129,30;2024-10-08;FERRAGENS & MATERIAIS DE CONSTRUCAO SAO JOSE;CASA;imagem com texto (offline);129,30;2014-08-08;FERRAGENS & MATERIAIS DE CONSTRUÇÃO;OUTROS;sim;nao;nao;742;780
+07;nitida;ilegivel;2023-10-14;LIVRARIA DO CENTRO;LAZER;imagem com texto (offline);falhou;falhou;falhou;falhou;n/a;falhou;falhou;787;826
+08;nitida;54,70;2023-10-25;MINI MERCADO SILVA LTDA;ALIMENTACAO;imagem com texto (offline);54,70;2023-10-25;MINI MERCADO SILVA LTDA;ALIMENTACAO;sim;sim;sim;759;803
+09;amassada;17,50;ilegivel;SUPR ERCAC - SUPERMERKATEIRA;ALIMENTACAO;imagem com texto (offline);falhou;falhou;falhou;falhou;falhou;n/a;falhou;921;964
+10;amassada;56,40;ilegivel;CANTINHO DA BRASA;ALIMENTACAO;imagem com texto (offline);falhou;falhou;falhou;falhou;falhou;n/a;falhou;545;587
+11;amassada;ilegivel;ilegivel;ilegivel;OUTROS;imagem com texto (offline);2,60;2026-12-02;E.CA 203/0/24 2021 R$ 125h;OUTROS;n/a;n/a;sim;1215;1246
+12;amassada;ilegivel;ausente;POSTO DE COMBUSTIVEIS;TRANSPORTE;imagem com texto (offline);0,00;2026-12-02;Pag. dep;TRANSPORTE;n/a;n/a;sim;799;840
+13;amassada;ilegivel;2022-05-20;ilegivel;OUTROS;imagem com texto (offline);falhou;falhou;falhou;falhou;n/a;falhou;falhou;1140;1169
+14;amassada;34,81;2024-03-04;SUPERMERCADO BRASIL ZONASUL;ALIMENTACAO;imagem com texto (offline);34,91;2024-03-04;SUPERMERCADO BRASIL;ALIMENTACAO;nao;sim;sim;1043;1085
+15;escura;19,00;ausente;ausente;OUTROS;imagem com texto (offline);falhou;falhou;falhou;falhou;falhou;n/a;falhou;357;387
+16;escura;ilegivel;2020-05-29;RESTAURANTE;ALIMENTACAO;imagem com texto (offline);falhou;falhou;falhou;falhou;n/a;falhou;falhou;688;718
+17;escura;ilegivel;2024-03-17;IAGF;SAUDE;imagem com texto (offline);falhou;falhou;falhou;falhou;n/a;falhou;falhou;855;883
+18;escura;19,30;2019-08-24;ausente;OUTROS;imagem com texto (offline);31,90;2026-12-02;Licar: 24/08//2019;ALIMENTACAO;nao;nao;nao;799;833
+19;longa;198,90;2023-06-09;EXTRA;ALIMENTACAO;imagem com texto (offline);falhou;falhou;falhou;falhou;falhou;falhou;falhou;3226;3264
+20;longa;1154,80;ausente;ATACADAO DE ALIMENTOS;ALIMENTACAO;imagem com texto (offline);1154,80;2026-12-02;ATACADÃO DE ALIMENTOS;ALIMENTACAO;sim;n/a;sim;2709;2750
+21;longa;38,40;ausente;ausente;SAUDE;imagem com texto (offline);38,40;2026-12-02;CLIENTE:;OUTROS;sim;n/a;nao;2371;2416
+22;longa;345,37;ausente;ilegivel;ALIMENTACAO;imagem com texto (offline);345,37;2026-12-02;Cerele to Clente;CASA;sim;n/a;nao;1424;1469
+23;variada;201,54;ausente;POSTO DE COMBUSTIVEIS;TRANSPORTE;imagem com texto (offline);falhou;falhou;falhou;falhou;falhou;n/a;falhou;593;639
+24;variada;186,20;2023-03-01;DRY_NAME DROGARIA;SAUDE;imagem com texto (offline);186,20;2023-03-01;DRY_NAME DROGARIA;SAUDE;sim;sim;sim;1355;1394
+25;variada;118,70;ilegivel;BAR E CHOPERIA DO PORTUGA;LAZER;imagem com texto (offline);2,00;2026-12-02;NOME:;LAZER;nao;n/a;sim;909;942
+26;variada;87,40;ausente;LOJA DO TRABALHADOR;OUTROS;imagem com texto (offline);falhou;falhou;falhou;falhou;falhou;n/a;falhou;462;497
+27;variada;139,50;ausente;ausente;OUTROS;imagem com texto (offline);139,50;2026-12-02;DANFE NFC-e;OUTROS;sim;n/a;sim;1204;1253
+28;variada;32,00;2023-10-12;ESTACIONAMENTO;TRANSPORTE;imagem com texto (offline);32,00;2023-10-12;ESTACIONAMENTO Adrersico Amerto Desta Rua Rar de Benan, 19 Pran 27/86;TRANSPORTE;sim;sim;sim;449;495
+29;variada;37,25;ausente;HORTIFRUTI & SACOLAO POMAR DA TERRA;ALIMENTACAO;imagem com texto (offline);37,25;2026-12-02;HORTIFRÚTI & SACOLÃO;OUTROS;sim;n/a;nao;698;739
+30;variada;48,40;2023-10-15;LANCHONETE E PASTELARIA SABOR DO BRASIL;ALIMENTACAO;imagem com texto (offline);48,40;2023-10-15;Guar;ALIMENTACAO;sim;sim;sim;779;823
