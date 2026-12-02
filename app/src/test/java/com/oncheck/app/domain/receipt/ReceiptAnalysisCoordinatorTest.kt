@@ -32,7 +32,13 @@ class ReceiptAnalysisCoordinatorTest {
             val steps = mutableListOf<AnalysisStep>()
             val coordinator = coordinator(analyzer, FakeRecognizer(recognized))
 
-            val result = coordinator.analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, onStep = steps::add)
+            val result =
+                coordinator.analyze(
+                    bitmap(),
+                    ExpenseCategory.DEFAULT_CATEGORIES,
+                    mode = ExtractionMode.IMAGE_AND_TEXT,
+                    onStep = steps::add,
+                )
 
             assertEquals(emptyList<ExtractionWarning>(), success(result).warnings)
             assertEquals(listOf(AnalysisStep.READING_TEXT, AnalysisStep.INTERPRETING), steps)
@@ -41,12 +47,29 @@ class ReceiptAnalysisCoordinatorTest {
         }
 
     @Test
+    fun `defaults to image-only mode`() =
+        runTest {
+            val recognizer = FakeRecognizer(recognized("TOTAL R$ 20,97", "A", "B", "C"))
+            val analyzer = FakeReceiptAnalyzer(Result.success(receipt()))
+            val steps = mutableListOf<AnalysisStep>()
+
+            val result =
+                coordinator(analyzer, recognizer)
+                    .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, onStep = steps::add)
+
+            assertEquals(0, recognizer.calls)
+            assertEquals(listOf(AnalysisStep.INTERPRETING), steps)
+            assertEquals(ExtractionMode.IMAGE_ONLY, analyzer.mode)
+            assertEquals(listOf(ExtractionWarning.OCR_UNAVAILABLE), success(result).warnings)
+        }
+
+    @Test
     fun `continues with model when OCR returns null`() =
         runTest {
             val analyzer = FakeReceiptAnalyzer(Result.success(receipt()))
             val result =
                 coordinator(analyzer, FakeRecognizer(null))
-                    .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
+                    .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, mode = ExtractionMode.IMAGE_AND_TEXT)
 
             assertEquals(listOf(ExtractionWarning.OCR_UNAVAILABLE), success(result).warnings)
             assertNull(analyzer.ocrText)
@@ -64,7 +87,7 @@ class ReceiptAnalysisCoordinatorTest {
                 )
             val result =
                 coordinator(analyzer, FakeRecognizer(recognized))
-                    .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
+                    .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, mode = ExtractionMode.IMAGE_AND_TEXT)
 
             val offline = success(result)
             assertEquals("MERCADO BOM DIA", offline.merchantName)
@@ -87,7 +110,7 @@ class ReceiptAnalysisCoordinatorTest {
                 coordinator(
                     analyzer,
                     FakeRecognizer(recognized("MERCADO", "TOTAL 20,97", "12/08/2026")),
-                ).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
+                ).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, mode = ExtractionMode.IMAGE_AND_TEXT)
 
             assertTrue(success(result).warnings.contains(ExtractionWarning.OFFLINE_MODE))
         }
@@ -99,7 +122,7 @@ class ReceiptAnalysisCoordinatorTest {
                 coordinator(
                     FakeReceiptAnalyzer(Result.failure(IOException("offline"))),
                     FakeRecognizer(null),
-                ).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
+                ).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, mode = ExtractionMode.IMAGE_AND_TEXT)
 
             assertTrue(result.exceptionOrNull() is OfflineReceiptAnalysisException)
         }
@@ -114,7 +137,7 @@ class ReceiptAnalysisCoordinatorTest {
                     object : ReceiptTextRecognizer {
                         override suspend fun recognize(bitmap: Bitmap): RecognizedReceiptText? = throw cancellation
                     },
-                ).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
+                ).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, mode = ExtractionMode.IMAGE_AND_TEXT)
                 throw AssertionError("CancellationException should be propagated")
             } catch (exception: CancellationException) {
                 assertEquals(cancellation, exception)
