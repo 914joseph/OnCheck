@@ -24,7 +24,7 @@ class ReceiptAnalysisCoordinator(
     suspend fun analyze(
         bitmap: Bitmap,
         categories: List<ExpenseCategory>,
-        mode: ExtractionMode = ExtractionMode.IMAGE_AND_TEXT,
+        mode: ExtractionMode = DEFAULT_EXTRACTION_MODE,
         onStep: (AnalysisStep) -> Unit = {},
     ): Result<ExtractedReceiptData> {
         val ocr =
@@ -114,6 +114,10 @@ class ReceiptAnalysisCoordinator(
             current = current.cause?.takeUnless { it === current }
         }
         return false
+    }
+
+    companion object {
+        val DEFAULT_EXTRACTION_MODE = ExtractionMode.IMAGE_ONLY
     }
 }
 

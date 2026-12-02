@@ -1,0 +1,170 @@
+[
+  {
+    "file": "alimentacao.png",
+    "categoryId": "ALIMENTACAO",
+    "categoryLabel": "Alimentação",
+    "merchantName": "PADARIA PAO QUENTE LTDA",
+    "amountCents": 4350,
+    "amountFormatted": "43,50",
+    "date": "2026-11-15",
+    "backgroundColor": "#FFF8E7",
+    "textColor": "#2C1810",
+    "items": [
+      {
+        "name": "PAO FRANCES",
+        "quantity": 6,
+        "unitPriceCents": 125,
+        "totalPriceCents": 750
+      },
+      {
+        "name": "CAFE COADO GRANDE",
+        "quantity": 2,
+        "unitPriceCents": 700,
+        "totalPriceCents": 1400
+      },
+      {
+        "name": "QUEIJO MINAS FRESCAL",
+        "quantity": 1,
+        "unitPriceCents": 2200,
+        "totalPriceCents": 2200
+      }
+    ]
+  },
+  {
+    "file": "transporte.png",
+    "categoryId": "TRANSPORTE",
+    "categoryLabel": "Transporte",
+    "merchantName": "POSTO AVENIDA CENTRAL",
+    "amountCents": 17500,
+    "amountFormatted": "175,00",
+    "date": "2026-11-18",
+    "backgroundColor": "#EAF4FC",
+    "textColor": "#0D2B45",
+    "items": [
+      {
+        "name": "GASOLINA COMUM",
+        "quantity": 25,
+        "unitPriceCents": 580,
+        "totalPriceCents": 14500
+      },
+      {
+        "name": "ADITIVO FLEX 200ML",
+        "quantity": 1,
+        "unitPriceCents": 3000,
+        "totalPriceCents": 3000
+      }
+    ]
+  },
+  {
+    "file": "lazer.png",
+    "categoryId": "LAZER",
+    "categoryLabel": "Lazer",
+    "merchantName": "CINEMA ESTRELA SUL",
+    "amountCents": 9400,
+    "amountFormatted": "94,00",
+    "date": "2026-11-20",
+    "backgroundColor": "#1E242B",
+    "textColor": "#F5F0E1",
+    "items": [
+      {
+        "name": "INGRESSO INTEIRA 2D",
+        "quantity": 2,
+        "unitPriceCents": 3200,
+        "totalPriceCents": 6400
+      },
+      {
+        "name": "COMBO PIPOCA GRANDE",
+        "quantity": 1,
+        "unitPriceCents": 3000,
+        "totalPriceCents": 3000
+      }
+    ]
+  },
+  {
+    "file": "saude.png",
+    "categoryId": "SAUDE",
+    "categoryLabel": "Saúde",
+    "merchantName": "DROGARIA VIDA PLENA",
+    "amountCents": 8680,
+    "amountFormatted": "86,80",
+    "date": "2026-11-21",
+    "backgroundColor": "#E8F5E9",
+    "textColor": "#1B4332",
+    "items": [
+      {
+        "name": "DIPIRONA 500MG 10CP",
+        "quantity": 2,
+        "unitPriceCents": 1290,
+        "totalPriceCents": 2580
+      },
+      {
+        "name": "VITAMINA C 1G 30CP",
+        "quantity": 1,
+        "unitPriceCents": 3600,
+        "totalPriceCents": 3600
+      },
+      {
+        "name": "PROTETOR SOLAR FPS50",
+        "quantity": 1,
+        "unitPriceCents": 2500,
+        "totalPriceCents": 2500
+      }
+    ]
+  },
+  {
+    "file": "casa.png",
+    "categoryId": "CASA",
+    "categoryLabel": "Casa",
+    "merchantName": "FERRAGENS CASA NOVA",
+    "amountCents": 11960,
+    "amountFormatted": "119,60",
+    "date": "2026-11-23",
+    "backgroundColor": "#FFFDE7",
+    "textColor": "#263238",
+    "items": [
+      {
+        "name": "LAMPADA LED 9W",
+        "quantity": 4,
+        "unitPriceCents": 1490,
+        "totalPriceCents": 5960
+      },
+      {
+        "name": "EXTENSAO ELETRICA 5M",
+        "quantity": 1,
+        "unitPriceCents": 4200,
+        "totalPriceCents": 4200
+      },
+      {
+        "name": "FITA ISOLANTE 20M",
+        "quantity": 2,
+        "unitPriceCents": 900,
+        "totalPriceCents": 1800
+      }
+    ]
+  },
+  {
+    "file": "outros.png",
+    "categoryId": "OUTROS",
+    "categoryLabel": "Outros",
+    "merchantName": "PAPELARIA HORIZONTE",
+    "amountCents": 6300,
+    "amountFormatted": "63,00",
+    "date": "2026-11-25",
+    "backgroundColor": "#F3E5F5",
+    "textColor": "#2E1A47",
+    "items": [
+      {
+        "name": "CADERNO UNIVERSITARIO",
+        "quantity": 2,
+        "unitPriceCents": 2150,
+        "totalPriceCents": 4300
+      },
+      {
+        "name": "CANETA ESFEROGRAFICA",
+        "quantity": 5,
+        "unitPriceCents": 400,
+        "totalPriceCents": 2000
+      }
+    ]
+  }
+]
