@@ -43,7 +43,10 @@ class ScannerViewModel
 
         fun advanceExtractionMode() = debugExtractionMode.advance()
 
-        fun analyzeReceipt(bitmap: Bitmap) {
+        fun analyzeReceipt(
+            bitmap: Bitmap,
+            imagePath: String,
+        ) {
             val extractionMode = debugExtractionMode.current
             viewModelScope.launch {
                 _uiState.value = UiState.Loading
@@ -65,7 +68,7 @@ class ScannerViewModel
                             categories = categories,
                             mode = extractionMode,
                             onStep = { _analysisStep.value = it },
-                        ).onSuccess { _uiState.value = UiState.Success(it) }
+                        ).onSuccess { _uiState.value = UiState.Success(it.copy(imagePath = imagePath)) }
                         .onFailure {
                             if (it is CancellationException) throw it
                             _uiState.value = UiState.Error(it.toReceiptErrorMessage())

@@ -59,12 +59,13 @@ class ReceiptAnalysisCoordinator(
         }
 
         return Result.success(
-            ReceiptValidator.validate(
-                analysis.getOrThrow(),
-                ocr,
-                today(),
-                zone(),
-            ),
+            ReceiptValidator
+                .validate(
+                    analysis.getOrThrow(),
+                    ocr,
+                    today(),
+                    zone(),
+                ).copy(rawText = ocr?.text),
         )
     }
 
@@ -99,6 +100,7 @@ class ReceiptAnalysisCoordinator(
                         category = FieldConfidence.MEDIA,
                     ),
                 warnings = listOf(ExtractionWarning.OFFLINE_MODE),
+                rawText = ocr.text,
             )
         return Result.success(ReceiptValidator.validate(data, ocr, currentDate, currentZone))
     }
