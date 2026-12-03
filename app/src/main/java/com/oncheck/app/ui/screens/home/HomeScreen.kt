@@ -13,7 +13,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,6 +50,7 @@ import com.oncheck.app.R
 import com.oncheck.app.domain.model.CategoryRules
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseSource
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDate
@@ -310,6 +313,24 @@ private fun ExpenseRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(
+                imageVector =
+                    if (expense.source == ExpenseSource.SCANNED) {
+                        Icons.AutoMirrored.Filled.ReceiptLong
+                    } else {
+                        Icons.Default.Edit
+                    },
+                contentDescription =
+                    stringResource(
+                        if (expense.source == ExpenseSource.SCANNED) {
+                            R.string.expense_source_scanned
+                        } else {
+                            R.string.expense_source_manual
+                        },
+                    ),
+                modifier = Modifier.padding(end = 12.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(expense.merchantName, style = MaterialTheme.typography.titleMedium)
                 Text(

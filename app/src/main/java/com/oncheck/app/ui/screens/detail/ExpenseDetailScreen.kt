@@ -1,10 +1,15 @@
 package com.oncheck.app.ui.screens.detail
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.Delete
@@ -24,17 +29,25 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDate
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,6 +60,7 @@ fun ExpenseDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val deleteState by viewModel.deleteState.collectAsStateWithLifecycle()
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var showPhotoInFullScreen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(deleteState) {
         if ((deleteState as? UiState.Success)?.data == true) onDeleted(viewModel.expenseId)
@@ -99,6 +113,19 @@ fun ExpenseDetailScreen(
                 UiState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
                 is UiState.Error -> Text(state.message, color = MaterialTheme.colorScheme.error)
                 is UiState.Success -> {
+                    state.data.receiptPhotoPath?.let { photoPath ->
+                        AsyncImage(
+                            model = File(photoPath),
+                            contentDescription = stringResource(R.string.expense_detail_photo_description),
+                            contentScale = ContentScale.Crop,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(200.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { showPhotoInFullScreen = true },
+                        )
+                    }
                     Text(
                         stringResource(R.string.expense_detail_amount),
                         style = MaterialTheme.typography.labelLarge,
@@ -126,6 +153,11 @@ fun ExpenseDetailScreen(
         }
     }
 
+    val receiptPhotoPath = (uiState as? UiState.Success)?.data?.receiptPhotoPath
+    if (showPhotoInFullScreen && receiptPhotoPath != null) {
+        ReceiptPhotoDialog(photoPath = receiptPhotoPath, onDismiss = { showPhotoInFullScreen = false })
+    }
+
     if (showDeleteConfirmation) {
         AlertDialog(
             onDismissRequest = {
@@ -150,5 +182,32 @@ fun ExpenseDetailScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun ReceiptPhotoDialog(
+    photoPath: String,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = File(photoPath),
+                contentDescription = stringResource(R.string.expense_detail_photo_fullscreen_description),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(16.dp),
+            )
+        }
     }
 }

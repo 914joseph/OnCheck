@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseSource
 
 @Entity(tableName = "expenses", indices = [Index("ownerId", "updatedAt")])
 data class ExpenseEntity(
@@ -20,6 +21,8 @@ data class ExpenseEntity(
     @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0L,
     val deletedAt: Long? = null,
     @ColumnInfo(defaultValue = "LOCAL") val syncStatus: SyncStatus = SyncStatus.LOCAL,
+    val receiptPhotoPath: String? = null,
+    @ColumnInfo(defaultValue = "MANUAL") val source: ExpenseSource = ExpenseSource.MANUAL,
 ) {
     fun toDomain(category: ExpenseCategory) =
         Expense(
@@ -29,6 +32,8 @@ data class ExpenseEntity(
             date = date,
             category = category,
             notes = notes,
+            receiptPhotoPath = receiptPhotoPath,
+            source = source,
         )
 
     companion object {
@@ -44,6 +49,8 @@ data class ExpenseEntity(
             notes = expense.notes,
             createdAt = now,
             updatedAt = now,
+            receiptPhotoPath = expense.receiptPhotoPath,
+            source = expense.source,
         )
     }
 }

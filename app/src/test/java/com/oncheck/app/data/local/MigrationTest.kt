@@ -147,6 +147,31 @@ class MigrationTest {
     }
 
     @Test
+    fun `migrate 4 para 5 preserva as despesas`() {
+        helper.createDatabase(4).use { connection ->
+            connection
+                .prepare(
+                    """
+                    INSERT INTO expenses (id, merchantName, amountCents, date, category, notes)
+                    VALUES ('$EXPENSE_ID', 'Mercado do Bairro', 4590, 1700000000000, 'ALIMENTACAO', NULL)
+                    """.trimIndent(),
+                ).use { it.step() }
+        }
+
+        val connection = helper.runMigrationsAndValidate(5, listOf(AppDatabase.MIGRATION_4_5))
+
+        assertEquals(
+            mapOf(
+                "id" to EXPENSE_ID,
+                "merchantName" to "Mercado do Bairro",
+                "receiptPhotoPath" to null,
+                "source" to "MANUAL",
+            ),
+            readExpenses(connection, "id", "merchantName", "receiptPhotoPath", "source").single(),
+        )
+    }
+
+    @Test
     fun `banco novo na versao 2 ja tem as categorias padrao`() {
         val database =
             Room

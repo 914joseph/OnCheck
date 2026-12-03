@@ -9,4 +9,5 @@ data class ExpenseFormState(
     val date: String = LocalDate.now().toString(),
     val category: ExpenseCategory = ExpenseCategory.OUTROS,
     val notes: String = "",
+    val receiptImagePath: String? = null,
 )

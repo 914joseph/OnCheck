@@ -9,4 +9,6 @@ data class Expense(
     val date: Long,
     val category: ExpenseCategory,
     val notes: String? = null,
+    val receiptPhotoPath: String? = null,
+    val source: ExpenseSource = ExpenseSource.MANUAL,
 )

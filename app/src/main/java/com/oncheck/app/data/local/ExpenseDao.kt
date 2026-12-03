@@ -35,4 +35,11 @@ interface ExpenseDao {
         id: String,
         at: Long,
     )
+
+    @Query("UPDATE expenses SET receiptPhotoPath = :path, updatedAt = :at WHERE id = :id")
+    suspend fun updatePhotoPath(
+        id: String,
+        path: String,
+        at: Long,
+    )
 }
