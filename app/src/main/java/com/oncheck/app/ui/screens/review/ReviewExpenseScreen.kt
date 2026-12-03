@@ -1,16 +1,27 @@
 package com.oncheck.app.ui.screens.review
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,14 +29,26 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.ExtractedReceiptData
+import com.oncheck.app.domain.model.ExtractionWarning
 import com.oncheck.app.ui.common.UiState
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,6 +61,8 @@ fun ReviewExpenseScreen(
     val form by viewModel.formState.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    var imageExpanded by rememberSaveable { mutableStateOf(false) }
+    var textExpanded by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(initialReceipt) {
         viewModel.initialize(initialReceipt)
@@ -45,6 +70,10 @@ fun ReviewExpenseScreen(
     LaunchedEffect(uiState) {
         if ((uiState as? UiState.Success)?.data == true) onSaved()
     }
+
+    val imagePath = initialReceipt?.imagePath
+    val recognizedText = initialReceipt?.rawText
+    val offlineMode = initialReceipt?.warnings?.contains(ExtractionWarning.OFFLINE_MODE) == true
 
     Scaffold(
         topBar = {
@@ -60,12 +89,69 @@ fun ReviewExpenseScreen(
         },
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (imagePath != null) {
+                AsyncImage(
+                    model = File(imagePath),
+                    contentDescription = stringResource(R.string.review_receipt_image_description),
+                    contentScale = ContentScale.Crop,
+                    modifier =
+                        Modifier
+                            .size(96.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { imageExpanded = true },
+                )
+            }
+            if (offlineMode) {
+                Card(
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        stringResource(R.string.review_offline_banner),
+                        modifier = Modifier.padding(12.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            if (!recognizedText.isNullOrBlank()) {
+                TextButton(onClick = { textExpanded = !textExpanded }) {
+                    Text(
+                        stringResource(
+                            if (textExpanded) {
+                                R.string.review_hide_recognized_text
+                            } else {
+                                R.string.review_show_recognized_text
+                            },
+                        ),
+                    )
+                }
+                if (textExpanded) {
+                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                        SelectionContainer {
+                            Text(
+                                recognizedText,
+                                modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            }
             ExpenseForm(
                 form = form,
                 categories = categories,
+                confidence = initialReceipt?.confidence,
                 onChange = viewModel::updateForm,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -85,6 +171,37 @@ fun ReviewExpenseScreen(
                 Text(stringResource(R.string.action_cancel))
             }
             Spacer(Modifier.height(4.dp))
+        }
+    }
+
+    if (imageExpanded && imagePath != null) {
+        ReceiptImageDialog(imagePath = imagePath, onDismiss = { imageExpanded = false })
+    }
+}
+
+@Composable
+private fun ReceiptImageDialog(
+    imagePath: String,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = File(imagePath),
+                contentDescription = stringResource(R.string.review_receipt_image_fullscreen_description),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(16.dp),
+            )
         }
     }
 }

@@ -9,6 +9,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
@@ -87,6 +88,7 @@ fun ScannerScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val analysisStep by viewModel.analysisStep.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val imageCache = remember(context) { ReceiptImageCache(context) }
     val debugModeEnabled = viewModel.canChangeExtractionMode
     var cameraEnabled by remember { mutableStateOf(false) }
     var selectedImage by remember { mutableStateOf<Uri?>(null) }
@@ -95,8 +97,12 @@ fun ScannerScreen(
         selectedImage = uri
         scope.launch {
             try {
-                val bitmap = withContext(Dispatchers.IO) { decodeSampledBitmap(context, uri) }
-                viewModel.analyzeReceipt(bitmap)
+                val cachedImage = imageCache.copyToCache(uri)
+                val bitmap =
+                    withContext(Dispatchers.IO) {
+                        decodeSampledBitmap(context, Uri.fromFile(cachedImage))
+                    }
+                viewModel.analyzeReceipt(bitmap, cachedImage.path)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
@@ -113,7 +119,7 @@ fun ScannerScreen(
             if (!granted) viewModel.showError(cameraPermissionDeniedMessage)
         }
     val galleryPicker =
-        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) analyzeImage(uri)
         }
 
@@ -191,7 +197,13 @@ fun ScannerScreen(
                     }
                 }
                 else -> {
-                    Button(onClick = { galleryPicker.launch("image/*") }) {
+                    Button(
+                        onClick = {
+                            galleryPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                    ) {
                         Text(stringResource(R.string.scanner_select_image))
                     }
                     Spacer(Modifier.height(8.dp))

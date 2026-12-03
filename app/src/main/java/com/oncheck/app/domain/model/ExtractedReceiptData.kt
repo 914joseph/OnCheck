@@ -9,4 +9,6 @@ data class ExtractedReceiptData(
     val category: ExpenseCategory,
     val confidence: ReceiptConfidence = ReceiptConfidence(),
     val warnings: List<ExtractionWarning> = emptyList(),
+    val rawText: String? = null,
+    val imagePath: String? = null,
 ) : Serializable
