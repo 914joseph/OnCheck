@@ -21,6 +21,14 @@ object MoneyFormatter {
         return "$sign$groupedInteger,$decimalDigits"
     }
 
+    /** Deixa só os dígitos e os interpreta como centavos. "" -> ""; "1" -> "0,01". */
+    fun maskAmountInput(raw: String): String {
+        val digits = raw.filter(Char::isDigit)
+        if (digits.isEmpty()) return ""
+        val cents = digits.toLongOrNull() ?: return ""
+        return formatPlain(cents)
+    }
+
     /** Entrada do usuário. Null se vazia, inválida ou negativa. */
     fun parseToCents(input: String): Long? = centsFromText(input)
 
