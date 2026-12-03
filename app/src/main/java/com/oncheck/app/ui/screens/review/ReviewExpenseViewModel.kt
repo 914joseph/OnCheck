@@ -1,9 +1,12 @@
 package com.oncheck.app.ui.screens.review
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.oncheck.app.data.local.ReceiptPhotoStore
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseSource
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.repository.ExpenseRepository
@@ -26,6 +29,7 @@ class ReviewExpenseViewModel
     @Inject
     constructor(
         private val repository: ExpenseRepository,
+        private val photoStore: ReceiptPhotoStore,
     ) : ViewModel() {
         private val _formState = MutableStateFlow(ExpenseFormState())
         val formState = _formState.asStateFlow()
@@ -82,6 +86,7 @@ class ReviewExpenseViewModel
                                     .toLocalDate()
                                     .toString(),
                             category = category,
+                            receiptImagePath = receipt.imagePath,
                         )
                 } catch (exception: CancellationException) {
                     throw exception
@@ -113,15 +118,24 @@ class ReviewExpenseViewModel
             _uiState.value = UiState.Loading
             viewModelScope.launch {
                 try {
-                    repository.saveExpense(
+                    val expense =
                         Expense(
                             merchantName = validatedForm.merchantName,
                             amountCents = validatedForm.amountCents,
                             date = validatedForm.date,
                             category = validatedForm.category,
                             notes = validatedForm.notes,
-                        ),
-                    )
+                            source = if (initializedFromReceipt) ExpenseSource.SCANNED else ExpenseSource.MANUAL,
+                        )
+                    repository.saveExpense(expense)
+                    form.receiptImagePath?.let { imagePath ->
+                        runCatching {
+                            val savedPath = photoStore.save(imagePath, expense.id)
+                            repository.updateReceiptPhoto(expense.id, savedPath)
+                        }.onFailure { exception ->
+                            Log.e(TAG, "Não foi possível guardar a foto do recibo.", exception)
+                        }
+                    }
                     _uiState.value = UiState.Success(true)
                 } catch (exception: CancellationException) {
                     throw exception
@@ -129,5 +143,9 @@ class ReviewExpenseViewModel
                     _uiState.value = UiState.Error(exception.message ?: "Não foi possível salvar a despesa.")
                 }
             }
+        }
+
+        private companion object {
+            const val TAG = "ReviewExpenseViewModel"
         }
     }

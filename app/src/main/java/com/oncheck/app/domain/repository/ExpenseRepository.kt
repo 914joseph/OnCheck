@@ -23,6 +23,11 @@ interface ExpenseRepository {
 
     suspend fun restoreExpense(id: String)
 
+    suspend fun updateReceiptPhoto(
+        id: String,
+        path: String,
+    )
+
     suspend fun addCategory(label: String)
 
     suspend fun updateCategory(

@@ -2,9 +2,11 @@ package com.oncheck.app.ui.screens.scanner
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.R
+import com.oncheck.app.data.local.ReceiptPhotoStore
 import com.oncheck.app.data.remote.toReceiptError
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExtractedReceiptData
@@ -18,6 +20,7 @@ import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -32,11 +35,19 @@ class ScannerViewModel
         private val analysisCoordinator: ReceiptAnalysisCoordinator,
         private val debugExtractionMode: DebugExtractionMode,
         private val repository: ExpenseRepository,
+        private val photoStore: ReceiptPhotoStore,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow<UiState<ExtractedReceiptData>?>(null)
         val uiState = _uiState.asStateFlow()
         private val _analysisStep = MutableStateFlow<AnalysisStep?>(null)
         val analysisStep = _analysisStep.asStateFlow()
+
+        init {
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching { photoStore.clearStaleCache() }
+                    .onFailure { Log.e(TAG, "Não foi possível limpar o cache das fotos antigas.", it) }
+            }
+        }
 
         val canChangeExtractionMode: Boolean
             get() = debugExtractionMode.isEnabled
@@ -112,4 +123,8 @@ class ScannerViewModel
                     },
                 )
             }
+
+        private companion object {
+            const val TAG = "ScannerViewModel"
+        }
     }

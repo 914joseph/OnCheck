@@ -84,6 +84,8 @@ class ExpenseRepositoryImpl
                         categoryId = category.id,
                         notes = expense.notes,
                         updatedAt = System.currentTimeMillis(),
+                        receiptPhotoPath = current.receiptPhotoPath,
+                        source = current.source,
                     ),
                 )
             }
@@ -105,6 +107,17 @@ class ExpenseRepositoryImpl
                 expenseDao.findById(id)
                     ?: throw IllegalArgumentException("A despesa não existe mais.")
                 expenseDao.restore(id, System.currentTimeMillis())
+            }
+        }
+
+        override suspend fun updateReceiptPhoto(
+            id: String,
+            path: String,
+        ) {
+            database.withTransaction {
+                expenseDao.findById(id)
+                    ?: throw IllegalArgumentException("A despesa não existe mais.")
+                expenseDao.updatePhotoPath(id, path, System.currentTimeMillis())
             }
         }
 
