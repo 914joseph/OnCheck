@@ -28,6 +28,8 @@
     <string name="expense_detail_date">Data: %1$s</string>
     <string name="expense_detail_category">Categoria: %1$s</string>
     <string name="expense_detail_notes">Observações: %1$s</string>
+    <string name="expense_detail_photo_description">Foto do recibo</string>
+    <string name="expense_detail_photo_fullscreen_description">Foto do recibo em tela cheia</string>
     <string name="expense_delete_title">Excluir despesa?</string>
     <string name="expense_delete_message">A despesa será removida da lista. Você poderá desfazer essa ação por alguns segundos.</string>
     <string name="expense_deleted">Despesa excluída</string>
