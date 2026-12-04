@@ -1,0 +1,235 @@
+# Guia do avaliador — OnCheck
+
+Este documento é para quem vai avaliar o OnCheck em um celular Android. Ele explica como
+baixar e instalar o APK, o que é necessário no aparelho, como testar cada feature e como
+reportar um problema.
+
+> **Status em 03/12/2026:** o projeto está em desenvolvimento e ainda não tem uma release de
+> avaliação publicada. Enquanto não houver APK em
+> [Releases](https://github.com/914joseph/OnCheck/releases), o app só pode ser compilado a
+> partir do código. As linhas marcadas com ⏳ ainda não estão na `main`; a release de avaliação
+> só será publicada quando o roteiro abaixo estiver atualizado para o que foi entregue.
+
+## 1. O que é o OnCheck
+
+O OnCheck registra despesas pessoais. A entrada principal é a foto de um recibo: o app lê o
+texto no próprio aparelho, usa IA para extrair estabelecimento, valor, data e categoria, e
+mostra uma tela de revisão antes de salvar. Também é possível cadastrar uma despesa manualmente,
+editar, excluir e organizar tudo por categorias.
+
+## 2. Requisitos do aparelho
+
+| Item | Requisito |
+|---|---|
+| Android | 8.0 (API 26) ou superior. O app é compilado para API 37 e tem `targetSdk` 36. |
+| Google Play Services | Necessário para a leitura com IA. O App Check usa Play Integrity; emuladores, aparelhos sem Play Services, com root ou custom ROM podem ser recusados. |
+| Câmera ou galeria | A câmera é opcional: dá para escolher uma foto da galeria. A permissão de câmera é pedida só ao abrir o scanner. |
+| Internet | Necessária para a IA e, quando as contas forem entregues, para sincronizar. Sem internet, o app continua abrindo e as despesas locais funcionam. |
+| Conta | Não é necessária para usar o app como visitante. Será necessária para as features de conta e família, quando entregues; pode ser e-mail/senha ou Google, conforme a release. |
+| Espaço livre | Suficiente para o APK e para as fotos de recibo que você testar. |
+
+**Não use um emulador para avaliar a IA.** O Play Integrity pode recusar emuladores e o
+resultado não representa um celular real. Emulador serve para conferir layout e fluxos sem IA.
+
+## 3. Download e instalação
+
+1. Abra [github.com/914joseph/OnCheck/releases](https://github.com/914joseph/OnCheck/releases).
+2. Na release mais recente, baixe o arquivo `OnCheck-<versão>.apk`.
+3. Confira o checksum, se quiser. Na mesma release há um arquivo `.sha256`.
+   - Windows (PowerShell): `Get-FileHash .\OnCheck-<versão>.apk -Algorithm SHA256`
+   - Linux: `sha256sum OnCheck-<versão>.apk`
+   - macOS: `shasum -a 256 OnCheck-<versão>.apk`
+   O valor precisa ser igual ao conteúdo do `.sha256`.
+4. Abra o APK baixado. O Android vai pedir para permitir a instalação de apps desta fonte
+   (navegador ou gerenciador de arquivos). Autorize apenas para essa instalação.
+5. Se já existir uma versão do OnCheck instalada, instale por cima. A atualização mantém os
+   dados locais quando o APK tem a mesma assinatura e um `versionCode` maior.
+6. Abra o app e siga o primeiro uso.
+
+> **Atenção:** desinstalar o app apaga as despesas locais. Se as contas estiverem disponíveis,
+> sincronize antes de desinstalar.
+
+### Primeiro uso
+
+- **Continuar como visitante:** usa só o armazenamento local, sem conta. É o caminho mais
+  rápido para testar o básico.
+- **Entrar ou criar conta:** necessário para sincronizar entre aparelhos e testar família,
+  quando essas features estiverem entregues.
+- **Permissões:** a câmera é pedida no scanner. Negar a permissão não pode impedir o cadastro
+  manual nem a escolha de uma foto da galeria. Notificações e localização só devem ser pedidas
+  quando a feature correspondente for usada.
+
+## 4. Contas e dados de teste
+
+As notas da release trazem:
+
+- as contas de demonstração, quando o backend de avaliação estiver disponível;
+- o link para o pacote de recibos fictícios em `docs/assets/recibos-exemplo/`;
+- o valor esperado de cada recibo de exemplo, para conferir a extração;
+- as limitações conhecidas daquela versão.
+
+**Nunca use dados pessoais reais nos testes.** Use as contas de demonstração e os recibos
+fictícios. Se precisar criar uma conta, use um e-mail que você não use em outros serviços e
+não coloque dados sensíveis nas observações.
+
+Para testar família com dois membros, o ideal é ter dois aparelhos ou duas contas. Com um
+aparelho só, é possível sair de uma conta e entrar na outra, mas as notificações e a
+sincronização em tempo real ficam limitadas.
+
+## 5. Roteiro de teste
+
+Legenda: ✅ fluxo presente na `main` em 03/12/2026 · ⏳ planejado no roadmap.
+
+O ✅ indica que o fluxo existe no código, não que já foi aprovado no APK de release. A release
+de avaliação só é publicada depois que cada caso for executado no APK, em aparelho real, e o
+resultado registrado. Cada linha é um caso de teste. O resultado esperado é o que deve acontecer;
+se algo diferente acontecer, reporte com o ID do caso (por exemplo, `AV-12`).
+
+### 5.1 Instalação e primeiro uso
+
+| ID | Passos | Resultado esperado | Estado |
+|---|---|---|---|
+| AV-01 | Instale o APK em um celular limpo e abra o app. | O app abre sem pedir login; a tela inicial mostra o estado vazio e o botão de escanear. | ✅ |
+| AV-02 | Feche e abra o app de novo. | O app abre normalmente; nenhum dado é perdido. | ✅ |
+| AV-03 | Negue a permissão de câmera ao abrir o scanner. | Aparece uma mensagem clara; ainda é possível escolher uma foto da galeria e voltar. | ✅ |
+| AV-04 | Alterne entre as abas Despesas, Família e Perfil. | A navegação funciona; as abas ainda vazias mostram um estado informativo, sem travar. | ✅ |
+
+### 5.2 Cadastro manual e edição
+
+| ID | Passos | Resultado esperado | Estado |
+|---|---|---|---|
+| AV-05 | Toque em adicionar manualmente e salve uma despesa com valor, data e categoria. | A despesa aparece na lista e o total é atualizado. | ✅ |
+| AV-06 | Tente salvar com valor vazio, valor inválido e data vazia. | Cada campo mostra uma mensagem em português; nada é salvo até corrigir. | ✅ |
+| AV-07 | Digite um valor com vírgula decimal, por exemplo `12,34`. | O valor é salvo como R$ 12,34, sem arredondamento errado. | ✅ |
+| AV-08 | Abra uma despesa, edite o valor e salve. | O detalhe e a lista mostram o valor novo. | ✅ |
+| AV-09 | Exclua uma despesa e use Desfazer no aviso. | A despesa some da lista e volta ao desfazer; a confirmação não apaga outra despesa. | ✅ |
+
+### 5.3 Escanear recibo e revisar com IA
+
+| ID | Passos | Resultado esperado | Estado |
+|---|---|---|---|
+| AV-10 | Abra o scanner, permita a câmera e fotografe um recibo fictício. | A imagem é capturada e a tela mostra a etapa da análise. | ✅ |
+| AV-11 | Escolha um recibo fictício pela galeria. | A análise começa e chega à revisão preenchida. | ✅ |
+| AV-12 | Confira estabelecimento, valor, data e categoria na revisão. | Os campos batem com o recibo; a categoria está entre as disponíveis. | ✅ |
+| AV-13 | Abra a foto da nota e o texto reconhecido na revisão. | A foto abre em tamanho maior; o texto do OCR pode ser expandido para conferência. | ✅ |
+| AV-14 | Salve a revisão. | A despesa aparece na lista, com a origem "escaneada" e a foto vinculada. | ✅ |
+| AV-15 | Desligue a internet e escaneie um recibo com texto legível. | O app avisa que está no modo offline e preenche o que o parser local conseguir; a revisão continua editável. | ✅ |
+| AV-16 | Use um recibo em que a IA não encontre algum campo. | O campo fica vazio ou com baixa confiança destacada; o app não inventa um valor. | ✅ |
+| AV-17 | Tente escanear em um emulador ou aparelho sem Play Services. | A IA falha com mensagem compreensível; o cadastro manual continua disponível. | ✅ |
+
+### 5.4 Categorias
+
+| ID | Passos | Resultado esperado | Estado |
+|---|---|---|---|
+| AV-18 | Abra o gerenciador de categorias e crie uma categoria. | A categoria aparece no filtro e no formulário de despesa. | ✅ |
+| AV-19 | Tente criar uma categoria vazia, com 41 caracteres ou com nome repetido. | O app recusa com mensagem em português; a categoria válida anterior continua intacta. | ✅ |
+| AV-20 | Exclua uma categoria com despesas e confirme. | As despesas migram para Outros (ou para a primeira restante, se Outros for excluída) e a tela avisa o destino. | ✅ |
+
+### 5.5 Histórico, dashboard e busca
+
+| ID | Passos | Resultado esperado | Estado |
+|---|---|---|---|
+| AV-21 | Abra o dashboard e troque o mês. | O total e o gráfico por categoria mudam para o mês escolhido. | ⏳ |
+| AV-22 | Abra o Histórico e confira o agrupamento por dia, semana e mês. | As despesas aparecem em ordem cronológica, agrupadas corretamente. | ⏳ |
+| AV-23 | Busque por estabelecimento, observação e local. | A lista filtra sem travar a digitação; limpar a busca volta a lista completa. | ⏳ |
+| AV-24 | Combine filtro de categoria, período e busca. | Os filtros funcionam juntos e aparecem como chips removíveis. | ⏳ |
+| AV-25 | Exporte a lista filtrada em CSV e abra no Excel em português. | O arquivo abre com acentos, separador `;` e valores corretos. | ⏳ |
+
+### 5.6 Contas, sincronização e lixeira
+
+| ID | Passos | Resultado esperado | Estado |
+|---|---|---|---|
+| AV-26 | Crie uma conta com e-mail e senha. | A conta é criada, o Perfil mostra o e-mail e a sessão sobrevive a fechar o app. | ⏳ |
+| AV-27 | Saia da conta e entre como visitante. | O app continua utilizável; o Perfil mostra "Modo visitante". | ⏳ |
+| AV-28 | Entre na mesma conta em outro aparelho (ou depois de limpar os dados). | As despesas sincronizadas aparecem; o indicador de sync mostra o estado correto. | ⏳ |
+| AV-29 | Edite uma despesa offline e volte a ficar online. | A alteração é enviada quando há rede; nada é perdido nem duplicado. | ⏳ |
+| AV-30 | Exclua uma despesa e abra a Lixeira. | A despesa fica na lixeira; restaurar a devolve e excluir permanentemente pede confirmação. | ⏳ |
+| AV-31 | Altere a senha e use "Esqueci a senha". | Os fluxos funcionam com os estados de carregamento e erro previstos. | ⏳ |
+
+### 5.7 Notificações
+
+| ID | Passos | Resultado esperado | Estado |
+|---|---|---|---|
+| AV-32 | Abra o centro de notificações e marque uma como lida. | O contador de não lidas diminui e a lista reflete o estado. | ⏳ |
+| AV-33 | Negue a permissão de notificações (Android 13+) e depois tente ativar um lembrete. | O app explica o que não funciona e oferece o atalho para as configurações do sistema. | ⏳ |
+| AV-34 | Toque em uma notificação de prazo. | O app abre a despesa ou o ciclo correspondente. | ⏳ |
+
+### 5.8 Família
+
+| ID | Passos | Resultado esperado | Estado |
+|---|---|---|---|
+| AV-35 | Crie uma família e confira o papel de dono. | A família aparece na lista; o criador é `DONO`. | ⏳ |
+| AV-36 | Gere um convite e aceite com uma segunda conta. | A segunda conta entra na família e o criador vê o novo membro. | ⏳ |
+| AV-37 | Crie uma despesa "um paga por todos" com divisão igual. | As cotas somam o total, com ajuste de centavos; cada membro vê a sua parte. | ⏳ |
+| AV-38 | Registre o pagamento de uma cota com comprovante. | O comprovante fica privado; os demais membros veem o pagamento. | ⏳ |
+| AV-39 | Crie uma despesa "cada um paga a sua" e marque a sua parte. | O indicador mostra quantos pagaram e quem falta. | ⏳ |
+| AV-40 | Teste um prazo vencido. | O status muda para atrasado e o lembrete local é agendado. | ⏳ |
+| AV-41 | Tente remover um membro com cota pendente. | A remoção é bloqueada com explicação; sem pendência, funciona. | ⏳ |
+| AV-42 | Crie uma despesa recorrente e confira o próximo ciclo. | O ciclo seguinte é gerado sem duplicar o anterior. | ⏳ |
+
+### 5.9 Compartilhamento e configurações
+
+| ID | Passos | Resultado esperado | Estado |
+|---|---|---|---|
+| AV-43 | Gere um link de compartilhamento de uma nota e abra em outro navegador. | A visualização é somente leitura, com validade, e não permite editar. | ⏳ |
+| AV-44 | Compartilhe a foto ou o cartão da despesa pelo compartilhamento do Android. | O app de destino recebe o arquivo correto. | ⏳ |
+| AV-45 | Troque o tema entre Sistema, Claro e Escuro e feche o app. | A escolha persiste e nenhuma tela fica ilegível. | ⏳ |
+| AV-46 | Abra Configurações > Sobre. | A versão do app, as licenças de código aberto e a política de privacidade aparecem. | ⏳ |
+
+### 5.10 Qualidade e casos de borda
+
+| ID | Passos | Resultado esperado | Estado |
+|---|---|---|---|
+| AV-47 | Gire o aparelho durante a revisão e durante a lista. | O estado não é perdido; o layout continua utilizável. | ✅ |
+| AV-48 | Aumente a fonte do sistema para 200% e abra as telas principais. | Nenhum texto essencial fica cortado; os botões continuam alcançáveis. | ⏳ |
+| AV-49 | Ative o TalkBack e percorra o fluxo de cadastro manual e o scanner. | Os controles têm rótulos e a ordem de foco faz sentido. | ⏳ |
+| AV-50 | Use o app no escuro e no claro. | Contraste suficiente; nenhuma tela branca inesperada. | ✅ |
+| AV-51 | Feche o app pelo recente e abra de novo no meio de uma revisão. | O comportamento é previsível: ou o estado é restaurado, ou o app volta para uma tela segura sem perder despesas salvas. | ✅ |
+| AV-52 | Instale uma versão nova por cima da anterior e abra. | Os dados locais continuam; a versão exibida em Sobre é a nova. | ⏳ |
+
+## 6. Privacidade e dados
+
+- As despesas confirmadas ficam no banco local do aparelho (Room).
+- O OCR roda no aparelho com ML Kit. O texto reconhecido pode ser enviado ao Gemini junto com
+  a imagem do recibo para a extração.
+- A chamada ao Gemini passa pelo Firebase AI Logic. A imagem ou o texto do recibo sai do
+  aparelho e é processado pelo Google.
+- Quando as contas forem entregues, os dados sincronizados ficam no Supabase; as fotos de
+  comprovantes da família ficam em um bucket privado.
+- A localização só é usada quando você pede "usar localização atual" e concede a permissão.
+- O app não vende dados nem usa anúncios. Consulte a política de privacidade publicada antes da
+  release para o detalhamento, o responsável pelo tratamento e os canais de exclusão.
+
+Não insira dados de terceiros sem autorização. Para testar, use os recibos fictícios e as
+contas de demonstração.
+
+## 7. Como reportar um problema
+
+1. Confira se o problema já está nas limitações conhecidas da release.
+2. Abra uma issue em [github.com/914joseph/OnCheck/issues](https://github.com/914joseph/OnCheck/issues)
+   usando o template **Feedback da avaliação** (quando publicado).
+3. Inclua:
+   - ID do caso de teste (`AV-12`, por exemplo);
+   - versão do app (em Configurações > Sobre ou nas notas da release);
+   - modelo do aparelho e versão do Android;
+   - passos para reproduzir;
+   - o que aconteceu e o que era esperado;
+   - captura de tela ou vídeo, sem dados pessoais.
+4. Para uma falha de segurança, não abra issue pública. Use o canal privado descrito em
+   `SECURITY.md`, quando publicado.
+
+Se a IA falhar, informe também se o aparelho tem Google Play Services, se está com root ou
+custom ROM e se o erro apareceu com internet ou offline.
+
+## 8. Checklist rápido
+
+- [ ] Baixei o APK da release mais recente e conferi o checksum.
+- [ ] Instalei em um celular Android real com Google Play Services.
+- [ ] Testei o primeiro uso como visitante.
+- [ ] Cadastrei, editei, excluí e desfiz uma despesa.
+- [ ] Escaneei um recibo fictício pela câmera e pela galeria.
+- [ ] Conferi a revisão, a foto e o texto reconhecido.
+- [ ] Testei uma categoria personalizada e a exclusão com realocação.
+- [ ] Testei o app sem internet.
+- [ ] Testei as features de conta e família, se estiverem na release.
+- [ ] Reportei cada problema com o ID do caso de teste e a versão.
