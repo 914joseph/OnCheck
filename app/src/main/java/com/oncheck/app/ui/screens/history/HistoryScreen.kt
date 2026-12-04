@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -110,6 +111,7 @@ fun HistoryScreen(
                                         style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.primary,
                                         lineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                                        lineThickness = 2.dp,
                                         modifier = Modifier.padding(top = 8.dp),
                                     )
                                 is ExpenseHistoryItem.WeekHeader ->
@@ -150,6 +152,7 @@ private fun SectionHeader(
     color: Color,
     lineColor: Color,
     modifier: Modifier = Modifier,
+    lineThickness: Dp = 1.dp,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -158,7 +161,7 @@ private fun SectionHeader(
         Text(text, style = style, color = color)
         HorizontalDivider(
             modifier = Modifier.weight(1f).padding(start = 12.dp),
-            thickness = 1.dp,
+            thickness = lineThickness,
             color = lineColor,
         )
     }
