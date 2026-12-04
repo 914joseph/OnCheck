@@ -15,6 +15,9 @@ object FamilyRoute
 object ProfileRoute
 
 @Serializable
+object HistoryRoute
+
+@Serializable
 object ScannerRoute
 
 @Serializable
