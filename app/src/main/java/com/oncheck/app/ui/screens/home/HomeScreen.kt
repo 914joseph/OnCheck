@@ -15,6 +15,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -43,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,8 +55,12 @@ import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseSource
 import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.domain.model.MonthSummary
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDate
+import com.oncheck.app.ui.common.formatMonthName
+import com.oncheck.app.ui.common.formatPercent
+import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -139,12 +146,13 @@ fun HomeScreen(
                 UiState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
                 is UiState.Error -> Text(state.message, color = MaterialTheme.colorScheme.error)
                 is UiState.Success -> {
-                    Text(stringResource(R.string.home_month_total), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        MoneyFormatter.format(state.data.monthTotal),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                    MonthSummaryCard(
+                        summary = state.data.summary,
+                        canGoNextMonth = state.data.canGoNextMonth,
+                        onPreviousMonth = viewModel::previousMonth,
+                        onNextMonth = viewModel::nextMonth,
                     )
+                    Spacer(Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = onAddManually,
                         modifier = Modifier.fillMaxWidth(),
@@ -296,6 +304,92 @@ fun HomeScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun MonthSummaryCard(
+    summary: MonthSummary,
+    canGoNextMonth: Boolean,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onPreviousMonth) {
+                    Icon(
+                        Icons.Default.ChevronLeft,
+                        contentDescription = stringResource(R.string.home_previous_month),
+                    )
+                }
+                Text(
+                    text =
+                        stringResource(
+                            R.string.home_month_header,
+                            formatMonthName(summary.month),
+                            summary.month.year.toString(),
+                        ),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                )
+                IconButton(
+                    onClick = onNextMonth,
+                    enabled = canGoNextMonth,
+                ) {
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = stringResource(R.string.home_next_month),
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.home_month_total),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Text(
+                MoneyFormatter.format(summary.totalCents),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                comparisonText(summary),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun comparisonText(summary: MonthSummary): String {
+    val previousMonthName = formatMonthName(summary.month.minusMonths(1), capitalized = false)
+    return when {
+        summary.previousMonthTotalCents == 0L && summary.totalCents == 0L ->
+            stringResource(R.string.home_compare_empty)
+        summary.previousMonthTotalCents == 0L ->
+            stringResource(R.string.home_compare_no_previous, previousMonthName)
+        summary.differenceCents > 0L ->
+            stringResource(
+                R.string.home_compare_more,
+                MoneyFormatter.format(summary.differenceCents),
+                previousMonthName,
+                formatPercent(summary.changePercent ?: 0.0),
+            )
+        summary.differenceCents < 0L ->
+            stringResource(
+                R.string.home_compare_less,
+                MoneyFormatter.format(-summary.differenceCents),
+                previousMonthName,
+                formatPercent(abs(summary.changePercent ?: 0.0)),
+            )
+        else ->
+            stringResource(R.string.home_compare_same, previousMonthName)
     }
 }
 

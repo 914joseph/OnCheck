@@ -17,7 +17,15 @@
     <string name="family_placeholder">Suas famílias vão aparecer aqui.</string>
     <string name="profile_placeholder">Seu perfil vai aparecer aqui.</string>
 
-    <string name="home_month_total">Total deste mês</string>
+    <string name="home_month_total">Total do mês</string>
+    <string name="home_month_header">%1$s de %2$s</string>
+    <string name="home_previous_month">Mês anterior</string>
+    <string name="home_next_month">Próximo mês</string>
+    <string name="home_compare_more">%1$s a mais que em %2$s (%3$s)</string>
+    <string name="home_compare_less">%1$s a menos que em %2$s (%3$s)</string>
+    <string name="home_compare_same">Mesmo total de %1$s</string>
+    <string name="home_compare_no_previous">Sem despesas em %1$s para comparar.</string>
+    <string name="home_compare_empty">Nenhuma despesa no mês selecionado.</string>
     <string name="home_add_manually">Adicionar manualmente</string>
     <string name="home_filter_by_category">Filtrar por categoria</string>
     <string name="home_filter_all">Todas</string>

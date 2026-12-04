@@ -2,8 +2,10 @@ package com.oncheck.app.ui.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.oncheck.app.domain.model.DashboardCalculator
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.MonthSummary
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,12 +18,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.ZoneId
+import java.time.YearMonth
 import javax.inject.Inject
 
 data class HomeContent(
-    val monthTotal: Long,
+    val summary: MonthSummary,
+    val canGoNextMonth: Boolean,
     val expenses: List<Expense>,
 )
 
@@ -33,6 +35,8 @@ class HomeViewModel
     ) : ViewModel() {
         private val selectedCategoryId = MutableStateFlow<String?>(null)
         val selectedCategoryIdState = selectedCategoryId.asStateFlow()
+
+        private val selectedMonth = MutableStateFlow(YearMonth.now())
 
         private val _categoryMutationState = MutableStateFlow<UiState<Unit>?>(null)
         val categoryMutationState = _categoryMutationState.asStateFlow()
@@ -52,28 +56,10 @@ class HomeViewModel
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
         val uiState =
-            combine(repository.observeExpenses(), selectedCategoryId) { expenses, categoryId ->
-                val now = LocalDate.now()
-                val zone = ZoneId.systemDefault()
-                val monthStart =
-                    now
-                        .withDayOfMonth(1)
-                        .atStartOfDay(zone)
-                        .toInstant()
-                        .toEpochMilli()
-                val nextMonthStart =
-                    now
-                        .plusMonths(1)
-                        .withDayOfMonth(1)
-                        .atStartOfDay(zone)
-                        .toInstant()
-                        .toEpochMilli()
+            combine(repository.observeExpenses(), selectedCategoryId, selectedMonth) { expenses, categoryId, month ->
                 HomeContent(
-                    monthTotal =
-                        expenses
-                            .asSequence()
-                            .filter { it.date >= monthStart && it.date < nextMonthStart }
-                            .sumOf(Expense::amountCents),
+                    summary = DashboardCalculator.summarize(expenses, month),
+                    canGoNextMonth = month < YearMonth.now(),
                     expenses = expenses.filter { categoryId == null || it.category.id == categoryId },
                 )
             }.map<HomeContent, UiState<HomeContent>> { UiState.Success(it) }
@@ -93,6 +79,16 @@ class HomeViewModel
 
         fun filterBy(category: ExpenseCategory?) {
             selectedCategoryId.value = category?.id
+        }
+
+        fun previousMonth() {
+            selectedMonth.value = selectedMonth.value.minusMonths(1)
+        }
+
+        fun nextMonth() {
+            if (selectedMonth.value < YearMonth.now()) {
+                selectedMonth.value = selectedMonth.value.plusMonths(1)
+            }
         }
 
         fun addCategory(label: String) = runCategoryMutation { repository.addCategory(label) }
