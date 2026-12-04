@@ -45,6 +45,12 @@ object DashboardCalculator {
         )
     }
 
+    fun expensesInMonth(
+        expenses: List<Expense>,
+        month: YearMonth,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): List<Expense> = expenses.filter { monthOf(it, zoneId) == month }
+
     fun categoryTotals(
         expenses: List<Expense>,
         month: YearMonth,

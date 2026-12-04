@@ -26,6 +26,7 @@ data class HomeContent(
     val summary: MonthSummary,
     val categoryTotals: List<CategoryTotal>,
     val canGoNextMonth: Boolean,
+    val hasMonthExpenses: Boolean,
     val expenses: List<Expense>,
 )
 
@@ -59,11 +60,13 @@ class HomeViewModel
 
         val uiState =
             combine(repository.observeExpenses(), selectedCategoryId, selectedMonth) { expenses, categoryId, month ->
+                val monthExpenses = DashboardCalculator.expensesInMonth(expenses, month)
                 HomeContent(
                     summary = DashboardCalculator.summarize(expenses, month),
                     categoryTotals = DashboardCalculator.categoryTotals(expenses, month),
                     canGoNextMonth = month < YearMonth.now(),
-                    expenses = expenses.filter { categoryId == null || it.category.id == categoryId },
+                    hasMonthExpenses = monthExpenses.isNotEmpty(),
+                    expenses = monthExpenses.filter { categoryId == null || it.category.id == categoryId },
                 )
             }.map<HomeContent, UiState<HomeContent>> { UiState.Success(it) }
                 .catch { emit(UiState.Error(it.message ?: "Não foi possível carregar as despesas.")) }

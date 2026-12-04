@@ -221,7 +221,17 @@ fun HomeScreen(
                             }
                         }
                         if (state.data.expenses.isEmpty()) {
-                            item { Text(stringResource(R.string.home_empty_list)) }
+                            item {
+                                Text(
+                                    stringResource(
+                                        if (state.data.hasMonthExpenses) {
+                                            R.string.home_empty_category
+                                        } else {
+                                            R.string.home_empty_month
+                                        },
+                                    ),
+                                )
+                            }
                         } else {
                             items(state.data.expenses, key = Expense::id) { expense ->
                                 ExpenseRow(expense, onClick = { onExpenseClick(expense.id) })

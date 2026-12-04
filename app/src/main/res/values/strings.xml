@@ -33,7 +33,8 @@
     <string name="home_history">Histórico</string>
     <string name="home_filter_by_category">Filtrar por categoria</string>
     <string name="home_filter_all">Todas</string>
-    <string name="home_empty_list">Nenhuma despesa encontrada. Escaneie um recibo para começar.</string>
+    <string name="home_empty_month">Nenhuma despesa neste mês.</string>
+    <string name="home_empty_category">Nenhuma despesa desta categoria neste mês.</string>
     <string name="expense_subtitle">%1$s · %2$s</string>
     <string name="expense_source_scanned">Despesa com foto da nota</string>
     <string name="expense_source_manual">Despesa digitada manualmente</string>
