@@ -25,6 +25,7 @@ import com.oncheck.app.R
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
 import com.oncheck.app.ui.screens.family.FamilyScreen
+import com.oncheck.app.ui.screens.history.HistoryScreen
 import com.oncheck.app.ui.screens.home.HomeScreen
 import com.oncheck.app.ui.screens.profile.ProfileScreen
 import com.oncheck.app.ui.screens.review.ExpenseEditScreen
@@ -46,10 +47,14 @@ fun OnCheckNavGraph() {
             MainScreen(
                 onScan = { navController.navigate(ScannerRoute) },
                 onAddManually = { navController.navigate(ReviewRoute) },
+                onHistory = { navController.navigate(HistoryRoute) },
                 onExpenseClick = { id -> navController.navigate(ExpenseDetailRoute(id)) },
                 deletedExpenseId = deletedExpenseId,
                 onUndoConsumed = { backStackEntry.savedStateHandle[DELETED_EXPENSE_ID_KEY] = null },
             )
+        }
+        composable<HistoryRoute> {
+            HistoryScreen(onBack = { navController.popBackStack() })
         }
         composable<ScannerRoute> {
             ScannerScreen(
@@ -111,6 +116,7 @@ fun OnCheckNavGraph() {
 private fun MainScreen(
     onScan: () -> Unit,
     onAddManually: () -> Unit,
+    onHistory: () -> Unit,
     onExpenseClick: (String) -> Unit,
     deletedExpenseId: String?,
     onUndoConsumed: () -> Unit,
@@ -158,6 +164,7 @@ private fun MainScreen(
             composable<HomeRoute> {
                 HomeScreen(
                     onAddManually = onAddManually,
+                    onHistory = onHistory,
                     onExpenseClick = onExpenseClick,
                     deletedExpenseId = deletedExpenseId,
                     onUndoConsumed = onUndoConsumed,

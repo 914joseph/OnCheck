@@ -66,6 +66,7 @@ import kotlin.math.abs
 @Composable
 fun HomeScreen(
     onAddManually: () -> Unit,
+    onHistory: () -> Unit,
     onExpenseClick: (String) -> Unit,
     deletedExpenseId: String?,
     onUndoConsumed: () -> Unit,
@@ -137,7 +138,16 @@ fun HomeScreen(
                 modifier = Modifier.padding(bottom = 72.dp),
             )
         },
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                actions = {
+                    TextButton(onClick = onHistory) {
+                        Text(stringResource(R.string.home_history))
+                    }
+                },
+            )
+        },
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
