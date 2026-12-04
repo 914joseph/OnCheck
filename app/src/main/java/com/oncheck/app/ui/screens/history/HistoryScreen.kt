@@ -111,7 +111,7 @@ fun HistoryScreen(
                                         style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.primary,
                                         lineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                                        lineThickness = 2.dp,
+                                        lineThickness = 4.dp,
                                         modifier = Modifier.padding(top = 8.dp),
                                     )
                                 is ExpenseHistoryItem.WeekHeader ->
