@@ -1,21 +1,27 @@
 # Roadmap do OnCheck
 
-**Versão:** 1.4 · **Data:** 01/12/2026
+**Versão:** 1.5 · **Data:** 03/12/2026
 **Objetivo:** levar o OnCheck (leitura de recibos com IA + controle de despesas) até um app
-completo para a inscrição na VibeDroid, construído em **branch → PR → issues** por feature.
+completo para a inscrição na VibeDroid, construído em **branch → PR → issues** por feature, e
+entregue com **repositório público, releases de APK assinado e um roteiro que permita aos
+avaliadores testar todas as features nos próprios celulares**.
 
-> **Histórico:** a 1.4 detalhou o histórico de despesas, a lixeira sincronizada e os fluxos de
-> navegação e família. A 1.3 restringiu os agentes a GitHub Copilot e ZCode, com verificação em
-> emulador feita pelo ZCode, e registrou que o Copilot não cria issues e nomeia os próprios
-> branches com o prefixo `copilot/`. A 1.2 adaptou o plano para o desenvolvimento ser feito por
-> agentes de IA: um branch inicial com as instruções para agentes, specs de M0 a M2, a correção
-> do scanner separada em branch próprio e o benchmark depois do pipeline. A 1.1 definiu o
-> backend como Supabase (seção 2.2). A 1.0 era a proposta inicial, com NeonDB como hipótese.
+> **Histórico:** a 1.5 registra o requisito de entrega para avaliadores: repositório público no
+> fim, APK assinado em GitHub Releases, IA funcionando fora da Play Store e backend de avaliação
+> disponível (seção 2.5 e M8). A 1.4 detalhou o histórico de despesas, a lixeira sincronizada e
+> os fluxos de navegação e família. A 1.3 restringiu os agentes a GitHub Copilot e ZCode, com
+> verificação em emulador feita pelo ZCode, e registrou que o Copilot não cria issues e nomeia
+> os próprios branches com o prefixo `copilot/`. A 1.2 adaptou o plano para o desenvolvimento ser
+> feito por agentes de IA: um branch inicial com as instruções para agentes, specs de M0 a M2, a
+> correção do scanner separada em branch próprio e o benchmark depois do pipeline. A 1.1 definiu
+> o backend como Supabase (seção 2.2). A 1.0 era a proposta inicial, com NeonDB como hipótese.
 
 > Não há informação pública indexada sobre os critérios de avaliação da VibeDroid. Este plano
 > segue o que costuma ser avaliado em seleções Android: histórico de commits legível, PRs
-> pequenos com issue vinculada, testes, CI e README com demo. Se você tiver o edital, vale
-> conferir os critérios contra este documento.
+> pequenos com issue vinculada, testes, CI e README com demo. Além disso, a 1.5 fixa o que é
+> verificável por qualquer avaliador: um APK que instala e abre, sem clone nem build, e um guia
+> com um caso de teste para cada feature entregue. Se você tiver o edital, vale conferir os
+> critérios contra este documento.
 
 ## Como ler
 
@@ -33,15 +39,21 @@ Os branches estão listados em ordem de execução dentro de cada fase. Se o pra
 corte de baixo para cima dentro de cada fase (os P2 primeiro).
 
 **Quem executa é um agente de IA.** As regras que valem para todo agente estão em `AGENTS.md`.
-Os branches de M0 a M2 têm spec em `docs/specs/<fase>/<branch>.md`, com as `/` do nome do
-branch trocadas por `-`. O processo para despachar trabalho, revisar e manter as instruções está
-em `docs/FLUXO-DE-TRABALHO.md`. Os branches de M3 em diante ganham spec na véspera de começar.
+Os branches de M0 a M2 e os branches de entrega de M8 (M8.11 em diante) têm spec em
+`docs/specs/<fase>/<branch>.md`, com as `/` do nome do branch trocadas por `-`. O processo para
+despachar trabalho, revisar e manter as instruções está em `docs/FLUXO-DE-TRABALHO.md`. Os
+demais branches de M3 em diante ganham spec na véspera de começar.
 
 ---
 
 ## 1. Onde estamos hoje
 
 Base: commit `b951a93` (`main`), retrato de quando o M0 começou.
+
+**Atualização em 2026-12-03.** As issues de M0, M1 e M2 estão fechadas e os branches
+correspondentes estão na `main`, incluindo a foto do recibo e a revisão inteligente. M3 e M4
+ainda não começaram. O retrato de 29/11 abaixo fica como histórico do início do M0; onde ele
+disser que algo não funciona, vale o estado atual da `main` e o CI.
 
 **Atualização em 2026-11-29.** Já estão na `main` os branches `docs/instrucoes-para-agentes` e
 `chore/upgrade-toolchain`, o que resolve as lacunas 7 e 8, e o `.idea/` saiu do index (lacuna 6).
@@ -182,7 +194,7 @@ App Android ──► SDK Kotlin (Auth · PostgREST · Storage · Realtime) ─�
 
 | Risco | Mitigação |
 |---|---|
-| O projeto gratuito pausa após 7 dias sem atividade | Action semanal que faz ping no projeto (M4.6) e restauração pelo painel antes da entrega. Pausado ou não, o app é offline-first e continua utilizável com os dados locais. |
+| O projeto gratuito pausa após 7 dias sem atividade | Action periódica que faz ping no projeto (M4.6), diária durante a janela de avaliação, e restauração pelo painel antes da entrega. Pausado ou não, o app é offline-first e continua utilizável com os dados locais. |
 | Limite de 2 e-mails por hora com o provedor embutido (confirmação de e-mail, redefinição de senha) | Desligar a confirmação de e-mail para a demo ou configurar SMTP próprio (M4.16). |
 | O SDK Kotlin é da comunidade | O app não fala com ele diretamente: passa por interfaces próprias, com fakes nos testes (M4.7). O repositório anunciou a transição para oficial; os nomes de pacote podem mudar nesse processo. |
 | Duas plataformas para configurar | O Firebase fica reduzido ao `google-services.json` e a uma dependência. |
@@ -282,6 +294,95 @@ para a fase 3.
 | Centro de notificações | Sino no canto superior direito, lista por tipo, "Limpar tudo". Foco no que pede ação (convites, prazos, atividade da família); confirmações das próprias ações ficam em Snackbar. |
 | Dashboard | Total do mês, gráfico por categoria em Compose Canvas (sem biblioteca) e lista agrupada por dia, com navegação entre meses. |
 
+### 2.5 Entrega para avaliadores: repositório público e APK
+
+**Requisito.** O OnCheck é o projeto de avaliação de uma residência. No fim:
+
+1. O repositório deixa de ser privado e passa a ser público.
+2. Cada avaliador instala o app e testa as features no próprio celular Android.
+3. Cada versão de avaliação é publicada como APK em GitHub Releases. O avaliador não clona, não
+   abre o Android Studio e não configura Firebase nem Supabase.
+
+Isso não é um passo de documentação no fim: muda o que cada branch precisa entregar. Toda
+feature visível ao usuário precisa de um caso de teste em [`AVALIACAO.md`](AVALIACAO.md) e
+precisa funcionar no APK de release, não só no build de debug do emulador.
+
+A ordem é: fechar as features, liberar a IA no release, preparar a release assinada e o rascunho,
+deixar o backend no ar, rodar a matriz e o smoke test, fechar o guia, publicar a release e só
+então auditar e tornar o repositório público. A visibilidade não muda antes do último passo.
+
+```text
+main ──► tag v1.0.0 ──► CI ──► APK assinado + SHA-256 ──► rascunho testado em aparelho real
+                                                              │
+                                                              ▼
+                      avaliador baixa ◄── GitHub Releases ◄── publicação manual
+                           │
+                           ▼
+              instala ──► segue AVALIACAO.md ──► feedback
+```
+
+**O que precisa ser verdade no fim**
+
+| Área | Condição de entrega |
+|---|---|
+| Repositório | Público, com README de avaliação, `LICENSE`, `SECURITY.md`, política de privacidade e templates de issue. Sem segredo, dado pessoal ou configuração privada no histórico. |
+| Distribuição | Release assinada em GitHub Releases, com APK universal, checksum SHA-256, notas em português e link para o guia. Atualização por cima preserva os dados. |
+| IA | A leitura com IA funciona no APK instalado fora da Play Store, com App Check enforced. Aparelho real com Google Play Services. Emulador não serve para validar IA. |
+| Backend | Se contas/família forem entregues, o Supabase de avaliação fica no ar durante a janela, com RLS, dados fictícios, contas de demonstração e monitoramento. |
+| Teste | Um roteiro por feature, com passos, resultado esperado e dados fictícios. Toda feature entregue tem caso de teste; toda limitação conhecida está escrita. |
+| Privacidade | Política publicada, exclusão de conta/dados e explicação do que sai do aparelho (imagem/texto para o Google, dados para o Supabase). |
+| Evidência | Matriz de aparelhos/versões Android testada, com data, modelo, API e resultado. |
+
+**IA fora da Play Store.** O Firebase AI Logic exige App Check desde 2 de novembro de 2026. O
+build de release atual não instala provedor de App Check, então um APK de release falharia nas
+chamadas ao Gemini. O caminho escolhido é Play Integrity com o app registrado como distribuído
+**exclusivamente fora da Google Play Store** (ver ADR 0003):
+
+- `PLAY_RECOGNIZED` e `LICENSED` não exigidos;
+- integridade do aparelho no nível `MEETS_DEVICE_INTEGRITY`;
+- SHA-256 do certificado de release registrado no App Check;
+- Play Integrity API vinculada ao mesmo projeto do Firebase no Google Play Console.
+
+Isso exige uma conta de desenvolvedor no Google Play Console, mesmo sem publicar na loja, e um
+keystore de release estável. Em aparelho sem Google Play Services, com root, custom ROM ou
+emulador, o Play Integrity pode falhar; o app precisa continuar permitindo preenchimento manual
+e oferecer o caminho offline quando houver texto de OCR. O guia do avaliador exige celular real.
+
+**Backend de avaliação.** O plano do Supabase (seção 2.2) prevê pausa de projeto gratuito por
+inatividade e limite de e-mails do provedor embutido. Para a janela de avaliação:
+
+- projeto dedicado, separado de qualquer projeto pessoal;
+- check de disponibilidade agendado, diário durante a janela, e restauração antes da entrega;
+- cadastro de avaliador funcionando sem intervenção manual; se a confirmação de e-mail for um
+  bloqueio, decidir entre SMTP próprio ou confirmação desativada com prazo e registro;
+- dados fictícios e duas contas de demonstração para testar família;
+- alertas de cota do Gemini e do Supabase;
+- rotina de backup/restauração testada;
+- chave de serviço só no servidor, nunca no APK ou no repositório.
+
+Se M4/M6 forem cortados, a avaliação acontece em modo visitante e o guia registra a limitação.
+Não se inventa uma feature de conta só para a demo.
+
+**Documentos de entrega**
+
+- [`AVALIACAO.md`](AVALIACAO.md): guia externo, requisitos, instalação e roteiro de teste.
+- [`RELEASE.md`](RELEASE.md): runbook de assinatura, versionamento, workflow e publicação.
+- [`REPOSITORIO-PUBLICO.md`](REPOSITORIO-PUBLICO.md): auditoria e checklist da virada pública.
+- [`adr/0003-entrega-apk-avaliadores.md`](adr/0003-entrega-apk-avaliadores.md): decisão e
+  alternativas.
+
+**Riscos e mitigação**
+
+| Risco | Mitigação |
+|---|---|
+| Conta do Google Play Console indisponível | Criar antes de M8; se não for possível, reabrir o ADR 0003 e avaliar proxy no Supabase. |
+| Keystore de release perdido | Backup fora do repositório, duas cópias controladas, registro do SHA-256; nunca rotacionar no meio da avaliação. |
+| Play Integrity recusa aparelho de avaliador | Exigir celular real com Play Services no guia; manter preenchimento manual e modo offline; testar em matriz de aparelhos. |
+| Supabase pausado por inatividade | Check diário na janela, alerta e restauração antes da entrega; app offline-first continua útil. |
+| Cota do Gemini esgotada | Alertas de orçamento, limite de uso e acompanhamento durante a avaliação. |
+| Segredo ou dado pessoal no repositório público | Auditoria de histórico e de Actions antes da virada; rotação de qualquer segredo real; LGPD na política. |
+| Emulador ou aparelho sem GMS não representa a avaliação | IA só é considerada testada em celular real; emulador fica para layout e fluxos sem IA. |
+
 ---
 
 ## 3. Convenções de Git e GitHub
@@ -317,7 +418,7 @@ para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
 **Labels** (cores e descrições na spec `chore/labels-e-milestones`): `tipo: feature`, `tipo: bug`,
 `tipo: chore`, `tipo: refactor`, `tipo: teste`, `tipo: docs`, `tipo: spike` ·
 `prioridade: alta`, `prioridade: baixa` · `agente` · `épico: ia`, `épico: contas`,
-`épico: família`, `épico: notificações`, `épico: configurações`.
+`épico: família`, `épico: notificações`, `épico: configurações`, `épico: entrega`.
 
 **Regras de bolso:**
 
@@ -344,10 +445,10 @@ para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
 | M5 | Central de notificações | `feat/notificacoes/centro` · `feat/notificacoes/canais-e-permissoes` |
 | M6 | Família | `feat/familia/modelo-de-dados` · `feat/familia/criar-gerenciar` · `feat/familia/convites` · `feat/familia/tela-familia` · `feat/familia/despesa-um-paga-por-todos` · `feat/familia/comprovantes-nuvem` · `feat/familia/despesa-cada-um-registra` · `feat/familia/prazos-notificacoes` · `feat/familia/recorrencia` |
 | M7 | Compartilhamento e configurações | `feat/compartilhar-nota-link` · `feat/compartilhar-imagem` · `feat/configuracoes/tema` · `feat/configuracoes/tela` |
-| M8 | Qualidade e release | `test/viewmodels-e-repositorios` · `test/ui-compose` · `feat/onboarding` · `feat/empty-states-polimento` · `feat/acessibilidade` · `chore/release` · `docs/readme-demo` |
+| M8 | Qualidade e release | `test/viewmodels-e-repositorios` · `test/ui-compose` · `feat/onboarding` · `feat/empty-states-polimento` · `feat/acessibilidade` · `feat/ia/app-check-producao` · `chore/release` · `chore/backend-avaliacao` · `test/dispositivos-e-versoes` · `docs/avaliacao` · `chore/repositorio-publico` |
 
 **Épicos (issues-mãe):** IA de recibos (M2), Contas e sincronização (M4), Central de
-notificações (M5), Família (M6), Configurações (M7).
+notificações (M5), Família (M6), Configurações (M7) e Entrega para avaliadores (M8, #114).
 
 `feat/configuracoes/tema` pode ser puxado para logo após M1 se você quiser o seletor
 claro/escuro mais cedo.
@@ -358,9 +459,10 @@ claro/escuro mais cedo.
 
 Formato de cada issue: o que fazer e, em *Aceita*, o critério de pronto.
 
-Os branches de M0 a M2 têm spec em `docs/specs/<fase>/<branch>.md`, com as `/` do nome do
-branch trocadas por `-`. A spec é a versão detalhada destas issues para o agente: arquivos,
-passos, tabelas de casos de teste e comandos de verificação. Os demais ganham spec na véspera.
+Os branches de M0 a M2 e os branches de entrega de M8 (M8.11 em diante) têm spec em
+`docs/specs/<fase>/<branch>.md`, com as `/` do nome do branch trocadas por `-`. A spec é a
+versão detalhada destas issues para o agente: arquivos, passos, tabelas de casos de teste e
+comandos de verificação. Os demais ganham spec na véspera.
 
 ### M0 — Fundação e organização
 
@@ -895,6 +997,13 @@ P1 · M · depende de `feat/configuracoes/tema`
 
 ### M8 — Qualidade e release
 
+Objetivo: fechar cobertura, polimento, acessibilidade e a entrega pública. As features de M0 a
+M7 precisam estar na `main`. O portão de entrega está na seção 2.5: repositório público, APK
+assinado em Releases, IA funcionando fora da Play Store, backend de avaliação no ar e roteiro
+de teste por feature. A release de avaliação só é publicada depois de M8.11 a M8.15, do smoke
+test de M8.20 a M8.21 e do guia de M8.22 a M8.24; M8.16 é a publicação, executada por último, e
+M8.25 a M8.28 abrem o repositório.
+
 #### `test/viewmodels-e-repositorios` — Testes de unidade
 P1 · M
 
@@ -929,20 +1038,79 @@ P2 · M
 - M8.10 — Contraste nos dois temas, escala de fonte até 200% e navegação por TalkBack nos fluxos
   principais.
 
-#### `chore/release` — Build de produção
-P0 · M
+#### `feat/ia/app-check-producao` — IA no APK fora da Play Store
+P0 · M · depende de `feat/ia/migracao-firebase-ai` e de um keystore de release
 
-- M8.11 — Build release com minificação e encolhimento de recursos, com as regras de cada
-  biblioteca; assinatura por arquivo ignorado pelo Git.
-- M8.12 — Versionamento e GitHub Release com o APK e o changelog.
-- M8.13 — Política de privacidade descrevendo o que sai do aparelho (imagem ou texto da nota,
-  localização).
+**Spec:** `docs/specs/M8/feat-ia-app-check-producao.md`
 
-#### `docs/readme-demo` — README final
-P0 · M
+- M8.11 — Separar o provedor de App Check por build: debug com `DebugAppCheckProviderFactory`,
+  release com `PlayIntegrityAppCheckProviderFactory`. O release não pode carregar a dependência
+  de debug.
+- M8.12 — Configurar Google Play Console, Play Integrity API e App Check para distribuição
+  exclusiva fora da Play Store; registrar o SHA-256 do certificado de release e provar a
+  chamada ao Gemini em dois celulares reais.
+- M8.13 — Tratar falha de atestação com mensagem em português, "Tentar novamente" e saída
+  manual/offline. Registrar a limitação no guia do avaliador.
 
-- M8.14 — Badges, capturas e GIF do fluxo principal, diagrama de arquitetura e guia de
-  configuração (Firebase, Supabase, chaves), com link do vídeo de demonstração.
+#### `chore/release` — Release assinada e APK para avaliadores
+P0 · M · depende de `feat/ia/app-check-producao`
+
+**Spec:** `docs/specs/M8/chore-release.md`
+
+- M8.14 — Build de release com minificação, encolhimento de recursos, regras de R8 por
+  biblioteca e assinatura por secrets; nunca versionar o keystore.
+- M8.15 — Versionamento por tag SemVer e workflow de GitHub Actions que gera o APK assinado, o
+  SHA-256 e um rascunho de Release com changelog.
+- M8.16 — Publicação do rascunho somente depois do smoke test de M8.20-M8.21 e do guia de
+  M8.22-M8.24, com atualização por cima e processo de hotfix descritos em `docs/RELEASE.md`.
+
+#### `chore/backend-avaliacao` — Backend de avaliação
+P0 · M · depende de `feat/contas/sincronizacao` e das features de família que forem entregues
+
+**Spec:** `docs/specs/M8/chore-backend-avaliacao.md`
+
+- M8.17 — Projeto Supabase dedicado à avaliação, com Auth configurado, RLS testado, migrations
+  aplicadas, backup e chave de serviço fora do APK.
+- M8.18 — Dados fictícios, duas contas de demonstração para testar família e rotina de reset do
+  ambiente.
+- M8.19 — Check de disponibilidade, alertas de cota do Gemini/Supabase e runbook de restauração
+  para a janela de avaliação.
+
+#### `test/dispositivos-e-versoes` — Validação em aparelhos reais
+P0 · M · depende de `chore/release` e `feat/ia/app-check-producao`
+
+**Spec:** `docs/specs/M8/test-dispositivos-e-versoes.md`
+
+- M8.20 — Matriz de aparelhos e versões (API 26, 33, 36, 37 e tamanhos de tela disponíveis), com
+  resultado por fluxo e correção dos bloqueantes.
+- M8.21 — Smoke test de avaliação a partir do APK do rascunho: visitante, conta, IA, offline,
+  permissões, família e atualização por cima, com evidência.
+
+#### `docs/avaliacao` — README e guia do avaliador
+P0 · M · depende de `test/dispositivos-e-versoes`
+
+**Spec:** `docs/specs/M8/docs-avaliacao.md`
+
+- M8.22 — Finalizar `docs/AVALIACAO.md` com requisitos do aparelho, instalação, contas, roteiro
+  por feature, dados fictícios, limitações, privacidade e canal de feedback.
+- M8.23 — README final com o caminho do avaliador em primeiro lugar, capturas/GIF sem dados
+  reais, badges, arquitetura, configuração para desenvolvimento e links.
+- M8.24 — Template de feedback da avaliação, template de notas de release e pacote de recibos
+  fictícios, sem dados pessoais.
+
+#### `chore/repositorio-publico` — Repositório público
+P0 · M · depende de todas as anteriores; é o último passo
+
+**Spec:** `docs/specs/M8/chore-repositorio-publico.md`
+
+- M8.25 — Auditoria de histórico, Actions, chaves, configuração do Firebase e dados pessoais;
+  rotacionar qualquer segredo real e restringir a chave pública.
+- M8.26 — Licença, `SECURITY.md`, política de privacidade, exclusão de conta/dados e licenças de
+  código aberto revisados.
+- M8.27 — Metadados do repositório, templates de issue/PR, branch protection, permissões do
+  Actions, secret scanning e dependabot.
+- M8.28 — Virada para público com verificação anônima de clone, download do APK, checksum,
+  links, Pages e CI.
 
 ---
 
@@ -968,14 +1136,26 @@ Fora do roadmap principal. Só depois da linha de corte do M8.
 
 ## 7. Definition of Done do projeto
 
+- [ ] Repositório privado durante o desenvolvimento e público somente depois da release de
+      avaliação testada.
 - [ ] Todos os branches P0 e P1 mergeados, ou cortados com decisão registrada.
 - [ ] CI verde em `main`, com testes de unidade e de interface cobrindo os fluxos críticos.
 - [ ] App funciona do início ao fim sem conta (visitante) e com conta (sincronizado).
 - [ ] Fluxo principal gravado: escanear nota, revisar, salvar, ver no dashboard, dividir com a
       família.
-- [ ] Build release assinado publicado em GitHub Release.
-- [ ] README com capturas, GIF, arquitetura e configuração.
-- [ ] `AGENTS.md` e as specs descrevem o que foi entregue.
+- [ ] Release assinada publicada em GitHub Releases, com APK, checksum, changelog e link para o
+      guia do avaliador.
+- [ ] APK instala por cima de uma versão anterior e todas as features entregues funcionam em
+      celular Android real com Google Play Services, incluindo a IA com App Check.
+- [ ] Emulador, aparelho sem GMS e falha de atestação têm comportamento e limitação documentados.
+- [ ] Backend de avaliação no ar durante a janela, com RLS, dados fictícios, contas de
+      demonstração, backup e check de disponibilidade.
+- [ ] `docs/AVALIACAO.md` cobre cada feature entregue, com dados fictícios e canal de feedback.
+- [ ] Matriz de aparelhos/versões Android executada e registrada.
+- [ ] Repositório público com README de avaliação, `LICENSE`, `SECURITY.md`, política de
+      privacidade, templates e auditoria de segredos concluída.
+- [ ] README com capturas, GIF, arquitetura e configuração para desenvolvimento.
+- [ ] `AGENTS.md`, o roadmap e as specs descrevem o que foi entregue.
 
 ---
 
@@ -1006,3 +1186,17 @@ Agentes de IA:
   <https://docs.github.com/copilot/how-tos/use-copilot-agents/coding-agent/customize-the-agent-environment>
 - Instruções de repositório para o Copilot:
   <https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions>
+
+Entrega e avaliação:
+- Firebase App Check com Play Integrity, incluindo distribuição fora da Play Store:
+  <https://firebase.google.com/docs/app-check/android/play-integrity-provider>
+- App Check para Firebase AI Logic (exigência desde 02/11/2026):
+  <https://firebase.google.com/docs/ai-logic/app-check>
+- Vereditos da Play Integrity API:
+  <https://developer.android.com/google/play/integrity/verdicts>
+- GitHub Releases:
+  <https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases>
+- Segurança do GitHub Actions:
+  <https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions>
+- LGPD:
+  <https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm>

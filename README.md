@@ -6,6 +6,35 @@ Aplicativo Android nativo para acompanhar despesas pessoais e agilizar o registr
 de compras por meio da leitura de recibos com IA generativa. Os dados confirmados
 pelo usuário são armazenados localmente no Room.
 
+## Avaliação e distribuição
+
+O OnCheck é o projeto de avaliação de uma residência. Quando estiver concluído:
+
+- o repositório permanece privado durante o desenvolvimento e será público quando o projeto
+  estiver concluído;
+- cada versão de avaliação será publicada em
+  [GitHub Releases](https://github.com/914joseph/OnCheck/releases) como um APK assinado;
+- o avaliador não precisa clonar, compilar nem configurar Firebase ou Supabase: baixa o APK,
+  instala no celular e segue o [guia do avaliador](docs/AVALIACAO.md).
+
+**Status:** em desenvolvimento. Ainda não há APK de avaliação publicado; a release só sai
+quando todas as features entregues estiverem testadas no APK de release, em celular Android
+real. O roteiro de teste, os requisitos do aparelho e as limitações conhecidas ficam em
+[`docs/AVALIACAO.md`](docs/AVALIACAO.md).
+
+### Para avaliadores
+
+| Item | Requisito |
+|---|---|
+| Android | 8.0 (API 26) ou superior. |
+| Aparelho | Celular real com Google Play Services. Emulador, root ou custom ROM podem não passar no Play Integrity e não servem para testar a IA. |
+| Rede | Internet para a leitura com IA e, quando disponível, para a sincronização. O restante do app funciona offline. |
+| Instalação | Baixe o APK da release, permita a instalação da fonte e instale por cima da versão anterior. |
+
+O passo a passo, as contas de demonstração, os recibos fictícios e o roteiro por feature estão
+em [`docs/AVALIACAO.md`](docs/AVALIACAO.md). O processo de assinatura e publicação está em
+[`docs/RELEASE.md`](docs/RELEASE.md).
+
 ## Arquitetura
 
 O projeto segue MVVM com camadas simplificadas e fluxo unidirecional de estado:
@@ -50,7 +79,12 @@ só usa algumas pode remover as outras.
 - CameraX para suporte à captura de imagens e Coil para carregamento de imagens.
 - Jetpack Navigation Compose.
 
-## Configuração
+## Configuração para desenvolvimento
+
+Quem só vai avaliar o APK não precisa desta seção. Ela é para compilar o projeto a partir do
+código: crie o seu próprio projeto Firebase e coloque o `google-services.json` em `app/`, como
+descrito abaixo. Quando publicado, o APK de avaliação já sai configurado para o projeto de
+avaliação.
 
 1. Instale o Android Studio com Android SDK 37. O Gradle roda num JDK 25, fixado em
    `gradle/gradle-daemon-jvm.properties`, e o próprio Gradle o localiza ou baixa.
@@ -67,8 +101,9 @@ só usa algumas pode remover as outras.
 5. Restrinja a chave Firebase para o app Android `com.oncheck.app` e o SHA-1
    do certificado de debug. Para obter o SHA-1 no PowerShell, na raiz do
    projeto, execute `.\gradlew.bat :app:signingReport` e use o valor da seção
-   `Variant: debug`. Em produção, também será necessário configurar o
-   certificado de assinatura usado pela distribuição.
+   `Variant: debug`. Em produção, adicione também o SHA-1 do certificado de
+   release a essa restrição e registre o SHA-256 do mesmo certificado no App
+   Check.
 6. O Firebase AI Logic exige App Check. O build de debug usa o provedor Debug:
    execute o app e registre o token exibido no log em **Security > App Check >
    Apps > Manage debug tokens**. Não compartilhe nem versione esse token.
@@ -83,10 +118,25 @@ Também é possível compilar e executar os testes unitários pelo terminal:
 ./gradlew :app:testDebugUnitTest
 ```
 
+## Licença e privacidade
+
+O código está sob a [licença MIT](LICENSE). As artes de marca em `docs/assets/branding/` não
+são automaticamente relicenciadas pela MIT; a exceção será registrada em um `NOTICE` antes da
+publicação do repositório.
+
+A política de privacidade é publicada antes de cada release de avaliação e explica o que fica no
+aparelho, o que é enviado ao Google (imagem ou texto do recibo) e o que é enviado ao Supabase
+quando as contas estiverem disponíveis. O canal para reportar uma vulnerabilidade é descrito em
+`SECURITY.md`, publicado antes da abertura do repositório.
+
 ## Documentação
 
 - [`AGENTS.md`](AGENTS.md): regras para os agentes de IA que trabalham no repositório.
-- [Roadmap](docs/ROADMAP.md): fases, branches e issues, com as decisões de arquitetura.
+- [Roadmap](docs/ROADMAP.md): fases, branches e issues, com as decisões de arquitetura e a
+  entrega para avaliadores (seção 2.5).
+- [Guia do avaliador](docs/AVALIACAO.md): requisitos, instalação e roteiro de teste por feature.
+- [Release](docs/RELEASE.md): assinatura, versionamento, workflow e publicação do APK.
+- [Repositório público](docs/REPOSITORIO-PUBLICO.md): auditoria e checklist da virada.
 - [Fluxo de trabalho](docs/FLUXO-DE-TRABALHO.md): como despachar, revisar e manter o que os
   agentes produzem.
 - [Specs por branch](docs/specs/): o que implementar e como verificar, um arquivo por branch.

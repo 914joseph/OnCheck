@@ -11,8 +11,11 @@ corrija-a no mesmo PR e explique o motivo.
 - **ZCode:** roda no computador de desenvolvimento. Vê arquivos ainda sem commit, compila e testa
   localmente, e tem um emulador disponível (seção "Verificar no emulador").
 
-O repositório é privado. Quem não tiver o `gh` CLI instalado e autenticado não consegue ler
-issues nem abrir PRs pelo GitHub: nesse caso, trabalhe a partir da spec indicada na conversa.
+O repositório é privado durante o desenvolvimento e será público na entrega. Trate tudo o que
+entra no Git — código, histórico, issues, PRs, logs e artifacts — como se já fosse público.
+Quem não tiver o `gh` CLI instalado e autenticado não consegue ler issues nem abrir PRs pelo
+GitHub enquanto o repositório estiver privado: nesse caso, trabalhe a partir da spec indicada na
+conversa.
 
 ## O projeto
 
@@ -101,6 +104,28 @@ Abra a imagem capturada e confira o que a spec pediu. Não passe caminhos que co
 para o `adb shell`: o Git Bash os converte em caminhos do Windows. Por isso a captura usa
 `exec-out`. O emulador instalado é o `Medium_Phone_API_37.0` (API 37). Testes em API 26 ou 27
 continuam sendo da pessoa.
+
+## Entrega para avaliadores
+
+No fim, o repositório será público e os avaliadores vão instalar um APK de release nos próprios
+celulares, sem clonar nem compilar. Isso vale para todo branch:
+
+- **Feature visível ao usuário** só termina quando funciona no app instalado, não só em teste
+  unitário. Antes de a release existir, verifique no aparelho ou emulador e cite a captura;
+  registre como pendência o que só o APK de release pode confirmar. Quando a release de avaliação
+  existir, a verificação no APK assinado é obrigatória. Se depende da IA, use um celular real com
+  Google Play Services.
+- **Roteiro de teste:** ao entregar uma feature, atualize o caso correspondente em
+  `docs/AVALIACAO.md`, ou crie um se ainda não existir. A release não pode ter feature entregue
+  fora do roteiro.
+- **Configuração externa** (Firebase, Supabase, contas de demonstração, chave, cota) não pode
+  ficar implícita: documente o caminho no guia do avaliador e, se a verificação depender de uma
+  pessoa, registre a pendência no PR.
+- **Release:** não publique APK de debug, não versione keystore, `local.properties`, debug token
+  do App Check ou chave de serviço. O processo está em `docs/RELEASE.md`.
+- **Repositório público:** nada de segredo, dado pessoal real, recibo real, captura local ou
+  caminho da máquina de desenvolvimento no Git. Antes da virada, siga
+  `docs/REPOSITORIO-PUBLICO.md`.
 
 ## Onde as coisas estão
 

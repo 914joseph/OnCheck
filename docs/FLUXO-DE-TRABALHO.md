@@ -13,9 +13,14 @@ como despachar trabalho para eles, revisar o que produzem e manter as instruçõ
 
 O [`ROADMAP.md`](ROADMAP.md) é o mapa: fases, ordem, dependências e decisões de arquitetura.
 
-As fases M0 a M2 já têm spec para cada branch. As seguintes ganham spec na véspera de começar,
-com o prompt da seção 4. Spec escrita contra código que ainda não existe envelhece e passa a
-enganar o agente, e é por isso que não vale escrever tudo de uma vez.
+A entrega para avaliadores tem três documentos próprios: [`AVALIACAO.md`](AVALIACAO.md) (guia
+externo e roteiro por feature), [`RELEASE.md`](RELEASE.md) (assinatura e publicação do APK) e
+[`REPOSITORIO-PUBLICO.md`](REPOSITORIO-PUBLICO.md) (auditoria e virada pública).
+
+As fases M0 a M2 e os branches de entrega de M8 (M8.11 em diante) já têm spec. As seguintes
+ganham spec na véspera de começar, com o prompt da seção 4. Spec escrita contra código que ainda
+não existe envelhece e passa a enganar o agente, e é por isso que não vale escrever tudo de uma
+vez.
 
 ## 2. O loop, a cada branch
 
@@ -27,7 +32,9 @@ enganar o agente, e é por isso que não vale escrever tudo de uma vez.
 4. **Despache.** Para o Copilot, atribua a issue a `@Copilot` (seção 6). Para o ZCode, mande o prompt (seção 4 e seção 7).
 5. **Revise** com a checklist da seção 5.
 6. **Mergee** com *rebase and merge* e feche as issues.
-7. **Ensine.** Se o agente errou por falta de instrução, transforme a correção em regra. Erro que vale para o projeto inteiro vira linha no `AGENTS.md`; erro daquele branch vira linha em "Pegadinhas" da spec.
+7. **Atualize a avaliação.** Se o branch entregou uma feature visível, o caso de teste em
+   `docs/AVALIACAO.md` entra no mesmo PR. Feature sem roteiro não está pronta para a release.
+8. **Ensine.** Se o agente errou por falta de instrução, transforme a correção em regra. Erro que vale para o projeto inteiro vira linha no `AGENTS.md`; erro daquele branch vira linha em "Pegadinhas" da spec.
 
 ## 3. Qual agente para qual branch
 
@@ -41,7 +48,7 @@ quando a spec traz a interface e a tabela de casos de teste, o agente só implem
 | M0 | Nenhum. O ambiente de build do Copilot só passa a existir com `ci/github-actions` na `main`. | Os nove, com o ZCode. Quatro porque o trabalho já existe no seu computador e o Copilot só enxerga o GitHub; os outros quatro para o ambiente dele ficar pronto antes da primeira issue. `fix/ia/modelo-do-gemini` também: a troca é uma linha, mas a prova é no emulador. | `chore/labels-e-milestones`, se você não instalar o `gh` |
 | M1 | `feat/icone-adaptativo`, `feat/tema-material3`, `refactor/strings-recursos`, `feat/splash-screen` | `feat/navegacao-inferior`, `feat/cadastro-manual-despesa`, `feat/editar-excluir-despesa` | |
 | M2 | `feat/ia/revisao-inteligente` (só M2.20 e M2.21) | `feat/ia/saida-estruturada`, `feat/ia/ocr-ml-kit`, `feat/ia/pipeline-hibrido`, `feat/ia/revisao-inteligente` (M2.18 e M2.19), `feat/ia/foto-do-recibo` | `feat/ia/migracao-firebase-ai` (cria o projeto Firebase), `spike/benchmark-extracao` (dataset e execução) |
-| M3 a M8 | Recursos, telas simples, exportação, configurações, estados vazios, acessibilidade, testes com casos já dados, documentação | Tudo que toca migration do Room, navegação e armazenamento de fotos | Contas e login (M4), motor de sync (M4.26), políticas de RLS, exclusão de conta, regras da família (M6.3, M6.14 a M6.16), assinatura e release |
+| M3 a M8 | Recursos, telas simples, exportação, configurações, estados vazios, acessibilidade, testes com casos já dados, documentação, guia do avaliador | Tudo que toca migration do Room, navegação, armazenamento de fotos, workflow de release e backend de avaliação | Contas e login (M4), motor de sync (M4.26), políticas de RLS, exclusão de conta, regras da família (M6.3, M6.14 a M6.16), assinatura, keystore, Play Console/App Check, virada do repositório para público e política de privacidade |
 
 O Copilot só recebe a primeira issue depois que a `main` tiver `AGENTS.md`, as specs e o
 workflow de ambiente dele. Até lá, tudo é com o ZCode. A primeira issue para o Copilot é
@@ -148,7 +155,12 @@ aprovar, ajustar ou refazer.
 8. Nada foi desabilitado para o build passar: teste, lint, `@Suppress`.
 9. Quando o PR cita capturas de tela do emulador, abra os arquivos em `capturas/<branch>/` e
    confira contra o que a spec pede. Repita no seu aparelho quando for o caso.
-10. Se o agente repetiu um erro que você já tinha corrigido, vire regra (seção 2, passo 7).
+10. Se o agente repetiu um erro que você já tinha corrigido, vire regra (seção 2, passo 8).
+11. Se a feature é visível ao usuário, o caso de teste em `docs/AVALIACAO.md` foi atualizado. Se
+    a release já existe, o fluxo foi conferido no APK de release; antes disso, a verificação de
+    release ficou registrada como pendência.
+12. Se o PR mexeu em release, App Check, backend de avaliação ou documentação pública, os
+    runbooks `RELEASE.md` e `REPOSITORIO-PUBLICO.md` continuam verdadeiros.
 
 ## 6. Copilot coding agent
 
@@ -167,11 +179,12 @@ aprovar, ajustar ou refazer.
 - **Onde roda:** no seu computador. Vê arquivos sem commit, compila e testa com o `JAVA_HOME` indicado em `AGENTS.md`, e confere tela no emulador, guardando as capturas em `capturas/<branch>/`.
 - **O que ele faz melhor:** os branches cujo trabalho já existe no seu computador, os que tocam migration do Room, e tudo em que a verificação depende de aparelho.
 - **Como despachar:** pelo prompt da seção 4, indicando a spec ou a issue. Ele só faz `push` depois do seu ok.
-- **Issues do GitHub:** o repositório é privado. Sem o `gh` CLI, o ZCode não lê as issues que você criar nem abre PRs: ele entrega o link de abrir o PR com o texto pronto para colar. Com o `gh` instalado e autenticado, ele lê a issue, cria labels, milestones e issues a partir das specs, e abre o PR sozinho.
+- **Issues do GitHub:** o repositório é privado durante o desenvolvimento e será público na entrega. Enquanto estiver privado, sem o `gh` CLI o ZCode não lê as issues que você criar nem abre PRs: ele entrega o link de abrir o PR com o texto pronto para colar. Com o `gh` instalado e autenticado, ele lê a issue, cria labels, milestones e issues a partir das specs, e abre o PR sozinho.
 - **Criar issues do roadmap:** use o formulário "Tarefa para agente" na interface do GitHub. Para
   M0–M2, crie uma issue para cada tarefa das specs, com a label `agente` e o milestone da fase.
-  O script de sincronização mencionado em versões anteriores deste documento não existe; não
-  rode nem o referência em novos procedimentos.
+  Nos branches de entrega de M8, a issue é consolidada por branch (por exemplo, M8.11 a M8.13 em
+  uma issue) e a spec traz o detalhe. O script de sincronização mencionado em versões anteriores
+  deste documento não existe; não rode nem o referencie em novos procedimentos.
 - **Instalar o `gh`:** `winget install --id GitHub.cli` no terminal e, depois, `gh auth login`.
 
 ## 8. Manter as instruções vivas
@@ -179,6 +192,26 @@ aprovar, ajustar ou refazer.
 - `AGENTS.md` fica genérico e curto. Detalhe de tarefa vai na spec.
 - Quando um branch termina, confira se a spec ainda descreve o que foi entregue. Se o PR desviou de propósito, atualize a spec no mesmo PR.
 - Quando uma fase fecha, gere as specs da fase seguinte com o prompt da seção 4.
+
+## 9. Entrega para avaliadores
+
+A ordem de entrega é a da seção 2.5 do roadmap:
+
+1. Fechar M0 a M7, com as features que forem entrar na avaliação.
+2. Fazer a IA funcionar no APK de release fora da Play Store
+   (`feat/ia/app-check-producao`), com App Check e Play Integrity.
+3. Preparar a release assinada e o rascunho (`chore/release`), sem publicar ainda.
+4. Deixar o backend de avaliação no ar, com dados fictícios (`chore/backend-avaliacao`).
+5. Rodar a matriz de aparelhos e o smoke test no APK do rascunho
+   (`test/dispositivos-e-versoes`).
+6. Atualizar o guia do avaliador e o README (`docs/avaliacao`).
+7. Publicar a release (M8.16), com o guia e o checksum conferidos.
+8. Auditar e abrir o repositório (`chore/repositorio-publico`).
+
+Nenhum passo publica segredo, APK de debug ou dado pessoal. A release só é divulgada depois do
+smoke test em aparelho real e da confirmação de que o APK baixado do rascunho instala. O download
+anônimo é conferido no passo 8, quando o repositório fica público. A visibilidade do repositório
+só muda depois que os passos anteriores estiverem verificados.
 
 ## Referências
 
