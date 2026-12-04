@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -97,14 +100,16 @@ fun HistoryScreen(
                         items(state.data) { item ->
                             when (item) {
                                 is ExpenseHistoryItem.MonthHeader ->
-                                    Text(
-                                        stringResource(
-                                            R.string.history_month_header,
-                                            formatMonthName(item.month),
-                                            item.month.year.toString(),
-                                        ),
+                                    SectionHeader(
+                                        text =
+                                            stringResource(
+                                                R.string.history_month_header,
+                                                formatMonthName(item.month),
+                                                item.month.year.toString(),
+                                            ),
                                         style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.primary,
+                                        lineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
                                         modifier = Modifier.padding(top = 8.dp),
                                     )
                                 is ExpenseHistoryItem.WeekHeader ->
@@ -118,13 +123,16 @@ fun HistoryScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 is ExpenseHistoryItem.DayHeader ->
-                                    Text(
-                                        stringResource(
-                                            R.string.history_day_header,
-                                            formatWeekday(item.date),
-                                            formatDate(item.date),
-                                        ),
+                                    SectionHeader(
+                                        text =
+                                            stringResource(
+                                                R.string.history_day_header,
+                                                formatWeekday(item.date),
+                                                formatDate(item.date),
+                                            ),
                                         style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        lineColor = MaterialTheme.colorScheme.outlineVariant,
                                     )
                                 is ExpenseHistoryItem.ExpenseItem -> HistoryExpenseRow(item.expense)
                             }
@@ -132,6 +140,27 @@ fun HistoryScreen(
                     }
                 }
         }
+    }
+}
+
+@Composable
+private fun SectionHeader(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    lineColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = style, color = color)
+        HorizontalDivider(
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
+            thickness = 1.dp,
+            color = lineColor,
+        )
     }
 }
 
