@@ -5,7 +5,7 @@
 | Fase | M8 · Prioridade P0 · Tamanho M |
 | Depende de | `chore/release`, `test/dispositivos-e-versoes`, `chore/backend-avaliacao` (se houver conta/família) |
 | Épico | Entrega para avaliadores |
-| Issues | M8.22, M8.23, M8.24 (#112) |
+| Issues | M8.22 (#127), M8.23 (#128), M8.24 (#129) |
 | Adequado para | ZCode com a pessoa no loop. A documentação é do agente; contas, dados fictícios finais e revisão do texto são da pessoa. |
 
 ## 1. Resultado esperado
