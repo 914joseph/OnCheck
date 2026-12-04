@@ -130,7 +130,7 @@ se algo diferente acontecer, reporte com o ID do caso (por exemplo, `AV-12`).
 | ID | Passos | Resultado esperado | Estado |
 |---|---|---|---|
 | AV-21 | Abra o dashboard e troque o mês. | O total, a comparação com o mês anterior e o gráfico por categoria mudam para o mês escolhido; sem despesas, aparecem os estados vazios. | ✅ |
-| AV-22 | Abra o Histórico e confira o agrupamento por dia, semana e mês. | As despesas aparecem em ordem cronológica, agrupadas corretamente; sem despesas, a tela mostra o estado vazio. | ✅ |
+| AV-22 | Abra o Histórico e confira o agrupamento por dia, semana e mês. | As despesas aparecem em ordem cronológica, agrupadas corretamente; tocar em uma despesa abre o detalhe; sem despesas, a tela mostra o estado vazio. | ✅ |
 | AV-23 | Busque por estabelecimento, observação e local. | A lista filtra sem travar a digitação; limpar a busca volta a lista completa. | ⏳ |
 | AV-24 | Combine filtro de categoria, período e busca. | Os filtros funcionam juntos e aparecem como chips removíveis. | ⏳ |
 | AV-25 | Exporte a lista filtrada em CSV e abra no Excel em português. | O arquivo abre com acentos, separador `;` e valores corretos. | ⏳ |

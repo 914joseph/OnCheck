@@ -50,15 +50,16 @@ Histórico. O `ExpenseRow` está declarado como privado dentro de `HomeScreen.kt
   `repository.observeExpenses()` e agrupam/calculam em memória. O volume é de despesas pessoais.
 - Dinheiro em centavos (`Long`); datas em epoch millis convertidas com `java.time` e
   `ZoneId.systemDefault()`.
-- O Histórico é somente leitura nesta branch. Abrir o detalhe, filtrar, buscar e excluir a partir
-  dele ficam para issues posteriores.
+- O Histórico abre o detalhe da despesa ao tocar em uma linha; editar e excluir continuam na tela
+  de detalhe. Filtrar e buscar a partir do Histórico ficam para issues posteriores.
 - Ordem do Histórico: mais recente primeiro, igual à lista atual e ao `ORDER BY date DESC` do
   DAO. Empate de data desempata pelo `id`.
 - Semana é a semana ISO, de segunda a domingo, calculada com
   `TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)`. Não usar `WeekFields` dependente de
   locale, que começa no domingo nos EUA.
 - O Histórico agrupa em três níveis: mês, semana e dia. Uma semana que cruza dois meses aparece
-  nos dois grupos de mês, com o mesmo intervalo completo de segunda a domingo.
+  nos dois grupos de mês. O cabeçalho de semana é numerado dentro de cada mês, na ordem em que
+  aparece: a primeira semana exibida no grupo é a "Semana 1".
 - O Histórico mostra todas as despesas não excluídas, independentemente do mês ou da categoria
   selecionados na Home. Filtros de período chegam em M3.11.
 - O seletor de mês não avança para o futuro: no mês atual, a seta de avançar fica desabilitada.
@@ -218,11 +219,12 @@ issues correspondentes do branch.
      viram `UiState.Error` com mensagem em português.
   4. **Tela**, em `HistoryScreen.kt`: `Scaffold` com `TopAppBar` "Histórico" e ícone de voltar;
      `LazyColumn` com `MonthHeader`, `WeekHeader`, `DayHeader` e as linhas de despesa; estados de
-     carregamento, erro e vazio. O Histórico é somente leitura: as linhas não abrem o detalhe.
+     carregamento, erro e vazio. As linhas abrem o detalhe da despesa; a tela não edita nem exclui
+     diretamente.
   5. **Formatação**, em `Formatters.kt`: acrescentar `formatDate(LocalDate)`,
-     `formatMonthName(YearMonth)` (mês em pt-BR com a primeira letra maiúscula),
-     `formatShortDate(LocalDate)` (`dd/MM`) e `formatWeekday(LocalDate)` (`EEEE`). O cabeçalho de
-     mês usa `history_month_header`, o de semana usa `history_week_header` e o de dia usa
+     `formatMonthName(YearMonth)` (mês em pt-BR com a primeira letra maiúscula) e
+     `formatWeekday(LocalDate)` (`EEEE`). O cabeçalho de mês usa `history_month_header`, o de
+     semana usa `history_week_header` (número da semana dentro do mês) e o de dia usa
      `history_day_header`; nada de texto literal no composable.
   6. **Navegação:** criar `HistoryRoute` em `Routes.kt` e o `composable<HistoryRoute>` no grafo de
      fora de `NavGraph.kt`, com `onBack` e sem a barra inferior. `HomeScreen` ganha o parâmetro
@@ -233,6 +235,7 @@ issues correspondentes do branch.
 - **Critérios de aceitação:**
   - [ ] O botão Histórico abre a tela correspondente dentro do app.
   - [ ] As notas aparecem em ordem cronológica e com marcadores claros de dia, semana e mês.
+  - [ ] Tocar em uma nota abre o detalhe da despesa; o voltar retorna ao Histórico.
   - [ ] O estado vazio é apresentado quando não há notas no período.
   - [ ] Os textos exibidos vêm de `strings.xml`.
   - [ ] Nenhuma migration, coluna ou consulta nova no Room.
@@ -240,8 +243,8 @@ issues correspondentes do branch.
         `./gradlew ktlintCheck` passam.
 - **Verificação:** os três comandos; no aparelho, cadastrar despesas em dias, semanas e meses
   diferentes, abrir o Histórico e conferir a ordem, os cabeçalhos e o estado vazio.
-- **Não fazer:** filtros por período (M3.11), busca (M3.10), chips de filtros (M3.12), abrir o
-  detalhe a partir do Histórico, excluir a partir dele ou mudar a ordem do DAO.
+- **Não fazer:** filtros por período (M3.11), busca (M3.10), chips de filtros (M3.12), editar ou
+  excluir diretamente do Histórico ou mudar a ordem do DAO.
 - **Ponto de verificação:** rode os testes antes de seguir.
 
 ### M3.4 — Filtros de categoria no mês e estado vazio
@@ -300,7 +303,8 @@ issues correspondentes do branch.
 - Seleção e exclusão em lote: M3.15 (#106).
 - Lixeira: M4.33.
 - Localização na despesa: `feat/gps-localizacao` (M3.6 a M3.9).
-- Abrir o detalhe, editar ou excluir a partir do Histórico: fica para uma issue posterior.
+- Editar ou excluir a partir do Histórico: fica para uma issue posterior. O detalhe abre ao tocar
+  na linha.
 
 ## 6. Pegadinhas
 
@@ -339,6 +343,7 @@ docs(avaliacao): marcar historico como presente
 
 - Abra a aba Despesas e toque em "Histórico": a tela abre e o botão de voltar retorna para a
   lista.
+- Toque em uma despesa do Histórico: o detalhe abre e o voltar retorna ao Histórico.
 - Cadastre despesas em dias diferentes da mesma semana, em semanas diferentes e em meses
   diferentes. Confira a ordem (mais recente primeiro) e os três níveis de cabeçalho.
 - Cadastre uma despesa no último dia de um mês e outra no primeiro dia do mês seguinte para ver a
