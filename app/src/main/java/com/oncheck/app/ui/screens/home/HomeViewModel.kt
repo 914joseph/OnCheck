@@ -2,6 +2,7 @@ package com.oncheck.app.ui.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.oncheck.app.domain.model.CategoryTotal
 import com.oncheck.app.domain.model.DashboardCalculator
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
@@ -23,6 +24,7 @@ import javax.inject.Inject
 
 data class HomeContent(
     val summary: MonthSummary,
+    val categoryTotals: List<CategoryTotal>,
     val canGoNextMonth: Boolean,
     val expenses: List<Expense>,
 )
@@ -59,6 +61,7 @@ class HomeViewModel
             combine(repository.observeExpenses(), selectedCategoryId, selectedMonth) { expenses, categoryId, month ->
                 HomeContent(
                     summary = DashboardCalculator.summarize(expenses, month),
+                    categoryTotals = DashboardCalculator.categoryTotals(expenses, month),
                     canGoNextMonth = month < YearMonth.now(),
                     expenses = expenses.filter { categoryId == null || it.category.id == categoryId },
                 )

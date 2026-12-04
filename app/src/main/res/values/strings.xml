@@ -26,6 +26,9 @@
     <string name="home_compare_same">Mesmo total de %1$s</string>
     <string name="home_compare_no_previous">Sem despesas em %1$s para comparar.</string>
     <string name="home_compare_empty">Nenhuma despesa no mês selecionado.</string>
+    <string name="home_chart_title">Por categoria</string>
+    <string name="home_chart_empty">Nenhuma despesa neste mês para mostrar no gráfico.</string>
+    <string name="home_chart_description">Gráfico de despesas por categoria: %1$s</string>
     <string name="home_add_manually">Adicionar manualmente</string>
     <string name="home_filter_by_category">Filtrar por categoria</string>
     <string name="home_filter_all">Todas</string>

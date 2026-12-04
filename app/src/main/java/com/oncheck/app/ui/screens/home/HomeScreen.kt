@@ -146,66 +146,78 @@ fun HomeScreen(
                 UiState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
                 is UiState.Error -> Text(state.message, color = MaterialTheme.colorScheme.error)
                 is UiState.Success -> {
-                    MonthSummaryCard(
-                        summary = state.data.summary,
-                        canGoNextMonth = state.data.canGoNextMonth,
-                        onPreviousMonth = viewModel::previousMonth,
-                        onNextMonth = viewModel::nextMonth,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedButton(
-                        onClick = onAddManually,
-                        modifier = Modifier.fillMaxWidth(),
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(stringResource(R.string.home_add_manually))
-                    }
-                    Spacer(Modifier.height(20.dp))
-                    Text(stringResource(R.string.home_filter_by_category), style = MaterialTheme.typography.titleMedium)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FilterChip(
-                                selected = selectedCategoryId == null,
-                                onClick = { viewModel.filterBy(null) },
-                                label = { Text(stringResource(R.string.home_filter_all)) },
+                        item {
+                            MonthSummaryCard(
+                                summary = state.data.summary,
+                                canGoNextMonth = state.data.canGoNextMonth,
+                                onPreviousMonth = viewModel::previousMonth,
+                                onNextMonth = viewModel::nextMonth,
                             )
-                            categories.forEach { category ->
-                                FilterChip(
-                                    selected = selectedCategoryId == category.id,
-                                    onClick = { viewModel.filterBy(category) },
-                                    label = { Text(category.label) },
-                                )
+                        }
+                        item {
+                            CategoryChart(totals = state.data.categoryTotals)
+                        }
+                        item {
+                            OutlinedButton(
+                                onClick = onAddManually,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.home_add_manually))
                             }
                         }
-                        IconButton(
-                            onClick = { showCategoryManager = true },
-                            enabled = !actionInProgress,
-                        ) {
-                            Icon(
-                                Icons.Default.Add,
-                                contentDescription = stringResource(R.string.category_add),
-                            )
+                        item {
+                            Column {
+                                Text(
+                                    stringResource(R.string.home_filter_by_category),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        FilterChip(
+                                            selected = selectedCategoryId == null,
+                                            onClick = { viewModel.filterBy(null) },
+                                            label = { Text(stringResource(R.string.home_filter_all)) },
+                                        )
+                                        categories.forEach { category ->
+                                            FilterChip(
+                                                selected = selectedCategoryId == category.id,
+                                                onClick = { viewModel.filterBy(category) },
+                                                label = { Text(category.label) },
+                                            )
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = { showCategoryManager = true },
+                                        enabled = !actionInProgress,
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Add,
+                                            contentDescription = stringResource(R.string.category_add),
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    if (state.data.expenses.isEmpty()) {
-                        Text(stringResource(R.string.home_empty_list))
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                        if (state.data.expenses.isEmpty()) {
+                            item { Text(stringResource(R.string.home_empty_list)) }
+                        } else {
                             items(state.data.expenses, key = Expense::id) { expense ->
                                 ExpenseRow(expense, onClick = { onExpenseClick(expense.id) })
                             }
-                            item { Spacer(Modifier.height(72.dp)) }
                         }
+                        item { Spacer(Modifier.height(72.dp)) }
                     }
                 }
             }

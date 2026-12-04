@@ -15,6 +15,12 @@ data class MonthSummary(
         get() = if (previousMonthTotalCents == 0L) null else differenceCents.toDouble() / previousMonthTotalCents
 }
 
+data class CategoryTotal(
+    val category: ExpenseCategory,
+    val amountCents: Long,
+    val percentage: Double,
+)
+
 object DashboardCalculator {
     fun summarize(
         expenses: List<Expense>,
@@ -26,14 +32,7 @@ object DashboardCalculator {
         var previousMonthTotalCents = 0L
 
         expenses.forEach { expense ->
-            val expenseMonth =
-                YearMonth.from(
-                    Instant
-                        .ofEpochMilli(expense.date)
-                        .atZone(zoneId)
-                        .toLocalDate(),
-                )
-            when (expenseMonth) {
+            when (monthOf(expense, zoneId)) {
                 month -> totalCents += expense.amountCents
                 previousMonth -> previousMonthTotalCents += expense.amountCents
             }
@@ -45,4 +44,47 @@ object DashboardCalculator {
             previousMonthTotalCents = previousMonthTotalCents,
         )
     }
+
+    fun categoryTotals(
+        expenses: List<Expense>,
+        month: YearMonth,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): List<CategoryTotal> {
+        val totalsByCategory = linkedMapOf<String, Pair<ExpenseCategory, Long>>()
+        var monthTotalCents = 0L
+
+        expenses.forEach { expense ->
+            if (monthOf(expense, zoneId) == month) {
+                monthTotalCents += expense.amountCents
+                val current = totalsByCategory[expense.category.id]
+                totalsByCategory[expense.category.id] =
+                    expense.category to ((current?.second ?: 0L) + expense.amountCents)
+            }
+        }
+
+        if (monthTotalCents == 0L) return emptyList()
+
+        return totalsByCategory.values
+            .map { (category, amountCents) ->
+                CategoryTotal(
+                    category = category,
+                    amountCents = amountCents,
+                    percentage = amountCents.toDouble() / monthTotalCents,
+                )
+            }.sortedWith(
+                compareByDescending<CategoryTotal> { it.amountCents }
+                    .thenBy { it.category.label },
+            )
+    }
+
+    private fun monthOf(
+        expense: Expense,
+        zoneId: ZoneId,
+    ): YearMonth =
+        YearMonth.from(
+            Instant
+                .ofEpochMilli(expense.date)
+                .atZone(zoneId)
+                .toLocalDate(),
+        )
 }
