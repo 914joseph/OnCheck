@@ -54,7 +54,10 @@ fun OnCheckNavGraph() {
             )
         }
         composable<HistoryRoute> {
-            HistoryScreen(onBack = { navController.popBackStack() })
+            HistoryScreen(
+                onBack = { navController.popBackStack() },
+                onExpenseClick = { id -> navController.navigate(ExpenseDetailRoute(id)) },
+            )
         }
         composable<ScannerRoute> {
             ScannerScreen(

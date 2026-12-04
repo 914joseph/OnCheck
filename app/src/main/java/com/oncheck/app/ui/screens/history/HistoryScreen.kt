@@ -40,13 +40,13 @@ import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDate
 import com.oncheck.app.ui.common.formatMonthName
-import com.oncheck.app.ui.common.formatShortDate
 import com.oncheck.app.ui.common.formatWeekday
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     onBack: () -> Unit,
+    onExpenseClick: (String) -> Unit,
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -112,15 +112,11 @@ fun HistoryScreen(
                                         color = MaterialTheme.colorScheme.primary,
                                         lineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
                                         lineThickness = 4.dp,
-                                        modifier = Modifier.padding(top = 8.dp),
+                                        modifier = Modifier.padding(top = 16.dp),
                                     )
                                 is ExpenseHistoryItem.WeekHeader ->
                                     Text(
-                                        stringResource(
-                                            R.string.history_week_header,
-                                            formatShortDate(item.start),
-                                            formatShortDate(item.end),
-                                        ),
+                                        stringResource(R.string.history_week_header, item.number),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -136,7 +132,11 @@ fun HistoryScreen(
                                         color = MaterialTheme.colorScheme.onSurface,
                                         lineColor = MaterialTheme.colorScheme.outlineVariant,
                                     )
-                                is ExpenseHistoryItem.ExpenseItem -> HistoryExpenseRow(item.expense)
+                                is ExpenseHistoryItem.ExpenseItem ->
+                                    HistoryExpenseRow(
+                                        expense = item.expense,
+                                        onClick = { onExpenseClick(item.expense.id) },
+                                    )
                             }
                         }
                     }
@@ -168,8 +168,14 @@ private fun SectionHeader(
 }
 
 @Composable
-private fun HistoryExpenseRow(expense: Expense) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun HistoryExpenseRow(
+    expense: Expense,
+    onClick: () -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,

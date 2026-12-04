@@ -25,10 +25,7 @@ class ExpenseHistoryTest {
         assertEquals(
             listOf(
                 ExpenseHistoryItem.MonthHeader(YearMonth.of(2026, 12)),
-                ExpenseHistoryItem.WeekHeader(
-                    LocalDate.of(2026, 11, 30),
-                    LocalDate.of(2026, 12, 6),
-                ),
+                ExpenseHistoryItem.WeekHeader(1),
                 ExpenseHistoryItem.DayHeader(LocalDate.of(2026, 12, 4)),
                 ExpenseHistoryItem.ExpenseItem(expense),
             ),
@@ -70,6 +67,18 @@ class ExpenseHistoryTest {
     }
 
     @Test
+    fun `build numbers weeks from one inside each month`() {
+        val decemberSecondWeek = expense("dec-10", LocalDate.of(2026, 12, 10))
+        val decemberFirstWeek = expense("dec-4", LocalDate.of(2026, 12, 4))
+        val november = expense("nov-30", LocalDate.of(2026, 11, 30))
+
+        val items = ExpenseHistory.build(listOf(decemberFirstWeek, november, decemberSecondWeek), zone)
+        val weeks = items.filterIsInstance<ExpenseHistoryItem.WeekHeader>()
+
+        assertEquals(listOf(1, 2, 1), weeks.map { it.number })
+    }
+
+    @Test
     fun `build emits month headers in descending order`() {
         val december = expense("dec-4", LocalDate.of(2026, 12, 4))
         val november = expense("nov-15", LocalDate.of(2026, 11, 15))
@@ -92,11 +101,7 @@ class ExpenseHistoryTest {
     fun `build repeats the crossing week header in both month groups`() {
         val december = expense("dec-1", LocalDate.of(2026, 12, 1))
         val november = expense("nov-30", LocalDate.of(2026, 11, 30))
-        val crossingWeek =
-            ExpenseHistoryItem.WeekHeader(
-                LocalDate.of(2026, 11, 30),
-                LocalDate.of(2026, 12, 6),
-            )
+        val crossingWeek = ExpenseHistoryItem.WeekHeader(1)
 
         val items = ExpenseHistory.build(listOf(november, december), zone)
         val weeks = items.filterIsInstance<ExpenseHistoryItem.WeekHeader>()

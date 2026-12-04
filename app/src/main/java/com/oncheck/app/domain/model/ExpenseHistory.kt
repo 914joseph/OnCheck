@@ -13,8 +13,7 @@ sealed interface ExpenseHistoryItem {
     ) : ExpenseHistoryItem
 
     data class WeekHeader(
-        val start: LocalDate,
-        val end: LocalDate,
+        val number: Int,
     ) : ExpenseHistoryItem
 
     data class DayHeader(
@@ -34,6 +33,7 @@ object ExpenseHistory {
         val items = mutableListOf<ExpenseHistoryItem>()
         var currentMonth: YearMonth? = null
         var currentWeekStart: LocalDate? = null
+        var currentWeekNumber = 0
         var currentDay: LocalDate? = null
 
         expenses
@@ -51,10 +51,12 @@ object ExpenseHistory {
                     items += ExpenseHistoryItem.MonthHeader(month)
                     currentMonth = month
                     currentWeekStart = null
+                    currentWeekNumber = 0
                     currentDay = null
                 }
                 if (weekStart != currentWeekStart) {
-                    items += ExpenseHistoryItem.WeekHeader(weekStart, weekStart.plusDays(6))
+                    currentWeekNumber += 1
+                    items += ExpenseHistoryItem.WeekHeader(currentWeekNumber)
                     currentWeekStart = weekStart
                     currentDay = null
                 }
