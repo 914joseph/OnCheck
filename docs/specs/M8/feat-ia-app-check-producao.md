@@ -5,7 +5,7 @@
 | Fase | M8 · Prioridade P0 · Tamanho M |
 | Depende de | `feat/ia/migracao-firebase-ai` (na `main`), keystore de release definido pela pessoa |
 | Épico | IA de recibos / Entrega para avaliadores |
-| Issues | M8.11, M8.12, M8.13 (#108) |
+| Issues | M8.11 (#116), M8.12 (#117), M8.13 (#118) |
 | Adequado para | Só com a pessoa no loop. O código é do ZCode; criar o app no Play Console, vincular a Play Integrity API e registrar o SHA-256 no Firebase são passos de interface que o agente não faz. |
 
 ## 1. Resultado esperado

@@ -180,11 +180,11 @@ aprovar, ajustar ou refazer.
 - **O que ele faz melhor:** os branches cujo trabalho já existe no seu computador, os que tocam migration do Room, e tudo em que a verificação depende de aparelho.
 - **Como despachar:** pelo prompt da seção 4, indicando a spec ou a issue. Ele só faz `push` depois do seu ok.
 - **Issues do GitHub:** o repositório é privado durante o desenvolvimento e será público na entrega. Enquanto estiver privado, sem o `gh` CLI o ZCode não lê as issues que você criar nem abre PRs: ele entrega o link de abrir o PR com o texto pronto para colar. Com o `gh` instalado e autenticado, ele lê a issue, cria labels, milestones e issues a partir das specs, e abre o PR sozinho.
-- **Criar issues do roadmap:** use o formulário "Tarefa para agente" na interface do GitHub. Para
-  M0–M2, crie uma issue para cada tarefa das specs, com a label `agente` e o milestone da fase.
-  Nos branches de entrega de M8, a issue é consolidada por branch (por exemplo, M8.11 a M8.13 em
-  uma issue) e a spec traz o detalhe. O script de sincronização mencionado em versões anteriores
-  deste documento não existe; não rode nem o referencie em novos procedimentos.
+- **Criar issues do roadmap:** use o formulário "Tarefa para agente" na interface do GitHub. Crie
+  uma issue para cada tarefa das specs, inclusive nos branches de entrega de M8 (por exemplo,
+  M8.11 e M8.12 em issues separadas), com a label `agente` e o milestone da fase. O script de
+  sincronização mencionado em versões anteriores deste documento não existe; não rode nem o
+  referencie em novos procedimentos.
 - **Instalar o `gh`:** `winget install --id GitHub.cli` no terminal e, depois, `gh auth login`.
 
 ## 8. Manter as instruções vivas

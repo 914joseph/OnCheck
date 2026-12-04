@@ -5,7 +5,7 @@
 | Fase | M8 · Prioridade P0 · Tamanho M |
 | Depende de | todas as features e a release de avaliação publicada |
 | Épico | Entrega para avaliadores |
-| Issues | M8.25, M8.26, M8.27, M8.28 (#113) |
+| Issues | M8.25 (#130), M8.26 (#131), M8.27 (#132), M8.28 (#133) |
 | Adequado para | Só com a pessoa no loop. Visibilidade do repositório, conta do Play Console, decisões de licença e política de privacidade são da pessoa; auditoria, docs e configuração são do ZCode com revisão. |
 
 ## 1. Resultado esperado

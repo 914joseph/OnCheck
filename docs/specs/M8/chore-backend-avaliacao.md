@@ -5,7 +5,7 @@
 | Fase | M8 · Prioridade P0 · Tamanho M |
 | Depende de | `feat/contas/schema-remoto`, `feat/contas/cliente-supabase`, `feat/contas/sincronizacao`; família só se for entregue |
 | Épico | Contas e sincronização / Entrega para avaliadores |
-| Issues | M8.17, M8.18, M8.19 (#110) |
+| Issues | M8.17 (#122), M8.18 (#123), M8.19 (#124) |
 | Adequado para | Só com a pessoa no loop. Criar o projeto Supabase, configurar Auth/SMTP, guardar a chave de serviço e decidir orçamento são da pessoa; scripts, SQL, monitoramento e testes são do ZCode. |
 
 ## 1. Resultado esperado

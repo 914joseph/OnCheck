@@ -5,7 +5,7 @@
 | Fase | M8 · Prioridade P0 · Tamanho M |
 | Depende de | `chore/release` (APK assinado), `feat/ia/app-check-producao` |
 | Épico | Entrega para avaliadores |
-| Issues | M8.20, M8.21 (#111) |
+| Issues | M8.20 (#125), M8.21 (#126) |
 | Adequado para | Só com a pessoa no loop. A IA e o Play Integrity precisam de celular real; o ZCode cobre emulador, layout e fluxos sem IA. |
 
 ## 1. Resultado esperado

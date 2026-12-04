@@ -5,7 +5,7 @@
 | Fase | M8 · Prioridade P0 · Tamanho M |
 | Depende de | `feat/ia/app-check-producao`, keystore de release e conta do Play Console |
 | Épico | Entrega para avaliadores |
-| Issues | M8.14, M8.15, M8.16 (#109) |
+| Issues | M8.14 (#119), M8.15 (#120), M8.16 (#121) |
 | Adequado para | Só com a pessoa no loop. O workflow e o build são do ZCode; criar o keystore, guardar os secrets e aprovar o Environment `release` são da pessoa. |
 
 ## 1. Resultado esperado
