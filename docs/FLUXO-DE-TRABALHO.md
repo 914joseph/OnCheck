@@ -17,8 +17,9 @@ A entrega para avaliadores tem três documentos próprios: [`AVALIACAO.md`](AVAL
 externo e roteiro por feature), [`RELEASE.md`](RELEASE.md) (assinatura e publicação do APK) e
 [`REPOSITORIO-PUBLICO.md`](REPOSITORIO-PUBLICO.md) (auditoria e virada pública).
 
-As fases M0 a M2 (exceto os itens da nota, M2.25 e M2.26), o `feat/dashboard-home` e os branches
-de entrega de M8 (M8.11 em diante) já têm spec. Os seguintes ganham spec na véspera de começar,
+As fases M0 a M2 (exceto os itens da nota, M2.25 e M2.26), o `feat/dashboard-home`, o
+`feat/detalhe-despesa-itens` e os branches de entrega de M8 (M8.11 em diante) já têm spec. Os
+seguintes ganham spec na véspera de começar,
 com o prompt da seção 4. Spec escrita contra código que ainda não existe envelhece e passa a
 enganar o agente, e é por isso que não vale escrever tudo de uma vez.
 
