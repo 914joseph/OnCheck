@@ -153,6 +153,9 @@ extras. `ReviewExpenseViewModel` preenche os campos gerais e deixa `items` vazio
   ```
 
   A chamada real depende de `app/google-services.json` (já versionado) e do App Check de debug.
+  O Gradle desinstala o app ao fim do `connectedDebugAndroidTest`; em um emulador cujos dados
+  devam ser preservados, acrescente
+  `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` ao comando acima.
   Se o Firebase recusar o token, copie o token exibido no logcat para o console do Firebase; o
   token não entra no repositório. O emulador precisa de Google Play Services e internet. Registre
   em `docs/benchmarks/itens-fixtures-sinteticas.md` o resultado por imagem, inclusive falhas de

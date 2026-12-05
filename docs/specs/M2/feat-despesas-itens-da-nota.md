@@ -100,6 +100,8 @@ banco é 5.
      O construtor rejeita nome em branco, quantidade menor ou igual a zero e valor unitário menor
      ou igual a zero, com mensagens em português. `subtotalCents` usa
      `quantity * unitPriceCents`, `setScale(0, RoundingMode.HALF_UP)` e `longValueExact()`.
+     Também rejeita, com mensagem em português, o item cujo subtotal arredondado não cabe em
+     `Long`: sem esse limite, uma quantidade muito grande transborda e derruba a tela.
 
   2. `QuantityFormatter` (domínio puro) aceita `6`, `1,5` e `0.25`, rejeita vazio, zero,
      negativo, texto e mais de um separador decimal. `format` remove zeros à direita e usa
