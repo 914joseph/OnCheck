@@ -87,6 +87,7 @@ class ReviewExpenseViewModel
                                     .toString(),
                             category = category,
                             receiptImagePath = receipt.imagePath,
+                            items = receipt.items,
                         )
                 } catch (exception: CancellationException) {
                     throw exception
@@ -126,6 +127,7 @@ class ReviewExpenseViewModel
                             category = validatedForm.category,
                             notes = validatedForm.notes,
                             source = if (initializedFromReceipt) ExpenseSource.SCANNED else ExpenseSource.MANUAL,
+                            items = validatedForm.items,
                         )
                     repository.saveExpense(expense)
                     form.receiptImagePath?.let { imagePath ->

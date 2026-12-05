@@ -114,6 +114,19 @@ internal fun buildReceiptResponseSchema(categories: List<ExpenseCategory>): Sche
                             ),
                         nullable = true,
                     ),
+                "items" to
+                    Schema.array(
+                        Schema.obj(
+                            properties =
+                                mapOf(
+                                    "name" to Schema.string(nullable = true),
+                                    "quantity" to Schema.double(nullable = true),
+                                    "unitPrice" to Schema.double(nullable = true),
+                                ),
+                            nullable = true,
+                        ),
+                        nullable = true,
+                    ),
             ),
     )
 }
@@ -130,12 +143,18 @@ private fun buildReceiptPrompt(
         $instruction
         Escolha a categoria somente entre estes IDs e rótulos: $categoryIds.
         Responda apenas com um objeto JSON, sem Markdown ou texto adicional, com as chaves
-        "merchantName", "amount", "date", "category" e "confidence".
+        "merchantName", "amount", "date", "category", "confidence" e "items".
         Não invente valores: qualquer campo que não encontrar deve ser null.
         "confidence" deve conter a confiança de cada campo ("merchantName", "amount", "date"
         e "category"): use "ALTA" quando estiver claramente legível, "MEDIA" quando houver
         dúvida e "BAIXA" quando não for encontrado ou estiver muito incerto.
         Use a data no formato yyyy-MM-dd e informe a categoria pelo ID exato, não pelo rótulo.
+        "items" deve ser uma lista dos produtos ou serviços da nota. Cada item tem "name",
+        "quantity" e "unitPrice". "quantity" é a quantidade, inclusive fracionária (ex.: 1.5);
+        "unitPrice" é o valor unitário em reais (ex.: 7.00), não em centavos.
+        Inclua apenas linhas de produtos ou serviços: não inclua subtotal, total, desconto ou
+        tributo. Se não houver itens legíveis, devolva "items": [] e não invente itens para
+        completar a soma.
         """.trimIndent()
 }
 

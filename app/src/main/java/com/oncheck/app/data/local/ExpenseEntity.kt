@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseItem
 import com.oncheck.app.domain.model.ExpenseSource
 
 @Entity(tableName = "expenses", indices = [Index("ownerId", "updatedAt")])
@@ -24,17 +25,20 @@ data class ExpenseEntity(
     val receiptPhotoPath: String? = null,
     @ColumnInfo(defaultValue = "MANUAL") val source: ExpenseSource = ExpenseSource.MANUAL,
 ) {
-    fun toDomain(category: ExpenseCategory) =
-        Expense(
-            id = id,
-            merchantName = merchantName,
-            amountCents = amountCents,
-            date = date,
-            category = category,
-            notes = notes,
-            receiptPhotoPath = receiptPhotoPath,
-            source = source,
-        )
+    fun toDomain(
+        category: ExpenseCategory,
+        items: List<ExpenseItem> = emptyList(),
+    ) = Expense(
+        id = id,
+        merchantName = merchantName,
+        amountCents = amountCents,
+        date = date,
+        category = category,
+        notes = notes,
+        receiptPhotoPath = receiptPhotoPath,
+        source = source,
+        items = items,
+    )
 
     companion object {
         fun fromDomain(

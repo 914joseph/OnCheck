@@ -11,4 +11,5 @@ data class Expense(
     val notes: String? = null,
     val receiptPhotoPath: String? = null,
     val source: ExpenseSource = ExpenseSource.MANUAL,
+    val items: List<ExpenseItem> = emptyList(),
 )

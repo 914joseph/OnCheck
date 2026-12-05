@@ -8,6 +8,7 @@ import com.oncheck.app.data.local.ExpenseEntity
 import com.oncheck.app.data.local.SyncStatus
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -15,6 +16,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.math.BigDecimal
 
 @RunWith(AndroidJUnit4::class)
 class ExpenseRepositoryImplTest {
@@ -24,7 +26,8 @@ class ExpenseRepositoryImplTest {
             val database = newDatabase()
             try {
                 val dao = database.expenseDao()
-                val repository = ExpenseRepositoryImpl(database, dao, database.categoryDao())
+                val repository =
+                    ExpenseRepositoryImpl(database, dao, database.categoryDao(), database.expenseItemDao())
                 dao.insert(
                     ExpenseEntity(
                         id = EXPENSE_ID,
@@ -81,7 +84,13 @@ class ExpenseRepositoryImplTest {
         runBlocking {
             val database = newDatabase()
             try {
-                val repository = ExpenseRepositoryImpl(database, database.expenseDao(), database.categoryDao())
+                val repository =
+                    ExpenseRepositoryImpl(
+                        database,
+                        database.expenseDao(),
+                        database.categoryDao(),
+                        database.expenseItemDao(),
+                    )
                 val exception =
                     runCatching {
                         repository.updateExpense(
@@ -98,6 +107,59 @@ class ExpenseRepositoryImplTest {
                 assertTrue(exception is IllegalArgumentException)
                 assertEquals("A despesa não existe mais.", exception?.message)
                 assertFalse(repository.observeExpenses().first().any { it.id == "missing" })
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun `items are saved, restored in order and replaced on edit`() =
+        runBlocking {
+            val database = newDatabase()
+            try {
+                val repository =
+                    ExpenseRepositoryImpl(
+                        database,
+                        database.expenseDao(),
+                        database.categoryDao(),
+                        database.expenseItemDao(),
+                    )
+                val items =
+                    listOf(
+                        ExpenseItem(name = "Pão francês", quantity = BigDecimal("6"), unitPriceCents = 125),
+                        ExpenseItem(name = "Café", quantity = BigDecimal("1.5"), unitPriceCents = 700),
+                    )
+                val expense =
+                    Expense(
+                        id = EXPENSE_ID,
+                        merchantName = "Padaria",
+                        amountCents = 1800,
+                        date = 1_700_000_000_000,
+                        category = ExpenseCategory.ALIMENTACAO,
+                        items = items,
+                    )
+
+                repository.saveExpense(expense)
+
+                assertEquals(items, repository.getExpense(EXPENSE_ID)?.items)
+                assertEquals(items, repository.observeExpense(EXPENSE_ID).first()?.items)
+
+                val resavedItems = listOf(items[1])
+                repository.saveExpense(expense.copy(items = resavedItems))
+
+                assertEquals(resavedItems, repository.getExpense(EXPENSE_ID)?.items)
+
+                val editedItems =
+                    listOf(
+                        ExpenseItem(name = "Pão francês", quantity = BigDecimal("7"), unitPriceCents = 125),
+                    )
+                repository.updateExpense(expense.copy(items = editedItems))
+
+                assertEquals(editedItems, repository.getExpense(EXPENSE_ID)?.items)
+
+                repository.updateExpense(expense.copy(items = emptyList()))
+
+                assertEquals(emptyList<ExpenseItem>(), repository.getExpense(EXPENSE_ID)?.items)
             } finally {
                 database.close()
             }
