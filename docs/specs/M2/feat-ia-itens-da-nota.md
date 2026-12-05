@@ -166,7 +166,7 @@ extras. `ReviewExpenseViewModel` preenche os campos gerais e deixa `items` vazio
 
 ## 5. Fora do escopo
 
-- Exibir os itens no detalhe da despesa: outra entrega.
+- Exibir os itens no detalhe da despesa: `feat/detalhe-despesa-itens` (M3.16).
 - Editar o texto do OCR antes de enviar ao modelo: `feat/ia/revisao-inteligente` já só exibe.
 - Extrair itens no fallback offline: o parser heurístico continua só com os campos gerais.
 - Trocar o modelo ou o modo padrão: `spike/ia/avaliar-modelos-llm` e ADR 0002.

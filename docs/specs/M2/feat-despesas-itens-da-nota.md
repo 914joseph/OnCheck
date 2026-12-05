@@ -166,7 +166,8 @@ banco é 5.
 ## 5. Fora do escopo
 
 - Extrair itens da nota com IA: `feat/ia/itens-da-nota` (M2.26).
-- Mostrar a lista de itens no detalhe, exportar itens ou usá-los no dashboard: outra entrega.
+- Mostrar a lista de itens no detalhe: `feat/detalhe-despesa-itens` (M3.16). Exportar itens ou
+  usá-los no dashboard: outra entrega.
 - Editar a foto ou o texto do recibo: `feat/ia/revisao-inteligente`.
 
 ## 6. Pegadinhas
