@@ -382,11 +382,13 @@ private fun ItemEditorDialog(
     val nameIsValid = normalizedName.isNotEmpty()
     val subtotalCents =
         if (nameIsValid && validQuantity != null && validUnitPrice != null) {
-            ExpenseItem(
-                name = normalizedName,
-                quantity = validQuantity,
-                unitPriceCents = validUnitPrice,
-            ).subtotalCents
+            runCatching {
+                ExpenseItem(
+                    name = normalizedName,
+                    quantity = validQuantity,
+                    unitPriceCents = validUnitPrice,
+                ).subtotalCents
+            }.getOrNull()
         } else {
             null
         }

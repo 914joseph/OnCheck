@@ -218,6 +218,7 @@ class ReceiptJsonParserTest {
                       {"name":"Arroz","quantity":"abc","unitPrice":5},
                       {"name":"Feijão","unitPrice":8},
                       {"name":"Açúcar","quantity":1},
+                      {"name":"Sal","quantity":99999999999999999,"unitPrice":100},
                       {"quantity":1,"unitPrice":3}
                     ]}
                     """.trimIndent(),

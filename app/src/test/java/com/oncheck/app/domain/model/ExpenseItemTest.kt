@@ -54,6 +54,18 @@ class ExpenseItemTest {
     }
 
     @Test
+    fun `accepts the largest subtotal that fits in cents`() {
+        assertEquals(Long.MAX_VALUE, item(quantity = "9223372036854775807", unitPriceCents = 1).subtotalCents)
+    }
+
+    @Test
+    fun `rejects a subtotal that does not fit in cents`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            item(quantity = "99999999999999999", unitPriceCents = 100)
+        }
+    }
+
+    @Test
     fun `rejects a non positive unit price`() {
         assertThrows(IllegalArgumentException::class.java) {
             item(unitPriceCents = 0)
