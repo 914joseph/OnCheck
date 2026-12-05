@@ -7,7 +7,7 @@ Este diretório reúne os artefatos de medição da extração de dados de recib
 - `modelo-resultados.csv`: resultados das 30 notas do dataset nos três modos de extração (`imagem com texto`, `só imagem` e `só texto`), com gabarito (`*_correto`), valores extraídos (`*_lido`), flags de acerto (`*_ok`) e latências (`ocr_ms`, `total_ms`).
 - `offline.csv`: resultados do modo `imagem com texto` executado sem conexão com a internet (fallback offline via `OfflineReceiptParser`), usando o mesmo cabeçalho de `modelo-resultados.csv`.
 - `extracao-de-recibos.md`: relatório consolidado com taxas de acerto exato por campo e por modo, latências médias e análise qualitativa.
-- `itens-fixtures-sinteticas.md`: verificação da extração de itens nas seis fixtures sintéticas, com o resultado de OCR, o resultado da IA e as pendências de App Check.
+- `itens-fixtures-sinteticas.md`: verificação da extração de itens nas seis fixtures sintéticas, com gabarito e resultado de OCR e da IA por fixture, o fluxo conferido no app e as limitações da medição.
 
 ## Dataset real (fora do repositório)
 

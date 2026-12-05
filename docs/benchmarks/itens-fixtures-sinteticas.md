@@ -4,98 +4,179 @@
 - **OCR local:** ML Kit Text Recognition (`com.google.mlkit:text-recognition:16.0.1`)
 - **Modo de extração:** `IMAGE_AND_TEXT` (imagem + texto do OCR), o mesmo usado pelo teste
   `ReceiptItemsFixtureTest`; o padrão de produção continua `IMAGE_ONLY`, conforme o ADR 0002.
-- **Data da medição:** 2026-12-04
+- **Data da medição:** 2026-12-05, entre 00:23 e 00:24 (horário de Brasília)
 - **Ambiente:** emulador `Medium_Phone_API_37.0` (API 37), build depurável (`app-debug`),
-  Google Play Services instalado e `generativelanguage.googleapis.com` acessível.
+  Google Play Services e internet. A chamada depende de o token de debug do App Check do
+  emulador estar registrado no projeto Firebase; o token não entra no repositório.
 - **Comando:**
 
   ```shell
   ./gradlew :app:connectedDebugAndroidTest \
     -Pandroid.testInstrumentationRunnerArguments.class=com.oncheck.app.data.remote.ReceiptItemsFixtureTest \
-    -Pandroid.testInstrumentationRunnerArguments.aiFixtures=true
+    -Pandroid.testInstrumentationRunnerArguments.aiFixtures=true \
+    -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
   ```
+
+  O último argumento não vem da spec. Sem ele, o Gradle desinstala o app ao fim do teste, o que
+  apaga o banco do emulador e o token de debug do App Check junto.
 
 ## 1. Resultado geral
 
-**Nenhuma das seis fixtures chegou a ser extraída pela IA.** O OCR local reconheceu texto em
-todas as imagens, mas a chamada ao Firebase AI Logic foi recusada antes de o modelo responder,
-com o mesmo erro em todas as imagens:
+**As seis fixtures passaram:** 6 de 6 notas e 15 de 15 itens. Em cada nota, estabelecimento, total,
+data e categoria lidos pela IA foram iguais ao gabarito, e cada item repetiu nome, quantidade e
+valor unitário esperados. A comparação é exata por campo. O teste não exige que a soma dos itens
+bata com o total da nota; nas seis fixtures ela bate.
+
+| Fixture | Itens lidos / esperados | OCR local | Resultado |
+|---|---|---|---|
+| `alimentacao.png` | 3 / 3 | 369 caracteres | passou |
+| `transporte.png` | 2 / 2 | 333 caracteres | passou |
+| `lazer.png` | 2 / 2 | 317 caracteres | passou |
+| `saude.png` | 3 / 3 | 374 caracteres | passou |
+| `casa.png` | 3 / 3 | 380 caracteres | passou |
+| `outros.png` | 2 / 2 | 324 caracteres | passou |
+
+A saída do teste no logcat (tag `OnCheckFixtures`), sem cortes:
 
 ```text
-falha na análise: Firebase App Check token is invalid.
+Verificação das fixtures sintéticas
+alimentacao.png: ok
+  · OCR: 369 caracteres
+  · lido: PADARIA PAO QUENTE LTDA · 43,50 · 2026-11-15 · ALIMENTACAO
+  · item 1: PAO FRANCES · 6 × 1,25
+  · item 2: CAFE COADO GRANDE · 2 × 7,00
+  · item 3: QUEIJO MINAS FRESCAL · 1 × 22,00
+transporte.png: ok
+  · OCR: 333 caracteres
+  · lido: POSTO AVENIDA CENTRAL · 175,00 · 2026-11-18 · TRANSPORTE
+  · item 1: GASOLINA COMUM · 25 × 5,80
+  · item 2: ADITIVO FLEX 200ML · 1 × 30,00
+lazer.png: ok
+  · OCR: 317 caracteres
+  · lido: CINEMA ESTRELA SUL · 94,00 · 2026-11-20 · LAZER
+  · item 1: INGRESSO INTEIRA 2D · 2 × 32,00
+  · item 2: COMBO PIPOCA GRANDE · 1 × 30,00
+saude.png: ok
+  · OCR: 374 caracteres
+  · lido: DROGARIA VIDA PLENA · 86,80 · 2026-11-21 · SAUDE
+  · item 1: DIPIRONA 500MG 10CP · 2 × 12,90
+  · item 2: VITAMINA C 1G 30CP · 1 × 36,00
+  · item 3: PROTETOR SOLAR FPS50 · 1 × 25,00
+casa.png: ok
+  · OCR: 380 caracteres
+  · lido: FERRAGENS CASA NOVA · 119,60 · 2026-11-23 · CASA
+  · item 1: LAMPADA LED 9W · 4 × 14,90
+  · item 2: EXTENSAO ELETRICA 5M · 1 × 42,00
+  · item 3: FITA ISOLANTE 20M · 2 × 9,00
+outros.png: ok
+  · OCR: 324 caracteres
+  · lido: PAPELARIA HORIZONTE · 63,00 · 2026-11-25 · OUTROS
+  · item 1: CADERNO UNIVERSITARIO · 2 × 21,50
+  · item 2: CANETA ESFEROGRAFICA · 5 × 4,00
 ```
-
-O logcat confirma que o provedor de App Check de debug está ativo e que o token do emulador não
-está registrado no projeto Firebase:
-
-```text
-W FirebaseAppCheck: Debug token was rejected by server. Register it with:
-  firebase appcheck:debugtokens:create <token> --project <projeto> --app <app>
-```
-
-O token de debug não é reproduzível e não entra no repositório. Sem registrá-lo no console do
-Firebase, a verificação real fica bloqueada; o teste de instrumentação falha no fim com o
-relatório acumulado, como esperado.
 
 ## 2. Resultado por fixture
 
-As colunas "esperado" vêm de `app/src/androidTest/assets/receipts/gabarito.json`. A coluna
-"lido" ficaria com os campos retornados pela IA; como a chamada foi recusada, não houve resposta
-para comparar.
+"Gabarito" vem de `app/src/androidTest/assets/receipts/gabarito.json`; "lido" é o que a IA
+devolveu. Nome de item é comparado sem acento, em maiúsculas e com espaços comprimidos; aqui vão
+como vieram na resposta.
 
-| Fixture | Esperado (estabelecimento · total · data · categoria) | Itens esperados | OCR local | IA | Resultado |
-|---|---|---|---|---|---|
-| `alimentacao.png` | PADARIA PAO QUENTE LTDA · R$ 43,50 · 2026-11-15 · Alimentação | 3 itens | 369 caracteres | sem resposta: App Check recusou o token | falhou (bloqueado antes da extração) |
-| `transporte.png` | POSTO AVENIDA CENTRAL · R$ 175,00 · 2026-11-18 · Transporte | 2 itens | 333 caracteres | sem resposta: App Check recusou o token | falhou (bloqueado antes da extração) |
-| `lazer.png` | CINEMA ESTRELA SUL · R$ 94,00 · 2026-11-20 · Lazer | 2 itens | 317 caracteres | sem resposta: App Check recusou o token | falhou (bloqueado antes da extração) |
-| `saude.png` | DROGARIA VIDA PLENA · R$ 86,80 · 2026-11-21 · Saúde | 3 itens | 374 caracteres | sem resposta: App Check recusou o token | falhou (bloqueado antes da extração) |
-| `casa.png` | FERRAGENS CASA NOVA · R$ 119,60 · 2026-11-23 · Casa | 3 itens | 380 caracteres | sem resposta: App Check recusou o token | falhou (bloqueado antes da extração) |
-| `outros.png` | PAPELARIA HORIZONTE · R$ 63,00 · 2026-11-25 · Outros | 2 itens | 324 caracteres | sem resposta: App Check recusou o token | falhou (bloqueado antes da extração) |
+### `alimentacao.png` — passou
 
-### Itens do gabarito
+| Campo | Gabarito | Lido |
+|---|---|---|
+| Estabelecimento | PADARIA PAO QUENTE LTDA | PADARIA PAO QUENTE LTDA |
+| Total | R$ 43,50 | R$ 43,50 |
+| Data | 2026-11-15 | 2026-11-15 |
+| Categoria | `ALIMENTACAO` | `ALIMENTACAO` |
+| Item 1 | PAO FRANCES · 6 × R$ 1,25 | PAO FRANCES · 6 × R$ 1,25 |
+| Item 2 | CAFE COADO GRANDE · 2 × R$ 7,00 | CAFE COADO GRANDE · 2 × R$ 7,00 |
+| Item 3 | QUEIJO MINAS FRESCAL · 1 × R$ 22,00 | QUEIJO MINAS FRESCAL · 1 × R$ 22,00 |
 
-| Fixture | Item | Quantidade | Valor unitário | Subtotal |
-|---|---|---|---|---|
-| `alimentacao.png` | PAO FRANCES | 6 | R$ 1,25 | R$ 7,50 |
-| `alimentacao.png` | CAFE COADO GRANDE | 2 | R$ 7,00 | R$ 14,00 |
-| `alimentacao.png` | QUEIJO MINAS FRESCAL | 1 | R$ 22,00 | R$ 22,00 |
-| `transporte.png` | GASOLINA COMUM | 25 | R$ 5,80 | R$ 145,00 |
-| `transporte.png` | ADITIVO FLEX 200ML | 1 | R$ 30,00 | R$ 30,00 |
-| `lazer.png` | INGRESSO INTEIRA 2D | 2 | R$ 32,00 | R$ 64,00 |
-| `lazer.png` | COMBO PIPOCA GRANDE | 1 | R$ 30,00 | R$ 30,00 |
-| `saude.png` | DIPIRONA 500MG 10CP | 2 | R$ 12,90 | R$ 25,80 |
-| `saude.png` | VITAMINA C 1G 30CP | 1 | R$ 36,00 | R$ 36,00 |
-| `saude.png` | PROTETOR SOLAR FPS50 | 1 | R$ 25,00 | R$ 25,00 |
-| `casa.png` | LAMPADA LED 9W | 4 | R$ 14,90 | R$ 59,60 |
-| `casa.png` | EXTENSAO ELETRICA 5M | 1 | R$ 42,00 | R$ 42,00 |
-| `casa.png` | FITA ISOLANTE 20M | 2 | R$ 9,00 | R$ 18,00 |
-| `outros.png` | CADERNO UNIVERSITARIO | 2 | R$ 21,50 | R$ 43,00 |
-| `outros.png` | CANETA ESFEROGRAFICA | 5 | R$ 4,00 | R$ 20,00 |
+### `transporte.png` — passou
 
-Nas seis fixtures a soma dos itens do gabarito é igual ao total da nota. O teste **não** usa essa
-igualdade como requisito: ele compara cada item com o gabarito e mantém o total da nota
-independente da soma dos itens.
+| Campo | Gabarito | Lido |
+|---|---|---|
+| Estabelecimento | POSTO AVENIDA CENTRAL | POSTO AVENIDA CENTRAL |
+| Total | R$ 175,00 | R$ 175,00 |
+| Data | 2026-11-18 | 2026-11-18 |
+| Categoria | `TRANSPORTE` | `TRANSPORTE` |
+| Item 1 | GASOLINA COMUM · 25 × R$ 5,80 | GASOLINA COMUM · 25 × R$ 5,80 |
+| Item 2 | ADITIVO FLEX 200ML · 1 × R$ 30,00 | ADITIVO FLEX 200ML · 1 × R$ 30,00 |
 
-## 3. O que já foi verificado sem a chamada real
+### `lazer.png` — passou
 
-- O parser aceita itens válidos, descarta item inválido sozinho e preserva os campos gerais em
-  lista ausente, nula, vazia, de tipo errado ou com um item ruim entre válidos
-  (`ReceiptJsonParserTest`).
-- O prompt e o schema pedem `name`, `quantity` e `unitPrice` em reais, aceitam quantidade
-  fracionária e proíbem inventar itens (`GeminiReceiptAnalyzerPromptTest`).
-- A revisão abre com os itens no mesmo formulário editável do cadastro manual, e a soma é apenas
-  referência (`ReviewExpenseViewModel`, `ExpenseForm`).
-- No emulador, o fluxo manual foi exercitado: adicionar dois itens (um com quantidade `1,5`),
-  editar a quantidade, remover um item, salvar, reabrir e confirmar a persistência. As capturas
-  estão em `capturas/feat-ia-itens-da-nota/` (pasta local, fora do Git).
+| Campo | Gabarito | Lido |
+|---|---|---|
+| Estabelecimento | CINEMA ESTRELA SUL | CINEMA ESTRELA SUL |
+| Total | R$ 94,00 | R$ 94,00 |
+| Data | 2026-11-20 | 2026-11-20 |
+| Categoria | `LAZER` | `LAZER` |
+| Item 1 | INGRESSO INTEIRA 2D · 2 × R$ 32,00 | INGRESSO INTEIRA 2D · 2 × R$ 32,00 |
+| Item 2 | COMBO PIPOCA GRANDE · 1 × R$ 30,00 | COMBO PIPOCA GRANDE · 1 × R$ 30,00 |
 
-## 4. Pendência para concluir a verificação real
+### `saude.png` — passou
 
-1. Registrar o token de debug exibido no logcat no Firebase App Check do projeto (o valor muda a
-   cada instalação e não deve ser commitado).
-2. Rodar novamente o comando acima no emulador com Play Services e internet.
-3. Substituir a tabela da seção 2 pelos campos e itens realmente lidos e registrar aqui o
-   resultado de cada fixture.
+| Campo | Gabarito | Lido |
+|---|---|---|
+| Estabelecimento | DROGARIA VIDA PLENA | DROGARIA VIDA PLENA |
+| Total | R$ 86,80 | R$ 86,80 |
+| Data | 2026-11-21 | 2026-11-21 |
+| Categoria | `SAUDE` | `SAUDE` |
+| Item 1 | DIPIRONA 500MG 10CP · 2 × R$ 12,90 | DIPIRONA 500MG 10CP · 2 × R$ 12,90 |
+| Item 2 | VITAMINA C 1G 30CP · 1 × R$ 36,00 | VITAMINA C 1G 30CP · 1 × R$ 36,00 |
+| Item 3 | PROTETOR SOLAR FPS50 · 1 × R$ 25,00 | PROTETOR SOLAR FPS50 · 1 × R$ 25,00 |
 
-Enquanto o token não for registrado, a chamada real e a comparação com o gabarito continuam
-**não verificadas**. Nenhum resultado foi inventado ou simulado neste relatório.
+### `casa.png` — passou
+
+| Campo | Gabarito | Lido |
+|---|---|---|
+| Estabelecimento | FERRAGENS CASA NOVA | FERRAGENS CASA NOVA |
+| Total | R$ 119,60 | R$ 119,60 |
+| Data | 2026-11-23 | 2026-11-23 |
+| Categoria | `CASA` | `CASA` |
+| Item 1 | LAMPADA LED 9W · 4 × R$ 14,90 | LAMPADA LED 9W · 4 × R$ 14,90 |
+| Item 2 | EXTENSAO ELETRICA 5M · 1 × R$ 42,00 | EXTENSAO ELETRICA 5M · 1 × R$ 42,00 |
+| Item 3 | FITA ISOLANTE 20M · 2 × R$ 9,00 | FITA ISOLANTE 20M · 2 × R$ 9,00 |
+
+### `outros.png` — passou
+
+| Campo | Gabarito | Lido |
+|---|---|---|
+| Estabelecimento | PAPELARIA HORIZONTE | PAPELARIA HORIZONTE |
+| Total | R$ 63,00 | R$ 63,00 |
+| Data | 2026-11-25 | 2026-11-25 |
+| Categoria | `OUTROS` | `OUTROS` |
+| Item 1 | CADERNO UNIVERSITARIO · 2 × R$ 21,50 | CADERNO UNIVERSITARIO · 2 × R$ 21,50 |
+| Item 2 | CANETA ESFEROGRAFICA · 5 × R$ 4,00 | CANETA ESFEROGRAFICA · 5 × R$ 4,00 |
+
+## 3. Fluxo completo no app
+
+Além do teste de instrumentação, percorri o fluxo do app no mesmo emulador, com o APK depurável e
+o modo padrão de produção (`IMAGE_ONLY`):
+
+- `alimentacao.png`, escolhida pela galeria: a revisão abriu com estabelecimento, total, data e
+  categoria da nota e com os três itens (6 × R$ 1,25, 2 × R$ 7,00 e 1 × R$ 22,00). A soma dos
+  itens ficou em R$ 43,50, igual ao total; o total da nota não é alterado pela soma.
+- Antes de salvar, troquei a quantidade do primeiro item para 8 e removi o terceiro. A soma
+  passou a R$ 24,00 e o total da nota continuou R$ 43,50.
+- Depois de salvar, a edição da despesa reabriu com os dois itens corrigidos. No banco, a tabela
+  `expense_items` guarda a quantidade como texto normalizado (`8`, `2`) e o valor em centavos.
+- Um comprovante sintético sem linhas de produto devolveu lista vazia: a revisão abriu com os
+  campos gerais preenchidos e "Nenhum item adicionado.", e a despesa foi salva sem itens.
+
+As capturas dessas telas ficam em `capturas/feat-ia-itens-da-nota/`, pasta local fora do Git.
+
+## 4. Limitações e observações
+
+- **Falha real registrada.** A primeira execução, em 2026-12-04 às 22h, foi recusada antes de o
+  modelo responder: `Firebase App Check token is invalid`. O token de debug do emulador não estava
+  registrado no projeto Firebase. Com o token registrado, as execuções seguintes passaram nas
+  seis: uma em 2026-12-04 às 23h31, pelo mesmo teste disparado com `adb shell am instrument`, e
+  duas pelo comando acima (2026-12-04 às 23h58 e 2026-12-05 às 00h23, já com o código final).
+- **O modelo não é determinístico.** Cada execução é uma amostra. O resultado acima é o da última
+  execução, com o código final do branch; quem rodar de novo deve comparar a saída com o gabarito,
+  e não com esta tabela.
+- **Emulador não representa a release.** A verificação prova o fluxo, o prompt e o parser. A
+  leitura com o APK de release e App Check de produção (Play Integrity) fica para a release de
+  avaliação, em aparelho real.
