@@ -5,7 +5,7 @@
 | Fase | M2 · Prioridade P2 · Tamanho P |
 | Depende de | `spike/benchmark-extracao` |
 | Épico | IA de recibos |
-| Issues | M2.25 (#100) |
+| Issues | M2.27 (#100) |
 | Adequado para | ZCode com a pessoa no loop. A seleção de recibos de teste e a decisão de trocar o modelo precisam de revisão humana. |
 
 ## 1. Resultado esperado
@@ -42,7 +42,7 @@ detalhes técnicos não são exibidos ao usuário.
 
 ## 4. Tarefas
 
-### M2.25 — Comparar modelos LLM para recibos
+### M2.27 — Comparar modelos LLM para recibos
 
 - **O que:** comparar o modelo atual com candidatos suportados pelo Firebase AI Logic.
 - **Arquivos:** criar `docs/benchmarks/modelos-llm.md`; alterar código de teste/ferramentas somente
