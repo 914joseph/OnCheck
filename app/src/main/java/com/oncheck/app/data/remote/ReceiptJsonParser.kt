@@ -1,14 +1,18 @@
 package com.oncheck.app.data.remote
 
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseItem
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.model.FieldConfidence
 import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.domain.model.QuantityFormatter
 import com.oncheck.app.domain.model.ReceiptConfidence
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.LocalDate
 import java.time.ZoneId
@@ -60,6 +64,7 @@ object ReceiptJsonParser {
                     ?: return ReceiptParseResult.Failure("Não foi possível ler o valor da nota.")
             val parsedDate = receipt.date?.let(::parseDate)
             val resolvedCategory = resolveCategory(receipt.category, categories)
+            val items = parseItems(receipt.items)
 
             ReceiptParseResult.Success(
                 ExtractedReceiptData(
@@ -67,6 +72,7 @@ object ReceiptJsonParser {
                     amountCents = amountCents,
                     date = (parsedDate ?: today).atStartOfDay(zone).toInstant().toEpochMilli(),
                     category = resolvedCategory.category,
+                    items = items,
                     confidence =
                         ReceiptConfidence(
                             merchantName = receipt.confidence?.merchantName ?: FieldConfidence.MEDIA,
@@ -94,6 +100,36 @@ object ReceiptJsonParser {
         val primitive = this as? JsonPrimitive ?: return null
         if (!primitive.isString && primitive.content.toDoubleOrNull() == null) return null
         return primitive.content
+    }
+
+    private fun parseItems(value: JsonElement?): List<ExpenseItem> =
+        (value as? JsonArray)
+            ?.mapNotNull { element -> parseItem(element as? JsonObject) }
+            .orEmpty()
+
+    private fun parseItem(payload: JsonObject?): ExpenseItem? {
+        if (payload == null) return null
+        val namePrimitive = payload["name"] as? JsonPrimitive ?: return null
+        if (!namePrimitive.isString) return null
+        val name = namePrimitive.content.trim().takeIf(String::isNotEmpty) ?: return null
+        val quantity =
+            (payload["quantity"] as? JsonPrimitive)
+                ?.content
+                ?.let(QuantityFormatter::parse)
+                ?: return null
+        val unitPriceCents =
+            (payload["unitPrice"] as? JsonPrimitive)
+                ?.asAmountText()
+                ?.let(MoneyFormatter::centsFromText)
+                ?: return null
+        if (unitPriceCents <= 0) return null
+        return runCatching {
+            ExpenseItem(
+                name = name,
+                quantity = quantity,
+                unitPriceCents = unitPriceCents,
+            )
+        }.getOrNull()
     }
 
     private fun parseDate(value: String): LocalDate? =
@@ -139,6 +175,7 @@ object ReceiptJsonParser {
         val date: String? = null,
         val category: String? = null,
         val confidence: ReceiptConfidencePayload? = null,
+        val items: JsonElement? = null,
     )
 
     @Serializable
