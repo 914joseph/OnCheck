@@ -7,6 +7,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseItem
 import com.oncheck.app.domain.model.ExtractedReceiptData
+import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.domain.model.QuantityFormatter
 import com.oncheck.app.domain.receipt.ExtractionMode
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
@@ -35,6 +37,9 @@ class ReceiptItemsFixtureTest {
         runBlocking {
             val instrumentation = InstrumentationRegistry.getInstrumentation()
             val enabled = InstrumentationRegistry.getArguments().getString(ARGUMENT) == "true"
+            if (!enabled) {
+                Log.i(TAG, "Verificação real da IA é opt-in: rode com $ARGUMENT=true para executá-la.")
+            }
             assumeTrue(
                 "Verificação real da IA desativada; use $ARGUMENT=true para executar.",
                 enabled,
@@ -80,6 +85,7 @@ class ReceiptItemsFixtureTest {
                             results.add("falha na análise: ${error?.message ?: error?.javaClass?.simpleName}")
                         } else {
                             compareFixture(fixture, data, results)
+                            observations.addAll(describeRead(data))
                         }
                     } catch (exception: Exception) {
                         results.add("exceção: ${exception.message ?: exception.javaClass.simpleName}")
@@ -93,7 +99,7 @@ class ReceiptItemsFixtureTest {
                 report.appendResult(fixture.file, results, observations)
             }
 
-            Log.i(TAG, report.toString())
+            report.lines().filter { it.isNotEmpty() }.forEach { line -> Log.i(TAG, line) }
             assertTrue(report.toString(), allPassed)
         }
 
@@ -108,11 +114,7 @@ class ReceiptItemsFixtureTest {
         if (data.amountCents != fixture.amountCents) {
             results.add("total esperado ${fixture.amountCents}, lido ${data.amountCents}")
         }
-        val readDate =
-            Instant
-                .ofEpochMilli(data.date)
-                .atZone(ZoneId.systemDefault())
-                .toLocalDate()
+        val readDate = data.readDate()
         if (readDate != LocalDate.parse(fixture.date)) {
             results.add("data esperada ${fixture.date}, lida $readDate")
         }
@@ -149,6 +151,25 @@ class ReceiptItemsFixtureTest {
         observations.forEach { observation -> appendLine("  · $observation") }
         failures.forEach { failure -> appendLine("  - $failure") }
     }
+
+    /** O que a IA leu, para o relatório comparar com o gabarito. */
+    private fun describeRead(data: ExtractedReceiptData): List<String> {
+        val general =
+            "lido: ${data.merchantName} · ${MoneyFormatter.formatPlain(data.amountCents)} · " +
+                "${data.readDate()} · ${data.category.id}"
+        val items =
+            data.items.mapIndexed { index, item ->
+                "item ${index + 1}: ${item.name} · ${QuantityFormatter.format(item.quantity)} × " +
+                    MoneyFormatter.formatPlain(item.unitPriceCents)
+            }
+        return listOf(general) + items
+    }
+
+    private fun ExtractedReceiptData.readDate(): LocalDate =
+        Instant
+            .ofEpochMilli(date)
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
 
     private fun formatItems(items: List<ExpenseItem>): String =
         items.joinToString { item -> "${item.name} (${item.quantity} x ${item.unitPriceCents})" }
