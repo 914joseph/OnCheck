@@ -1,6 +1,7 @@
 package com.oncheck.app.ui.screens.review
 
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseItem
 import com.oncheck.app.domain.model.MoneyFormatter
 import java.time.LocalDate
 import java.time.ZoneId
@@ -12,6 +13,7 @@ sealed interface ExpenseFormResult {
         val date: Long,
         val category: ExpenseCategory,
         val notes: String?,
+        val items: List<ExpenseItem> = emptyList(),
     ) : ExpenseFormResult
 
     data class Invalid(
@@ -51,6 +53,7 @@ object ExpenseFormValidator {
             date = date,
             category = form.category,
             notes = form.notes.trim().ifEmpty { null },
+            items = form.items,
         )
     }
 }

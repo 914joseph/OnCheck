@@ -7,14 +7,16 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.oncheck.app.domain.model.ExpenseCategory
 
 @Database(
-    entities = [ExpenseEntity::class, CategoryEntity::class],
-    version = 5,
+    entities = [ExpenseEntity::class, CategoryEntity::class, ExpenseItemEntity::class],
+    version = 6,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
 
     abstract fun categoryDao(): CategoryDao
+
+    abstract fun expenseItemDao(): ExpenseItemDao
 
     companion object {
         val MIGRATION_1_2 =
@@ -83,6 +85,28 @@ abstract class AppDatabase : RoomDatabase() {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE expenses ADD COLUMN receiptPhotoPath TEXT")
                     db.execSQL("ALTER TABLE expenses ADD COLUMN source TEXT NOT NULL DEFAULT 'MANUAL'")
+                }
+            }
+
+        val MIGRATION_5_6 =
+            object : Migration(5, 6) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS expense_items (
+                            id TEXT NOT NULL PRIMARY KEY,
+                            expenseId TEXT NOT NULL,
+                            name TEXT NOT NULL,
+                            quantity TEXT NOT NULL,
+                            unitPriceCents INTEGER NOT NULL,
+                            position INTEGER NOT NULL
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS index_expense_items_expenseId " +
+                            "ON expense_items (expenseId)",
+                    )
                 }
             }
 

@@ -62,6 +62,7 @@ class ExpenseEditViewModel
                                     .toString(),
                             category = selectedCategory,
                             notes = expense.notes.orEmpty(),
+                            items = expense.items,
                         )
                     _formLoaded.value = true
                     _uiState.value = UiState.Success(false)
@@ -101,6 +102,7 @@ class ExpenseEditViewModel
                             date = validatedForm.date,
                             category = validatedForm.category,
                             notes = validatedForm.notes,
+                            items = validatedForm.items,
                         ),
                     )
                     _uiState.value = UiState.Success(true)
