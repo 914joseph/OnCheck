@@ -12,7 +12,9 @@ class GeminiReceiptAnalyzerPromptTest {
         val prompt = buildReceiptPrompt(listOf(ExpenseCategory("custom:123", "Pet")))
 
         assertTrue(prompt.contains("custom:123 (Pet)"))
-        assertTrue(prompt.contains("\"merchantName\", \"amount\", \"date\", \"category\" e \"confidence\""))
+        assertTrue(
+            prompt.contains("\"merchantName\", \"amount\", \"date\", \"category\", \"confidence\" e \"items\""),
+        )
         assertTrue(prompt.contains("\"ALTA\""))
         assertTrue(prompt.contains("\"MEDIA\""))
         assertTrue(prompt.contains("\"BAIXA\""))
@@ -26,6 +28,32 @@ class GeminiReceiptAnalyzerPromptTest {
         assertEquals("OBJECT", schema.type)
         assertEquals(true, schema.properties?.get("merchantName")?.nullable)
         assertEquals(listOf("custom:123"), schema.properties?.get("category")?.enum)
+    }
+
+    @Test
+    fun `response schema describes items with name quantity and unit price`() {
+        val schema = buildReceiptResponseSchema(listOf(ExpenseCategory.ALIMENTACAO))
+
+        val items = schema.properties?.get("items")
+        assertEquals("ARRAY", items?.type)
+        assertEquals(true, items?.nullable)
+        assertEquals("OBJECT", items?.items?.type)
+        val itemProperties = items?.items?.properties
+        assertEquals(setOf("name", "quantity", "unitPrice"), itemProperties?.keys)
+        assertEquals("STRING", itemProperties?.get("name")?.type)
+        assertEquals("NUMBER", itemProperties?.get("quantity")?.type)
+        assertEquals("NUMBER", itemProperties?.get("unitPrice")?.type)
+    }
+
+    @Test
+    fun `prompt asks for items without inventing or changing the total`() {
+        val prompt = buildReceiptPrompt(listOf(ExpenseCategory.ALIMENTACAO))
+
+        assertTrue(prompt.contains("\"items\""))
+        assertTrue(prompt.contains("quantidade, inclusive fracionária"))
+        assertTrue(prompt.contains("valor unitário em reais"))
+        assertTrue(prompt.contains("\"items\": []"))
+        assertTrue(prompt.contains("não invente itens"))
     }
 
     @Test

@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.oncheck.app.data.local.AppDatabase
 import com.oncheck.app.data.local.CategoryDao
 import com.oncheck.app.data.local.ExpenseDao
+import com.oncheck.app.data.local.ExpenseItemDao
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
 import com.oncheck.app.domain.repository.ExpenseRepository
 import dagger.Binds
@@ -38,6 +39,7 @@ object DatabaseModule {
                 AppDatabase.MIGRATION_2_3,
                 AppDatabase.MIGRATION_3_4,
                 AppDatabase.MIGRATION_4_5,
+                AppDatabase.MIGRATION_5_6,
             ).addCallback(AppDatabase.CALLBACK)
             .build()
 
@@ -46,4 +48,7 @@ object DatabaseModule {
 
     @Provides
     fun provideCategoryDao(database: AppDatabase): CategoryDao = database.categoryDao()
+
+    @Provides
+    fun provideExpenseItemDao(database: AppDatabase): ExpenseItemDao = database.expenseItemDao()
 }

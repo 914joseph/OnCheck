@@ -8,6 +8,7 @@ data class ExtractedReceiptData(
     val date: Long,
     val category: ExpenseCategory,
     val confidence: ReceiptConfidence = ReceiptConfidence(),
+    val items: List<ExpenseItem> = emptyList(),
     val warnings: List<ExtractionWarning> = emptyList(),
     val rawText: String? = null,
     val imagePath: String? = null,

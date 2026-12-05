@@ -1,9 +1,11 @@
 package com.oncheck.app.ui.screens.review
 
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -86,6 +88,39 @@ class ExpenseFormValidatorTest {
             )
 
         assertNull((result as ExpenseFormResult.Valid).notes)
+    }
+
+    @Test
+    fun `validate preserves items without changing the total`() {
+        val items =
+            listOf(
+                ExpenseItem(name = "Pão", quantity = BigDecimal("6"), unitPriceCents = 125),
+                ExpenseItem(name = "Café", quantity = BigDecimal("1.5"), unitPriceCents = 700),
+            )
+        val form =
+            ExpenseFormState(
+                merchantName = "Mercado",
+                amount = "12,50",
+                date = "2026-12-01",
+                items = items,
+            )
+
+        val result = ExpenseFormValidator.validate(form, zone) as ExpenseFormResult.Valid
+
+        assertEquals(1250L, result.amountCents)
+        assertEquals(items, result.items)
+        assertEquals(1800L, ExpenseItem.totalCents(result.items))
+    }
+
+    @Test
+    fun `validate accepts a form without items`() {
+        val result =
+            ExpenseFormValidator.validate(
+                ExpenseFormState(merchantName = "Mercado", amount = "12,50", date = "2026-12-01"),
+                zone,
+            ) as ExpenseFormResult.Valid
+
+        assertEquals(emptyList<ExpenseItem>(), result.items)
     }
 
     @Test

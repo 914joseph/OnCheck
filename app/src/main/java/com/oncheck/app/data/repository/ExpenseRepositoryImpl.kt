@@ -6,9 +6,12 @@ import com.oncheck.app.data.local.CategoryDao
 import com.oncheck.app.data.local.CategoryEntity
 import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ExpenseEntity
+import com.oncheck.app.data.local.ExpenseItemDao
+import com.oncheck.app.data.local.ExpenseItemEntity
 import com.oncheck.app.domain.model.CategoryRules
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseItem
 import com.oncheck.app.domain.repository.ExpenseRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -22,6 +25,7 @@ class ExpenseRepositoryImpl
         private val database: AppDatabase,
         private val expenseDao: ExpenseDao,
         private val categoryDao: CategoryDao,
+        private val expenseItemDao: ExpenseItemDao,
     ) : ExpenseRepository {
         override fun observeCategories(): Flow<List<ExpenseCategory>> =
             categoryDao.observeAll().map { categories -> categories.map(CategoryEntity::toDomain) }
@@ -37,12 +41,16 @@ class ExpenseRepositoryImpl
             }
 
         override fun observeExpense(id: String): Flow<Expense?> =
-            combine(expenseDao.observeById(id), observeCategories()) { entity, categories ->
+            combine(
+                expenseDao.observeById(id),
+                observeCategories(),
+                expenseItemDao.observeByExpense(id),
+            ) { entity, categories, items ->
                 entity?.let { expense ->
                     val category =
                         categories.firstOrNull { it.id == expense.categoryId }
                             ?: ExpenseCategory.fromValue(expense.categoryId)
-                    expense.toDomain(category)
+                    expense.toDomain(category, items.map(ExpenseItemEntity::toDomain))
                 }
             }
 
@@ -51,7 +59,8 @@ class ExpenseRepositoryImpl
             val category =
                 categoryDao.findById(entity.categoryId)?.toDomain()
                     ?: ExpenseCategory.fromValue(entity.categoryId)
-            return entity.toDomain(category)
+            val items = expenseItemDao.findByExpense(id).map(ExpenseItemEntity::toDomain)
+            return entity.toDomain(category, items)
         }
 
         override suspend fun saveExpense(expense: Expense) {
@@ -65,6 +74,8 @@ class ExpenseRepositoryImpl
                         now = System.currentTimeMillis(),
                     ),
                 )
+                expenseItemDao.deleteByExpense(expense.id)
+                expenseItemDao.insertAll(expense.items.toEntities(expense.id))
             }
         }
 
@@ -88,6 +99,8 @@ class ExpenseRepositoryImpl
                         source = current.source,
                     ),
                 )
+                expenseItemDao.deleteByExpense(expense.id)
+                expenseItemDao.insertAll(expense.items.toEntities(expense.id))
             }
         }
 
@@ -169,4 +182,7 @@ class ExpenseRepositoryImpl
             val isDuplicate = existing != null && existing.id != excludingId
             return CategoryRules.normalizeLabel(label, isDuplicate)
         }
+
+        private fun List<ExpenseItem>.toEntities(expenseId: String): List<ExpenseItemEntity> =
+            mapIndexed { position, item -> ExpenseItemEntity.fromDomain(expenseId, item, position) }
     }
