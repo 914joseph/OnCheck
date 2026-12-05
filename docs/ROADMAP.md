@@ -1,13 +1,16 @@
 # Roadmap do OnCheck
 
-**Versão:** 1.5 · **Data:** 03/12/2026
+**Versão:** 1.6 · **Data:** 04/12/2026
 **Objetivo:** levar o OnCheck (leitura de recibos com IA + controle de despesas) até um app
 completo para a inscrição na VibeDroid, construído em **branch → PR → issues** por feature, e
 entregue com **repositório público, releases de APK assinado e um roteiro que permita aos
 avaliadores testar todas as features nos próprios celulares**.
 
-> **Histórico:** a 1.5 registra o requisito de entrega para avaliadores: repositório público no
-> fim, APK assinado em GitHub Releases, IA funcionando fora da Play Store e backend de avaliação
+> **Histórico:** a 1.6 audita as tarefas do roadmap contra as issues do GitHub, cria o backlog
+> completo de M3 a M8, registra os itens da nota (M2.25 e M2.26), renumera a comparação de modelos
+> LLM para M2.27 e acrescenta a seleção múltipla de despesas (M3.15). A 1.5 registra o requisito
+> de entrega para avaliadores: repositório público no fim, APK assinado em GitHub Releases, IA
+> funcionando fora da Play Store e backend de avaliação
 > disponível (seção 2.5 e M8). A 1.4 detalhou o histórico de despesas, a lixeira sincronizada e
 > os fluxos de navegação e família. A 1.3 restringiu os agentes a GitHub Copilot e ZCode, com
 > verificação em emulador feita pelo ZCode, e registrou que o Copilot não cria issues e nomeia
@@ -39,10 +42,11 @@ Os branches estão listados em ordem de execução dentro de cada fase. Se o pra
 corte de baixo para cima dentro de cada fase (os P2 primeiro).
 
 **Quem executa é um agente de IA.** As regras que valem para todo agente estão em `AGENTS.md`.
-Os branches de M0 a M2 e os branches de entrega de M8 (M8.11 em diante) têm spec em
-`docs/specs/<fase>/<branch>.md`, com as `/` do nome do branch trocadas por `-`. O processo para
-despachar trabalho, revisar e manter as instruções está em `docs/FLUXO-DE-TRABALHO.md`. Os
-demais branches de M3 em diante ganham spec na véspera de começar.
+Os branches de M0 a M2 (exceto os itens da nota, M2.25 e M2.26), o `feat/dashboard-home` de M3 e
+os branches de entrega de M8 (M8.11 em diante) têm spec em `docs/specs/<fase>/<branch>.md`, com as
+`/` do nome do branch trocadas por `-`. O processo para despachar trabalho, revisar e manter as
+instruções está em `docs/FLUXO-DE-TRABALHO.md`. Os demais branches de M3 em diante ganham spec na
+véspera de começar.
 
 ---
 
@@ -50,10 +54,11 @@ demais branches de M3 em diante ganham spec na véspera de começar.
 
 Base: commit `b951a93` (`main`), retrato de quando o M0 começou.
 
-**Atualização em 2026-12-03.** As issues de M0, M1 e M2 estão fechadas e os branches
-correspondentes estão na `main`, incluindo a foto do recibo e a revisão inteligente. M3 e M4
-ainda não começaram. O retrato de 29/11 abaixo fica como histórico do início do M0; onde ele
-disser que algo não funciona, vale o estado atual da `main` e o CI.
+**Atualização em 2026-12-04.** As issues de M0, M1 e M2 estão fechadas e os branches
+correspondentes estão na `main`, incluindo a foto do recibo e a revisão inteligente. M3 começou:
+o dashboard (M3.1 a M3.5) entrou pela PR #139. M4 ainda não começou. O retrato de 29/11 abaixo
+fica como histórico do início do M0; onde ele disser que algo não funciona, vale o estado atual
+da `main` e o CI.
 
 **Atualização em 2026-11-29.** Já estão na `main` os branches `docs/instrucoes-para-agentes` e
 `chore/upgrade-toolchain`, o que resolve as lacunas 7 e 8, e o `.idea/` saiu do index (lacuna 6).
@@ -439,16 +444,17 @@ para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
 |---|---|---|
 | M0 | Fundação e organização | `docs/instrucoes-para-agentes` · `chore/upgrade-toolchain` · `feat/categorias-personalizadas` · `fix/scanner-decodificacao-de-imagem` · `fix/ia/modelo-do-gemini` · `chore/limpeza-repositorio` · `ci/github-actions` · `chore/labels-e-milestones` · `refactor/modelo-de-dados-sync` |
 | M1 | Estrutura do app | `feat/icone-adaptativo` · `feat/tema-material3` · `refactor/strings-recursos` · `feat/splash-screen` · `feat/navegacao-inferior` · `feat/cadastro-manual-despesa` · `feat/editar-excluir-despesa` · `feat/detalhe-despesa-voltar` |
-| M2 | IA de recibos (prioridade máxima) | `feat/ia/saida-estruturada` · `feat/ia/migracao-firebase-ai` · `feat/ia/ocr-ml-kit` · `feat/ia/pipeline-hibrido` · `spike/benchmark-extracao` · `spike/ia/avaliar-modelos-llm` · `feat/ia/revisao-inteligente` · `feat/ia/foto-do-recibo` |
-| M3 | Despesas e dashboard | `feat/dashboard-home` · `feat/gps-localizacao` · `feat/busca-e-filtros` · `feat/exportar-csv` |
+| M2 | IA de recibos (prioridade máxima) | `feat/ia/saida-estruturada` · `feat/ia/migracao-firebase-ai` · `feat/ia/ocr-ml-kit` · `feat/ia/pipeline-hibrido` · `spike/benchmark-extracao` · `feat/ia/revisao-inteligente` · `feat/ia/foto-do-recibo` · `feat/despesas/itens-da-nota` · `feat/ia/itens-da-nota` · `spike/ia/avaliar-modelos-llm` |
+| M3 | Despesas e dashboard | `feat/dashboard-home` · `feat/selecao-multipla-despesas` · `feat/gps-localizacao` · `feat/busca-e-filtros` · `feat/exportar-csv` |
 | M4 | Contas, modo visitante e sincronização | `spike/contas-prova-de-conceito` · `feat/contas/schema-remoto` · `feat/contas/cliente-supabase` · `feat/contas/modo-visitante` · `feat/contas/cadastro-email-senha` · `feat/contas/login-google` · `feat/contas/perfil` · `feat/contas/gerenciar-conta` · `feat/contas/sincronizacao` · `feat/contas/migrar-dados-visitante` · `feat/contas/recuperar-senha` · `feat/contas/lixeira-despesas` |
 | M5 | Central de notificações | `feat/notificacoes/centro` · `feat/notificacoes/canais-e-permissoes` |
 | M6 | Família | `feat/familia/modelo-de-dados` · `feat/familia/criar-gerenciar` · `feat/familia/convites` · `feat/familia/tela-familia` · `feat/familia/despesa-um-paga-por-todos` · `feat/familia/comprovantes-nuvem` · `feat/familia/despesa-cada-um-registra` · `feat/familia/prazos-notificacoes` · `feat/familia/recorrencia` |
 | M7 | Compartilhamento e configurações | `feat/compartilhar-nota-link` · `feat/compartilhar-imagem` · `feat/configuracoes/tema` · `feat/configuracoes/tela` |
 | M8 | Qualidade e release | `test/viewmodels-e-repositorios` · `test/ui-compose` · `feat/onboarding` · `feat/empty-states-polimento` · `feat/acessibilidade` · `feat/ia/app-check-producao` · `chore/release` · `chore/backend-avaliacao` · `test/dispositivos-e-versoes` · `docs/avaliacao` · `chore/repositorio-publico` |
 
-**Épicos (issues-mãe):** IA de recibos (M2), Contas e sincronização (M4), Central de
-notificações (M5), Família (M6), Configurações (M7) e Entrega para avaliadores (M8, #114).
+**Épicos (issues-mãe):** IA de recibos (M2, #227), Contas e sincronização (M4, #228), Central de
+notificações (M5, #229), Família (M6, #230), Configurações (M7, #231) e Entrega para avaliadores
+(M8, #114).
 
 `feat/configuracoes/tema` pode ser puxado para logo após M1 se você quiser o seletor
 claro/escuro mais cedo.
@@ -459,10 +465,11 @@ claro/escuro mais cedo.
 
 Formato de cada issue: o que fazer e, em *Aceita*, o critério de pronto.
 
-Os branches de M0 a M2 e os branches de entrega de M8 (M8.11 em diante) têm spec em
-`docs/specs/<fase>/<branch>.md`, com as `/` do nome do branch trocadas por `-`. A spec é a
-versão detalhada destas issues para o agente: arquivos, passos, tabelas de casos de teste e
-comandos de verificação. Os demais ganham spec na véspera.
+Os branches de M0 a M2 (exceto os itens da nota, M2.25 e M2.26), o `feat/dashboard-home` de M3 e
+os branches de entrega de M8 (M8.11 em diante) têm spec em `docs/specs/<fase>/<branch>.md`, com as
+`/` do nome do branch trocadas por `-`. A spec é a versão detalhada destas issues para o agente:
+arquivos, passos, tabelas de casos de teste e comandos de verificação. Os demais ganham spec na
+véspera.
 
 ### M0 — Fundação e organização
 
@@ -686,14 +693,6 @@ P1 · M · depende de `feat/ia/pipeline-hibrido`
 - M2.17 — Relatório em `docs/benchmarks/` e decisão por regra escrita antes da medição, em
   `docs/adr/0002-modo-padrao-de-extracao.md`.
 
-#### `spike/ia/avaliar-modelos-llm` — Comparar modelos LLM para recibos
-P2 · P · depende de `spike/benchmark-extracao`
-
-- M2.25 (#100) — Comparar o modelo atual com alternativas disponíveis no Firebase AI Logic, usando o
-  mesmo conjunto de recibos, prompt e schema. Registrar acerto por campo, latência e falhas
-  técnicas sem incluir imagens ou dados pessoais no repositório. Só recomendar uma troca quando
-  os resultados forem melhores e reproduzíveis; não alterar o modelo de produção neste spike.
-
 #### `feat/ia/revisao-inteligente` — Revisão com transparência
 P0 · M · depende de `spike/benchmark-extracao`
 
@@ -712,6 +711,28 @@ P1 · M · depende de `feat/ia/revisao-inteligente`
 - M2.23 — Foto no detalhe da despesa, em tela cheia ao tocar.
 - M2.24 — Indicador de origem na lista.
 
+#### `feat/despesas/itens-da-nota` — Itens da despesa
+P1 · M · depende de `feat/cadastro-manual-despesa`
+
+- M2.25 (#99) — Adicionar, editar e remover itens da despesa (nome, quantidade fracionária e valor
+  unitário), com subtotal, soma de referência e persistência. *Aceita:* o formulário sem itens
+  continua válido e a soma dos itens não substitui nem bloqueia o total da nota.
+
+#### `feat/ia/itens-da-nota` — Extrair itens da nota
+P1 · M · depende de `feat/despesas/itens-da-nota` e `spike/benchmark-extracao`
+
+- M2.26 (#98) — Extrair nome, quantidade e valor unitário dos itens na análise da nota e preencher
+  a seção de itens da revisão. *Aceita:* lista ausente ou inválida não inventa dados nem impede
+  revisar os campos gerais; a extração é conferida com as fixtures sintéticas da M2.15.
+
+#### `spike/ia/avaliar-modelos-llm` — Comparar modelos LLM para recibos
+P2 · P · depende de `spike/benchmark-extracao`
+
+- M2.27 (#100) — Comparar o modelo atual com alternativas disponíveis no Firebase AI Logic, usando o
+  mesmo conjunto de recibos, prompt e schema. Registrar acerto por campo, latência e falhas
+  técnicas sem incluir imagens ou dados pessoais no repositório. Só recomendar uma troca quando
+  os resultados forem melhores e reproduzíveis; não alterar o modelo de produção neste spike.
+
 ### M3 — Despesas e dashboard
 
 #### `feat/dashboard-home` — Home com dashboard
@@ -722,6 +743,14 @@ P0 · M · depende de `feat/editar-excluir-despesa`
 - M3.3 — Botão "Histórico" na tela Despesas e timeline cronológica agrupada por dia, semana e mês.
 - M3.4 — Filtros por categoria valem para o mês selecionado, com estado vazio por mês.
 - M3.5 — Cálculos em classe pura (`DashboardCalculator`) com testes unitários.
+
+#### `feat/selecao-multipla-despesas` — Seleção múltipla de despesas
+P1 · M · depende de `feat/dashboard-home` e `feat/editar-excluir-despesa`
+
+- M3.15 (#106) — Toque longo entra no modo de multiescolha, com checkbox por linha e lixeira para
+  excluir logicamente o lote com confirmação e Snackbar "Desfazer". O modo termina ao desmarcar o
+  último item, voltar, trocar de aba ou mudar o filtro. *Aceita:* a exclusão é transacional, falha
+  não exclui parte do lote e a tela de lixeira continua em M4.33.
 
 #### `feat/gps-localizacao` — Localização na despesa
 P1 · M · depende de `feat/cadastro-manual-despesa`
