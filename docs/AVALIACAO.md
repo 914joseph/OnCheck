@@ -78,7 +78,7 @@ sincronização em tempo real ficam limitadas.
 
 ## 5. Roteiro de teste
 
-Legenda: ✅ fluxo presente na `main` em 03/12/2026 · ⏳ planejado no roadmap.
+Legenda: ✅ fluxo presente na `main` em 05/12/2026 · ⏳ planejado no roadmap.
 
 O ✅ indica que o fluxo existe no código, não que já foi aprovado no APK de release. A release
 de avaliação só é publicada depois que cada caso for executado no APK, em aparelho real, e o
@@ -103,7 +103,8 @@ se algo diferente acontecer, reporte com o ID do caso (por exemplo, `AV-12`).
 | AV-07 | Digite um valor com vírgula decimal, por exemplo `12,34`. | O valor é salvo como R$ 12,34, sem arredondamento errado. | ✅ |
 | AV-08 | Abra uma despesa, edite o valor e salve. | O detalhe e a lista mostram o valor novo. | ✅ |
 | AV-09 | Exclua uma despesa e use Desfazer no aviso. | A despesa some da lista e volta ao desfazer; a confirmação não apaga outra despesa. | ✅ |
-| AV-53 | Adicione dois itens a uma despesa manual, edite a quantidade de um (inclusive uma fração, como `1,5`), remova o outro, salve e reabra a despesa. | Os itens e as quantidades persistem; subtotal e soma são atualizados; o total da nota não muda sozinho; remover um item não apaga os demais. | ⏳ |
+| AV-53 | Adicione dois itens a uma despesa manual, edite a quantidade de um (inclusive uma fração, como `1,5`), remova o outro, salve e reabra a despesa. | Os itens e as quantidades persistem; subtotal e soma são atualizados; o total da nota não muda sozinho; remover um item não apaga os demais. | ✅ |
+| AV-56 | Abra o detalhe de uma despesa com itens e de outra sem itens. | A primeira lista os itens com quantidade, valor unitário, subtotal e a soma; a segunda não mostra a seção Itens. | ✅ |
 
 ### 5.3 Escanear recibo e revisar com IA
 
@@ -117,8 +118,8 @@ se algo diferente acontecer, reporte com o ID do caso (por exemplo, `AV-12`).
 | AV-15 | Desligue a internet e escaneie um recibo com texto legível. | O app avisa que está no modo offline e preenche o que o parser local conseguir; a revisão continua editável. | ✅ |
 | AV-16 | Use um recibo em que a IA não encontre algum campo. | O campo fica vazio ou com baixa confiança destacada; o app não inventa um valor. | ✅ |
 | AV-17 | Tente escanear em um emulador ou aparelho sem Play Services. | A IA falha com mensagem compreensível; o cadastro manual continua disponível. | ✅ |
-| AV-54 | Escaneie um recibo fictício com produtos e confira a seção Itens na revisão. | Os itens aparecem com nome, quantidade e valor unitário; é possível editar e remover antes de salvar; a soma é só referência e o total da nota continua o valor lido. | ⏳ |
-| AV-55 | Use uma nota sem itens legíveis ou uma resposta da IA sem itens. | A seção mostra "Nenhum item adicionado."; os campos gerais lidos continuam preenchidos; nenhum item é inventado e a despesa pode ser salva. | ⏳ |
+| AV-54 | Escaneie um recibo fictício com produtos e confira a seção Itens na revisão. | Os itens aparecem com nome, quantidade e valor unitário; é possível editar e remover antes de salvar; a soma é só referência e o total da nota continua o valor lido. | ✅ |
+| AV-55 | Use uma nota sem itens legíveis ou uma resposta da IA sem itens. | A seção mostra "Nenhum item adicionado."; os campos gerais lidos continuam preenchidos; nenhum item é inventado e a despesa pode ser salva. | ✅ |
 
 ### 5.4 Categorias
 
@@ -231,6 +232,7 @@ custom ROM e se o erro apareceu com internet ou offline.
 - [ ] Testei o primeiro uso como visitante.
 - [ ] Cadastrei, editei, excluí e desfiz uma despesa.
 - [ ] Adicionei, editei e removi itens de uma despesa, inclusive com quantidade fracionária.
+- [ ] Abri no detalhe os itens de uma despesa.
 - [ ] Escaneei um recibo fictício pela câmera e pela galeria.
 - [ ] Conferi a revisão, a foto e o texto reconhecido.
 - [ ] Testei uma categoria personalizada e a exclusão com realocação.
