@@ -44,8 +44,8 @@ Os branches estão listados em ordem de execução dentro de cada fase. Se o pra
 corte de baixo para cima dentro de cada fase (os P2 primeiro).
 
 **Quem executa é um agente de IA.** As regras que valem para todo agente estão em `AGENTS.md`.
-Os branches de M0 a M2, `feat/dashboard-home` e
-`feat/detalhe-despesa-itens` de M3 e os branches de entrega de M8 (M8.11 em diante) têm spec em
+Os branches de M0 a M2, `feat/dashboard-home`, `feat/detalhe-despesa-itens` e
+`feat/gps-localizacao` de M3 e os branches de entrega de M8 (M8.11 em diante) têm spec em
 `docs/specs/<fase>/<branch>.md`, com as `/` do nome do branch trocadas por `-`. O processo para
 despachar trabalho, revisar e manter as instruções está em `docs/FLUXO-DE-TRABALHO.md`. Os demais
 branches de M3 em diante ganham spec na véspera de começar.
@@ -473,8 +473,8 @@ claro/escuro mais cedo.
 
 Formato de cada issue: o que fazer e, em *Aceita*, o critério de pronto.
 
-Os branches de M0 a M2, `feat/dashboard-home` e
-`feat/detalhe-despesa-itens` de M3 e os branches de entrega de M8 (M8.11 em diante) têm spec em
+Os branches de M0 a M2, `feat/dashboard-home`, `feat/detalhe-despesa-itens` e
+`feat/gps-localizacao` de M3 e os branches de entrega de M8 (M8.11 em diante) têm spec em
 `docs/specs/<fase>/<branch>.md`, com as `/` do nome do branch trocadas por `-`. A spec é a versão
 detalhada destas issues para o agente: arquivos, passos, tabelas de casos de teste e comandos de
 verificação. Os demais ganham spec na véspera.
