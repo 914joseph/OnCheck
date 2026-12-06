@@ -3,10 +3,13 @@ package com.oncheck.app.ui.screens.review
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.oncheck.app.domain.location.ExpenseLocationController
+import com.oncheck.app.domain.location.LocationEvent
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.domain.repository.LocationProvider
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -24,6 +27,7 @@ class ExpenseEditViewModel
     constructor(
         savedStateHandle: SavedStateHandle,
         private val repository: ExpenseRepository,
+        private val locationProvider: LocationProvider,
     ) : ViewModel() {
         private val expenseId: String = requireNotNull(savedStateHandle["id"])
 
@@ -38,6 +42,9 @@ class ExpenseEditViewModel
 
         private val _formLoaded = MutableStateFlow(false)
         val formLoaded = _formLoaded.asStateFlow()
+
+        private val locationController = ExpenseLocationController(locationProvider)
+        val locationState = locationController.state
 
         init {
             viewModelScope.launch {
@@ -80,6 +87,8 @@ class ExpenseEditViewModel
         fun updateForm(form: ExpenseFormState) {
             _formState.value = form
         }
+
+        fun onLocationEvent(event: LocationEvent) = locationController.onEvent(event)
 
         fun save() {
             if (_uiState.value == UiState.Loading) return

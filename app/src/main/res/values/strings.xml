@@ -103,6 +103,13 @@
     <string name="review_receipt_image_description">Foto do recibo</string>
     <string name="review_receipt_image_fullscreen_description">Foto do recibo em tela cheia</string>
 
+    <string name="location_use_current">Usar localização atual</string>
+    <string name="location_permission_title">Permissão de localização</string>
+    <string name="location_permission_message">O OnCheck quer usar a localização do aparelho para preencher o local da despesa com o endereço de onde você está. Se você negar, a despesa continua sendo salva normalmente, sem local.</string>
+    <string name="location_permission_allow">Permitir</string>
+    <string name="location_permission_not_now">Agora não</string>
+    <string name="location_error_permission_denied">A permissão de localização foi negada. A despesa continua sendo salva normalmente, sem local.</string>
+
     <string name="scanner_title">Analisar recibo</string>
     <string name="scanner_hint">Fotografe ou selecione uma imagem para extrair os dados com Gemini.</string>
     <string name="scanner_selected_image_description">Imagem do recibo selecionada</string>

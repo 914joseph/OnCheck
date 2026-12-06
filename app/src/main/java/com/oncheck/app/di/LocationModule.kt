@@ -1,0 +1,17 @@
+package com.oncheck.app.di
+
+import com.oncheck.app.data.local.DeviceLocationProvider
+import com.oncheck.app.domain.repository.LocationProvider
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class LocationModule {
+    @Binds
+    @Singleton
+    abstract fun bindLocationProvider(implementation: DeviceLocationProvider): LocationProvider
+}

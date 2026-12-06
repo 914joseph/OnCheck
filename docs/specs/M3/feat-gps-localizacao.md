@@ -99,14 +99,15 @@ scanner. O banco está na versão 6.
 
      ```xml
      <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+     <uses-feature android:name="android.hardware.location" android:required="false" />
      <uses-feature android:name="android.hardware.location.network" android:required="false" />
      ```
 
-     A segunda linha impede a loja de esconder o app de aparelho sem localização: a permissão
-     implica esse recurso como obrigatório. Confira no APK com
+     As duas linhas de `uses-feature` impedem a loja de esconder o app de aparelho sem localização:
+     a permissão implica esses dois recursos como obrigatórios. Confira no APK com
      `aapt2 dump badging app/build/outputs/apk/debug/app-debug.apk` (em
-     `$LOCALAPPDATA/Android/Sdk/build-tools/<versão>/`): tem que haver a linha
-     `uses-feature-not-required: name='android.hardware.location.network'`.
+     `$LOCALAPPDATA/Android/Sdk/build-tools/<versão>/`): cada um dos dois tem que aparecer numa
+     linha `uses-feature-not-required`.
 
   2. O que dá errado, em `domain/location/LocationFailure.kt`:
 
