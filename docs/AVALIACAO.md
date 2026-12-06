@@ -105,6 +105,7 @@ se algo diferente acontecer, reporte com o ID do caso (por exemplo, `AV-12`).
 | AV-09 | Exclua uma despesa e use Desfazer no aviso. | A despesa some da lista e volta ao desfazer; a confirmação não apaga outra despesa. | ✅ |
 | AV-53 | Adicione dois itens a uma despesa manual, edite a quantidade de um (inclusive uma fração, como `1,5`), remova o outro, salve e reabra a despesa. | Os itens e as quantidades persistem; subtotal e soma são atualizados; o total da nota não muda sozinho; remover um item não apaga os demais. | ✅ |
 | AV-56 | Abra o detalhe de uma despesa com itens e de outra sem itens. | A primeira lista os itens com quantidade, valor unitário, subtotal e a soma; a segunda não mostra a seção Itens. | ✅ |
+| AV-57 | Abra "Editar despesa" numa despesa com dez itens, altere um campo, role até o fim e salve. | Os botões Salvar e Cancelar ficam alcançáveis; ao salvar, a alteração aparece na lista e no detalhe. | ✅ |
 
 ### 5.3 Escanear recibo e revisar com IA
 
