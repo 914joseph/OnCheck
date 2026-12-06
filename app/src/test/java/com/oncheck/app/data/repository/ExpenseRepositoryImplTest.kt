@@ -9,6 +9,8 @@ import com.oncheck.app.data.local.SyncStatus
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseItem
+import com.oncheck.app.domain.model.ExpenseLocation
+import com.oncheck.app.domain.model.GeoPoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -160,6 +162,50 @@ class ExpenseRepositoryImplTest {
                 repository.updateExpense(expense.copy(items = emptyList()))
 
                 assertEquals(emptyList<ExpenseItem>(), repository.getExpense(EXPENSE_ID)?.items)
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun `location is saved, restored, updated and cleared on edit`() =
+        runBlocking {
+            val database = newDatabase()
+            try {
+                val dao = database.expenseDao()
+                val repository =
+                    ExpenseRepositoryImpl(database, dao, database.categoryDao(), database.expenseItemDao())
+                val resolved = ExpenseLocation("Rua A, 10", GeoPoint(-23.5505, -46.6333))
+                val expense =
+                    Expense(
+                        id = EXPENSE_ID,
+                        merchantName = "Padaria",
+                        amountCents = 1800,
+                        date = 1_700_000_000_000,
+                        category = ExpenseCategory.ALIMENTACAO,
+                        location = resolved,
+                    )
+
+                repository.saveExpense(expense)
+
+                assertEquals(resolved, repository.getExpense(EXPENSE_ID)?.location)
+                assertEquals(resolved, repository.observeExpense(EXPENSE_ID).first()?.location)
+                val listed = repository.observeExpenses().first().single()
+                assertEquals(resolved, listed.location)
+
+                val typed = expense.copy(location = ExpenseLocation("Padaria do José"))
+                repository.updateExpense(typed)
+
+                assertEquals(typed.location, repository.getExpense(EXPENSE_ID)?.location)
+                val updated = checkNotNull(dao.findById(EXPENSE_ID))
+                assertEquals("Padaria do José", updated.locationAddress)
+                assertEquals(null, updated.locationLatitude)
+                assertEquals(null, updated.locationLongitude)
+
+                repository.updateExpense(expense.copy(location = null))
+
+                assertEquals(null, repository.getExpense(EXPENSE_ID)?.location)
+                assertEquals(null, dao.findById(EXPENSE_ID)?.locationAddress)
             } finally {
                 database.close()
             }
