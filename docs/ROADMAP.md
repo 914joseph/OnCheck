@@ -442,7 +442,7 @@ para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
 
 | Fase | Milestone | Branches |
 |---|---|---|
-| M0 | Fundação e organização | `docs/instrucoes-para-agentes` · `chore/upgrade-toolchain` · `feat/categorias-personalizadas` · `fix/scanner-decodificacao-de-imagem` · `fix/ia/modelo-do-gemini` · `chore/limpeza-repositorio` · `ci/github-actions` · `chore/labels-e-milestones` · `refactor/modelo-de-dados-sync` |
+| M0 | Fundação e organização | `docs/instrucoes-para-agentes` · `chore/upgrade-toolchain` · `feat/categorias-personalizadas` · `fix/scanner-decodificacao-de-imagem` · `fix/ia/modelo-do-gemini` · `chore/limpeza-repositorio` · `ci/github-actions` · `chore/labels-e-milestones` · `refactor/modelo-de-dados-sync` · `fix/editar-despesa-rolagem` |
 | M1 | Estrutura do app | `feat/icone-adaptativo` · `feat/tema-material3` · `refactor/strings-recursos` · `feat/splash-screen` · `feat/navegacao-inferior` · `feat/cadastro-manual-despesa` · `feat/editar-excluir-despesa` · `feat/detalhe-despesa-voltar` |
 | M2 | IA de recibos (prioridade máxima) | `feat/ia/saida-estruturada` · `feat/ia/migracao-firebase-ai` · `feat/ia/ocr-ml-kit` · `feat/ia/pipeline-hibrido` · `spike/benchmark-extracao` · `feat/ia/revisao-inteligente` · `feat/ia/foto-do-recibo` · `feat/despesas/itens-da-nota` · `feat/ia/itens-da-nota` · `spike/ia/avaliar-modelos-llm` |
 | M3 | Despesas e dashboard | `feat/dashboard-home` · `feat/selecao-multipla-despesas` · `feat/gps-localizacao` · `feat/busca-e-filtros` · `feat/exportar-csv` |
@@ -567,6 +567,13 @@ P1 · P · depende de `refactor/modelo-de-dados-sync`
 
 - M0.23 — Validar agrupamento de milhares e posição do prefixo `R$` para evitar que entradas
   malformadas sejam convertidas silenciosamente em outro valor. Issue #75.
+
+#### `fix/editar-despesa-rolagem` — Rolagem na tela de edição de despesa
+P1 · P · depende de `feat/despesas/itens-da-nota` (M2.25)
+
+- M0.24 (#236) — Fazer "Editar despesa" rolar, para que "Salvar" e "Cancelar" fiquem alcançáveis
+  com qualquer quantidade de itens. *Aceita:* com dez itens, dá para rolar até os botões e salvar;
+  com poucos itens, a tela continua igual. Issue criada depois da verificação da M3.16.
 
 ### M1 — Estrutura do app
 

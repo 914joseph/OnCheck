@@ -168,6 +168,8 @@ banco é 5.
 - Extrair itens da nota com IA: `feat/ia/itens-da-nota` (M2.26).
 - Mostrar a lista de itens no detalhe: `feat/detalhe-despesa-itens` (M3.16). Exportar itens ou
   usá-los no dashboard: outra entrega.
+- Rolagem da tela de edição quando os itens a fazem passar do fim da tela:
+  `fix/editar-despesa-rolagem` (M0.24).
 - Editar a foto ou o texto do recibo: `feat/ia/revisao-inteligente`.
 
 ## 6. Pegadinhas
@@ -180,7 +182,9 @@ banco é 5.
   (`index_expense_items_expenseId`) e exportar o schema 6; sem isso o teste de migration falha.
 - `ExpenseEntity.toDomain` é usado em vários lugares. Dê ao parâmetro de itens um valor padrão
   para não quebrar os fluxos que não os carregam.
-- O formulário já está dentro de `verticalScroll`; não coloque uma `LazyColumn` dentro dele.
+- Não coloque uma `LazyColumn` dentro do formulário. A revisão (`ReviewExpenseScreen`) já o põe
+  dentro de `verticalScroll`; a tela de edição (`ExpenseEditScreen`) não, e por isso os botões
+  somem quando há muitos itens: é o que `fix/editar-despesa-rolagem` (M0.24) corrige.
 - O campo de valor unitário usa a máscara de centavos; não reaproveite `parseToCents` direto no
   `TextField` sem máscara.
 
