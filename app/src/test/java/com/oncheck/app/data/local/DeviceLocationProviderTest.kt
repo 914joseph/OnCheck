@@ -56,14 +56,6 @@ class DeviceLocationProviderTest {
             assertEquals(LocationFailure.LOCATION_TIMEOUT, failureOf { provider.currentLocation() })
         }
 
-    @Test
-    fun `the lookup timeout is split evenly among the providers`() {
-        assertEquals(listOf(5_000L, 5_000L, 5_000L), splitTimeout(15_000, 3))
-        assertEquals(listOf(7_500L, 7_500L), splitTimeout(15_000, 2))
-        assertEquals(listOf(15_000L), splitTimeout(15_000, 1))
-        assertEquals(listOf(3_334L, 3_333L, 3_333L), splitTimeout(10_000, 3))
-    }
-
     private fun grantPermission() = shadowOf(application).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
 
     private fun provider(lookupTimeoutMillis: Long = 2_000L) = DeviceLocationProvider(application, lookupTimeoutMillis)

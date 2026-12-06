@@ -375,14 +375,20 @@ scanner. O banco está na versão 6.
   3. `DeviceLocationProvider.currentLocation()`:
 
      1. Sem permissão, lança `PERMISSION_DENIED`.
-     2. Escolhe o primeiro provedor que existe e está habilitado, nesta ordem: `FUSED_PROVIDER`
-        (só a partir da API 31), `NETWORK_PROVIDER`, `GPS_PROVIDER`. Existência por
-        `allProviders`, que vale em qualquer versão. Se nenhum serve, lança `LOCATION_DISABLED`.
-     3. Pede uma posição com limite de 15 s (`LOCATION_TIMEOUT_MILLIS`). Sem posição no prazo,
-        lança `LOCATION_TIMEOUT`. Para o teste de timeout, a classe tem um construtor interno que
-        recebe o limite; o construtor do Hilt usa o valor padrão, porque o Hilt não enxerga valor
-        padrão de parâmetro.
+     2. Reúne os provedores que existem e estão habilitados: `FUSED_PROVIDER` (só a partir da API
+        31), `NETWORK_PROVIDER` e `GPS_PROVIDER`. Existência por `allProviders`, que vale em qualquer
+        versão. Se nenhum serve, lança `LOCATION_DISABLED`.
+     3. Pede uma posição a todos eles ao mesmo tempo, com limite de 15 s (`LOCATION_TIMEOUT_MILLIS`):
+        a primeira posição vence e cancela os outros pedidos, e um provedor que desiste (devolve
+        nulo) não encerra a espera dos demais. Sem posição no prazo, lança `LOCATION_TIMEOUT`. Para
+        o teste de timeout, a classe tem um construtor interno que recebe o limite; o construtor do
+        Hilt usa o valor padrão, porque o Hilt não enxerga valor padrão de parâmetro.
      4. Devolve `GeoPoint(location.latitude, location.longitude)`.
+
+     O pedido vai a todos os provedores, e não só ao primeiro que existe, porque o que entrega muda
+     de aparelho para aparelho: no emulador o combinado não gera posição para este app e só o GPS
+     entrega. Em sequência, cada provedor teria só uma fatia do limite, e o tempo seria gasto até
+     chegar no que entrega.
 
      O pedido de uma posição muda com a versão, porque `getCurrentLocation` é da API 30:
 
@@ -591,6 +597,13 @@ scanner. O banco está na versão 6.
 
   Desfaça cada mudança ao fim (`true` e `disable`). O timeout é provado em teste; no emulador só se
   o sistema não devolver posição em cache.
+
+  No emulador, o combinado não gera posição para este app e a posição só chega pelo GPS. Como a
+  permissão é só aproximada, o Android não aciona o GPS de novo antes de 10 minutos da posição
+  anterior: para repetir a primeira linha, espere os 10 minutos. O `geo fix` só entra com o GPS
+  ligado: envie a posição um instante depois de tocar em "Usar localização atual". O Geocoder do
+  emulador responde de cache, mesmo sem rede, para uma posição já consultada: na linha sem rede,
+  use uma posição nova.
 
 - **Não fazer:** buscar endereço digitado (M3.8); mostrar o local no detalhe (M3.9); pedir permissão
   precisa; usar o Fused Location Provider ou qualquer biblioteca de localização; logar coordenadas.
@@ -869,7 +882,15 @@ um build de banco 6 não abre banco 7. Ao terminar, deixe o APK do branch instal
   build sem commit, como na M0.11, e descarte com `git checkout -- <arquivo>`. Foi assim que a M0.11
   apareceu: o trecho de API 26 e 27 parecia certo e falhava para qualquer entrada.
 - **`requestSingleUpdate` não devolve nulo.** Se o provedor não consegue, fica esperando: o limite de
-  15 s é o que transforma isso em `LOCATION_TIMEOUT`. No ramo novo, o sistema também devolve nulo.
+  15 s é o que transforma isso em `LOCATION_TIMEOUT`. No ramo novo, o sistema também devolve nulo,
+  quando desiste do pedido; os outros provedores seguem esperando.
+- **Permissão só aproximada limita a frequência.** Para um app sem `ACCESS_FINE_LOCATION`, o Android
+  reescreve todo pedido de posição como de baixo consumo, com intervalo mínimo de 10 minutos
+  (`MIN_COARSE_INTERVAL_MS` em `LocationProviderManager`), e não aciona um provedor que já tem uma
+  posição em cache há menos de 10 minutos. Por isso "Usar localização atual" obtém uma posição nova
+  quando o aparelho está há um tempo sem calcular uma, e pode terminar em `LOCATION_TIMEOUT` se uma
+  foi calculada há poucos minutos e nenhum app pede localização nesse intervalo. Pedir alta precisão
+  não muda isso: o sistema troca a qualidade do pedido.
 - **O `Geocoder` do emulador** depende da rede e do serviço do Google. Se ele não responder, diga no
   PR e deixe a conferência no celular real como pendência.
 - **`adb emu geo fix` recebe longitude antes da latitude.**

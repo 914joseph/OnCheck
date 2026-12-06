@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.location.LocationRequest
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.Looper
@@ -19,7 +18,10 @@ import com.oncheck.app.domain.model.GeoPoint
 import com.oncheck.app.domain.repository.LocationProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -72,7 +74,7 @@ class DeviceLocationProvider
             return GeoPoint(location.latitude, location.longitude)
         }
 
-        /** Os provedores que existem e estão ligados: o fused, depois a rede e por último o GPS. */
+        /** Os provedores que existem e estão ligados, do mais econômico ao mais caro. */
         private fun enabledProviders(): List<String> {
             val candidates =
                 buildList {
@@ -85,18 +87,21 @@ class DeviceLocationProvider
         }
 
         /**
-         * Pede a cada provedor pela sua fatia do limite; a primeira posição vence. O combinado não liga o
-         * GPS para um pedido aproximado: sem fonte de rede ele não entrega nada, e o GPS entra de reserva.
+         * Pede a todos os provedores ao mesmo tempo, e a primeira posição vence e cancela os outros
+         * pedidos. Em sequência cada um teria só uma fatia do limite, e o que entrega muda de aparelho
+         * para aparelho: o combinado não entrega no emulador, e o GPS é o único que entrega lá.
          */
         @RequiresPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
-        private suspend fun requestFirstFix(providers: List<String>): Location? {
-            val slices = splitTimeout(lookupTimeoutMillis, providers.size)
-            for ((provider, slice) in providers.zip(slices)) {
-                val location = withTimeoutOrNull(slice) { requestOneFix(provider) }
-                if (location != null) return location
+        private suspend fun requestFirstFix(providers: List<String>): Location? =
+            withTimeoutOrNull(lookupTimeoutMillis) {
+                coroutineScope {
+                    val first = CompletableDeferred<Location>()
+                    providers.forEach { provider ->
+                        launch { requestOneFix(provider)?.let(first::complete) }
+                    }
+                    first.await()
+                }
             }
-            return null
-        }
 
         @RequiresPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
         private suspend fun requestOneFix(provider: String): Location? =
@@ -114,17 +119,11 @@ class DeviceLocationProvider
                 val executor = ContextCompat.getMainExecutor(context)
                 val consumer =
                     Consumer<Location> { location ->
+                        // O sistema entrega nulo quando desiste do pedido, por exemplo se o app sai
+                        // de primeiro plano.
                         if (continuation.isActive) continuation.resume(location)
                     }
-                // Um pedido de baixo consumo só acende o GPS quando a última posição tem mais de dez
-                // minutos. Para a reserva funcionar sempre, o pedido ao GPS sai em alta precisão.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && provider == LocationManager.GPS_PROVIDER) {
-                    val request =
-                        LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
-                    locationManager.getCurrentLocation(provider, request, signal, executor, consumer)
-                } else {
-                    locationManager.getCurrentLocation(provider, signal, executor, consumer)
-                }
+                locationManager.getCurrentLocation(provider, signal, executor, consumer)
                 continuation.invokeOnCancellation { signal.cancel() }
             }
 
@@ -148,13 +147,3 @@ class DeviceLocationProvider
             const val LOCATION_TIMEOUT_MILLIS = 15_000L
         }
     }
-
-/** Reparte o limite em fatias iguais entre os provedores; os restos de milissegundo vão para as primeiras. */
-internal fun splitTimeout(
-    totalMillis: Long,
-    parts: Int,
-): List<Long> {
-    val base = totalMillis / parts
-    val remainder = (totalMillis % parts).toInt()
-    return List(parts) { index -> base + if (index < remainder) 1L else 0L }
-}
