@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Fase | M3 · Prioridade P1 · Tamanho P |
-| Depende de | `feat/despesas/itens-da-nota` (M2.25) e `feat/editar-excluir-despesa`, as duas na `main`. A primeira entra pelo PR #233: não comece antes do merge. |
+| Depende de | `feat/despesas/itens-da-nota` (M2.25) e `feat/editar-excluir-despesa`, as duas na `main`: a primeira entrou pelo PR #233. |
 | Épico | Despesas e dashboard |
 | Issues | M3.16 (no GitHub: #234) |
 | Adequado para | ZCode com a pessoa no loop. É uma seção nova dentro do detalhe, e a pessoa testa no emulador logo depois da entrega. |

@@ -43,7 +43,7 @@ Os branches estão listados em ordem de execução dentro de cada fase. Se o pra
 corte de baixo para cima dentro de cada fase (os P2 primeiro).
 
 **Quem executa é um agente de IA.** As regras que valem para todo agente estão em `AGENTS.md`.
-Os branches de M0 a M2 (exceto os itens da nota, M2.25 e M2.26), `feat/dashboard-home` e
+Os branches de M0 a M2, `feat/dashboard-home` e
 `feat/detalhe-despesa-itens` de M3 e os branches de entrega de M8 (M8.11 em diante) têm spec em
 `docs/specs/<fase>/<branch>.md`, com as `/` do nome do branch trocadas por `-`. O processo para
 despachar trabalho, revisar e manter as instruções está em `docs/FLUXO-DE-TRABALHO.md`. Os demais
@@ -61,7 +61,7 @@ o dashboard (M3.1 a M3.5) entrou pela PR #139. M4 ainda não começou. O retrato
 fica como histórico do início do M0; onde ele disser que algo não funciona, vale o estado atual
 da `main` e o CI.
 
-**Atualização em 2026-12-05.** Os itens da nota (M2.25 e M2.26) estão no PR #233, em revisão. O
+**Atualização em 2026-12-05.** Os itens da nota (M2.25 e M2.26) estão na `main` pelo PR #233. O
 teste dessa entrega mostrou que os itens salvos não aparecem no detalhe da despesa; M3.16
 (`feat/detalhe-despesa-itens`) entrou no roadmap para mostrá-los lá, na issue #234.
 
@@ -470,7 +470,7 @@ claro/escuro mais cedo.
 
 Formato de cada issue: o que fazer e, em *Aceita*, o critério de pronto.
 
-Os branches de M0 a M2 (exceto os itens da nota, M2.25 e M2.26), `feat/dashboard-home` e
+Os branches de M0 a M2, `feat/dashboard-home` e
 `feat/detalhe-despesa-itens` de M3 e os branches de entrega de M8 (M8.11 em diante) têm spec em
 `docs/specs/<fase>/<branch>.md`, com as `/` do nome do branch trocadas por `-`. A spec é a versão
 detalhada destas issues para o agente: arquivos, passos, tabelas de casos de teste e comandos de
