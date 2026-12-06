@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.Delete
@@ -45,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.ui.common.ExpenseItemsSection
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDate
 import java.io.File
@@ -106,7 +109,12 @@ fun ExpenseDetailScreen(
         },
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when (val state = uiState) {
@@ -144,6 +152,9 @@ fun ExpenseDetailScreen(
                             stringResource(R.string.expense_detail_notes, notes),
                             style = MaterialTheme.typography.bodyLarge,
                         )
+                    }
+                    if (state.data.items.isNotEmpty()) {
+                        ExpenseItemsSection(state.data.items)
                     }
                 }
             }

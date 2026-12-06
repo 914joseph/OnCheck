@@ -105,6 +105,15 @@ para o `adb shell`: o Git Bash os converte em caminhos do Windows. Por isso a ca
 `exec-out`. O emulador instalado é o `Medium_Phone_API_37.0` (API 37). Testes em API 26 ou 27
 continuam sendo da pessoa.
 
+**Deixe o build do branch instalado.** A pessoa testa no emulador logo depois da entrega: ao
+terminar, o APK instalado deve ser o do branch que você verificou. Não recoloque o APK antigo. Um
+APK novo pode migrar o banco do emulador, que é dado da pessoa: antes do primeiro `install`,
+guarde fora do repositório uma cópia de `databases/` (`oncheck.db`, `-wal` e `-shm`, com o app
+parado, por `run-as com.oncheck.app`) e do APK instalado, e diga no PR se o banco migrou.
+
+O `connectedDebugAndroidTest` desinstala o app ao fim do teste e leva o banco junto. Acrescente
+`-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` ao comando.
+
 ## Entrega para avaliadores
 
 No fim, o repositório será público e os avaliadores vão instalar um APK de release nos próprios
