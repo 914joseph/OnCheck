@@ -19,4 +19,6 @@ data class ExpenseFormState(
 ) {
     fun withResolvedLocation(location: ExpenseLocation) =
         copy(locationText = location.address, resolvedLocation = location)
+
+    fun clearLocation() = copy(locationText = "", resolvedLocation = null)
 }

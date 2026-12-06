@@ -213,6 +213,7 @@ fun ExpenseForm(
             locationText = form.locationText,
             state = location,
             onTextChange = { onChange(form.copy(locationText = it)) },
+            onClearLocation = { onChange(form.clearLocation()) },
             onEvent = onLocationEvent,
             modifier = Modifier.fillMaxWidth(),
         )

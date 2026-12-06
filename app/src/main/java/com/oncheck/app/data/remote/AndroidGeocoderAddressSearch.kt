@@ -8,6 +8,7 @@ import androidx.annotation.RequiresApi
 import com.oncheck.app.domain.location.AddressText
 import com.oncheck.app.domain.location.LocationException
 import com.oncheck.app.domain.location.LocationFailure
+import com.oncheck.app.domain.model.ExpenseLocation
 import com.oncheck.app.domain.model.GeoPoint
 import com.oncheck.app.domain.repository.AddressSearch
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -29,15 +30,21 @@ class AndroidGeocoderAddressSearch
     ) : AddressSearch {
         override suspend fun addressFor(point: GeoPoint): String {
             val address =
-                fetch(GeocodeRequest.Position(point)).firstOrNull()
+                fetch(GeocodeRequest.Position(point), MAX_ADDRESS_RESULTS).firstOrNull()
                     ?: throw LocationException(LocationFailure.ADDRESS_UNAVAILABLE)
             return address.toLocationText() ?: throw LocationException(LocationFailure.ADDRESS_UNAVAILABLE)
         }
 
+        override suspend fun search(query: String): List<ExpenseLocation> =
+            fetch(GeocodeRequest.Name(query), MAX_SEARCH_RESULTS).mapNotNull { address -> address.toExpenseLocation() }
+
         /** Toda falha do serviço, inclusive sem rede e sem resposta a tempo, vira ADDRESS_UNAVAILABLE. */
-        private suspend fun fetch(request: GeocodeRequest): List<Address> =
+        private suspend fun fetch(
+            request: GeocodeRequest,
+            maxResults: Int,
+        ): List<Address> =
             try {
-                withContext(Dispatchers.IO) { fetchOnIo(request) }
+                withContext(Dispatchers.IO) { fetchOnIo(request, maxResults) }
             } catch (exception: LocationException) {
                 throw exception
             } catch (exception: CancellationException) {
@@ -46,14 +53,17 @@ class AndroidGeocoderAddressSearch
                 throw LocationException(LocationFailure.ADDRESS_UNAVAILABLE)
             }
 
-        private suspend fun fetchOnIo(request: GeocodeRequest): List<Address> {
+        private suspend fun fetchOnIo(
+            request: GeocodeRequest,
+            maxResults: Int,
+        ): List<Address> {
             if (!Geocoder.isPresent()) throw LocationException(LocationFailure.ADDRESS_UNAVAILABLE)
             val geocoder = Geocoder(context)
             return withTimeoutOrNull(GEOCODER_TIMEOUT_MILLIS) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    fetchWithListener(geocoder, request)
+                    fetchWithListener(geocoder, request, maxResults)
                 } else {
-                    fetchBlocking(geocoder, request)
+                    fetchBlocking(geocoder, request, maxResults)
                 }
             } ?: throw LocationException(LocationFailure.ADDRESS_UNAVAILABLE)
         }
@@ -62,6 +72,7 @@ class AndroidGeocoderAddressSearch
         private suspend fun fetchWithListener(
             geocoder: Geocoder,
             request: GeocodeRequest,
+            maxResults: Int,
         ): List<Address> =
             suspendCancellableCoroutine { continuation ->
                 val listener =
@@ -78,7 +89,10 @@ class AndroidGeocoderAddressSearch
                 when (request) {
                     is GeocodeRequest.Position -> {
                         val point = request.point
-                        geocoder.getFromLocation(point.latitude, point.longitude, MAX_RESULTS, listener)
+                        geocoder.getFromLocation(point.latitude, point.longitude, maxResults, listener)
+                    }
+                    is GeocodeRequest.Name -> {
+                        geocoder.getFromLocationName(request.query, maxResults, listener)
                     }
                 }
             }
@@ -88,11 +102,15 @@ class AndroidGeocoderAddressSearch
         private fun fetchBlocking(
             geocoder: Geocoder,
             request: GeocodeRequest,
+            maxResults: Int,
         ): List<Address>? =
             when (request) {
                 is GeocodeRequest.Position -> {
                     val point = request.point
-                    geocoder.getFromLocation(point.latitude, point.longitude, MAX_RESULTS)
+                    geocoder.getFromLocation(point.latitude, point.longitude, maxResults)
+                }
+                is GeocodeRequest.Name -> {
+                    geocoder.getFromLocationName(request.query, maxResults)
                 }
             }
 
@@ -108,8 +126,20 @@ class AndroidGeocoderAddressSearch
                 countryName,
             )
 
+        private fun Address.toExpenseLocation(): ExpenseLocation? {
+            val text = toLocationText() ?: return null
+            val point =
+                if (hasLatitude() && hasLongitude()) {
+                    GeoPoint(latitude, longitude)
+                } else {
+                    null
+                }
+            return ExpenseLocation(text, point)
+        }
+
         private companion object {
-            const val MAX_RESULTS = 1
+            const val MAX_ADDRESS_RESULTS = 1
+            const val MAX_SEARCH_RESULTS = 5
             const val GEOCODER_TIMEOUT_MILLIS = 15_000L
         }
     }
@@ -117,5 +147,9 @@ class AndroidGeocoderAddressSearch
 private sealed interface GeocodeRequest {
     data class Position(
         val point: GeoPoint,
+    ) : GeocodeRequest
+
+    data class Name(
+        val query: String,
     ) : GeocodeRequest
 }

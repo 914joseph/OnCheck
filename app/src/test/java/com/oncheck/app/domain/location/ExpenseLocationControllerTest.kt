@@ -7,9 +7,12 @@ import com.oncheck.app.domain.repository.LocationProvider
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -22,8 +25,12 @@ class ExpenseLocationControllerTest {
         /** Quando existe, a posição só sai depois de liberado. */
         var release: CompletableDeferred<Unit>? = null
         var lookups = 0
+        var permissionChecks = 0
 
-        override fun hasPermission(): Boolean = permissionGranted
+        override fun hasPermission(): Boolean {
+            permissionChecks++
+            return permissionGranted
+        }
 
         override suspend fun currentLocation(): GeoPoint {
             lookups++
@@ -37,11 +44,22 @@ class ExpenseLocationControllerTest {
         var address: String? = null
         var failure: LocationFailure? = null
         var points = emptyList<GeoPoint>()
+        var results: List<ExpenseLocation> = emptyList()
+        var searchFailure: LocationFailure? = null
+        var queries = emptyList<String>()
+        var searchRelease: CompletableDeferred<Unit>? = null
 
         override suspend fun addressFor(point: GeoPoint): String {
             points = points + point
             failure?.let { throw LocationException(it) }
             return address ?: throw LocationException(LocationFailure.ADDRESS_UNAVAILABLE)
+        }
+
+        override suspend fun search(query: String): List<ExpenseLocation> {
+            queries = queries + query
+            searchRelease?.await()
+            searchFailure?.let { throw LocationException(it) }
+            return results
         }
     }
 
@@ -220,7 +238,156 @@ class ExpenseLocationControllerTest {
             assertEquals(LocationUiState(lookup = failed), controller.state.value)
         }
 
+    @Test
+    fun `open search shows the dialog and close search resets it`() =
+        runTest {
+            val controller = controller()
+
+            controller.onEvent(LocationEvent.OpenSearch, onResolved)
+            controller.onEvent(LocationEvent.SearchQueryChanged("Rua"), onResolved)
+            advanceTimeBy(SEARCH_DEBOUNCE_MILLIS)
+            runCurrent()
+
+            assertTrue(controller.state.value.search.visible)
+            assertEquals("Rua", controller.state.value.search.query)
+
+            controller.onEvent(LocationEvent.CloseSearch, onResolved)
+
+            assertEquals(AddressSearchState(), controller.state.value.search)
+            assertEquals(emptyList<ExpenseLocation>(), resolved)
+        }
+
+    @Test
+    fun `fewer than three letters do not ask for addresses`() =
+        runTest {
+            val controller = controller()
+            controller.onEvent(LocationEvent.OpenSearch, onResolved)
+            controller.onEvent(LocationEvent.SearchQueryChanged("ab"), onResolved)
+
+            advanceTimeBy(SEARCH_DEBOUNCE_MILLIS)
+            runCurrent()
+
+            assertEquals(emptyList<String>(), addressSearch.queries)
+            assertEquals(AddressResults.Idle, controller.state.value.search.results)
+        }
+
+    @Test
+    fun `quick changes become one search after the debounce`() =
+        runTest {
+            val controller = controller()
+            val location = ExpenseLocation("Rua A, 10", POINT)
+            addressSearch.results = listOf(location)
+            controller.onEvent(LocationEvent.OpenSearch, onResolved)
+
+            controller.onEvent(LocationEvent.SearchQueryChanged("Rua"), onResolved)
+            advanceTimeBy(100)
+            controller.onEvent(LocationEvent.SearchQueryChanged("Rua A"), onResolved)
+            advanceTimeBy(100)
+            controller.onEvent(LocationEvent.SearchQueryChanged("Rua A, 10"), onResolved)
+            advanceTimeBy(SEARCH_DEBOUNCE_MILLIS)
+            runCurrent()
+
+            assertEquals(listOf("Rua A, 10"), addressSearch.queries)
+            assertEquals(AddressResults.Found(listOf(location)), controller.state.value.search.results)
+        }
+
+    @Test
+    fun `the search shows looking until the results arrive`() =
+        runTest {
+            val controller = controller()
+            val release = CompletableDeferred<Unit>()
+            val location = ExpenseLocation("Rua A, 10", POINT)
+            addressSearch.results = listOf(location)
+            addressSearch.searchRelease = release
+            controller.onEvent(LocationEvent.OpenSearch, onResolved)
+
+            controller.onEvent(LocationEvent.SearchQueryChanged("Rua A"), onResolved)
+            advanceTimeBy(SEARCH_DEBOUNCE_MILLIS)
+            runCurrent()
+
+            assertEquals(AddressResults.Looking, controller.state.value.search.results)
+
+            release.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(AddressResults.Found(listOf(location)), controller.state.value.search.results)
+        }
+
+    @Test
+    fun `an empty search result is not found`() =
+        runTest {
+            val controller = controller()
+            controller.onEvent(LocationEvent.OpenSearch, onResolved)
+
+            controller.onEvent(LocationEvent.SearchQueryChanged("xkqzv 987654"), onResolved)
+            advanceTimeBy(SEARCH_DEBOUNCE_MILLIS)
+            runCurrent()
+
+            assertEquals(AddressResults.NotFound, controller.state.value.search.results)
+            assertEquals("xkqzv 987654", controller.state.value.search.query)
+        }
+
+    @Test
+    fun `a failed search is reported as failed`() =
+        runTest {
+            val controller = controller()
+            addressSearch.searchFailure = LocationFailure.ADDRESS_UNAVAILABLE
+            controller.onEvent(LocationEvent.OpenSearch, onResolved)
+
+            controller.onEvent(LocationEvent.SearchQueryChanged("Rua A"), onResolved)
+            advanceTimeBy(SEARCH_DEBOUNCE_MILLIS)
+            runCurrent()
+
+            assertEquals(AddressResults.Failed, controller.state.value.search.results)
+        }
+
+    @Test
+    fun `picking a result closes the search and delivers the location`() =
+        runTest {
+            val controller = controller()
+            val location = ExpenseLocation("Rua A, 10", POINT)
+            controller.onEvent(LocationEvent.OpenSearch, onResolved)
+
+            controller.onEvent(LocationEvent.PickResult(location), onResolved)
+
+            assertEquals(listOf(location), resolved)
+            assertEquals(AddressSearchState(), controller.state.value.search)
+        }
+
+    @Test
+    fun `a search that finishes after closing does not reopen results`() =
+        runTest {
+            val controller = controller()
+            val release = CompletableDeferred<Unit>()
+            addressSearch.results = listOf(ExpenseLocation("Rua A, 10", POINT))
+            addressSearch.searchRelease = release
+            controller.onEvent(LocationEvent.OpenSearch, onResolved)
+            controller.onEvent(LocationEvent.SearchQueryChanged("Rua A"), onResolved)
+            advanceTimeBy(SEARCH_DEBOUNCE_MILLIS)
+            runCurrent()
+
+            controller.onEvent(LocationEvent.CloseSearch, onResolved)
+            release.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(AddressSearchState(), controller.state.value.search)
+        }
+
+    @Test
+    fun `the search does not check the location permission`() =
+        runTest {
+            val controller = controller()
+            controller.onEvent(LocationEvent.OpenSearch, onResolved)
+
+            controller.onEvent(LocationEvent.SearchQueryChanged("Rua A"), onResolved)
+            advanceTimeBy(SEARCH_DEBOUNCE_MILLIS)
+            runCurrent()
+
+            assertEquals(0, locationProvider.permissionChecks)
+        }
+
     private companion object {
         val POINT = GeoPoint(latitude = -23.5505, longitude = -46.6333)
+        const val SEARCH_DEBOUNCE_MILLIS = 500L
     }
 }
