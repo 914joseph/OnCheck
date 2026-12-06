@@ -355,6 +355,21 @@ class ExpenseLocationControllerTest {
         }
 
     @Test
+    fun `picking a result clears the message of a failed lookup`() =
+        runTest {
+            val controller = controller()
+            locationProvider.permissionGranted = true
+            locationProvider.failure = LocationFailure.LOCATION_TIMEOUT
+            controller.onEvent(LocationEvent.UseCurrentLocation, onResolved)
+            advanceUntilIdle()
+            controller.onEvent(LocationEvent.OpenSearch, onResolved)
+
+            controller.onEvent(LocationEvent.PickResult(ExpenseLocation("Rua A, 10", POINT)), onResolved)
+
+            assertEquals(LocationUiState(), controller.state.value)
+        }
+
+    @Test
     fun `a search that finishes after closing does not reopen results`() =
         runTest {
             val controller = controller()

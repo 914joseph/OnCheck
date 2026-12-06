@@ -108,6 +108,14 @@ class ExpenseLocationController(
             is LocationEvent.SearchQueryChanged -> onSearchQueryChanged(event.query)
             is LocationEvent.PickResult -> {
                 closeSearch()
+                // A busca já resolveu o local: a mensagem de uma obtenção que falhou deixou de valer.
+                _state.update { state ->
+                    if (state.lookup is LocationLookup.Failed) {
+                        state.copy(lookup = LocationLookup.Idle)
+                    } else {
+                        state
+                    }
+                }
                 onResolved(event.location)
             }
         }

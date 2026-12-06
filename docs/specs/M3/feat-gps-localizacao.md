@@ -546,7 +546,8 @@ scanner. O banco está na versão 6.
        `CircularProgressIndicator` de 18 dp no lugar do ícone e o texto `location_looking`.
      - `lookup is Failed` mostra a mensagem da falha em `MaterialTheme.colorScheme.error`, pela
        função `internal fun LocationFailure.messageResource(): Int` neste mesmo arquivo. A mensagem
-       fica até a próxima ação em "Usar localização atual".
+       fica até a próxima ação em "Usar localização atual" ou até a busca de endereço (M3.8)
+       preencher o campo.
 
   9. Textos em `strings.xml`:
 
