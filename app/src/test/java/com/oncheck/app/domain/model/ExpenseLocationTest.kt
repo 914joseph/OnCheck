@@ -1,6 +1,7 @@
 package com.oncheck.app.domain.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -47,5 +48,21 @@ class ExpenseLocationTest {
 
         assertEquals(null, ExpenseLocation(address = "Rua A, 10").point)
         assertEquals(point, ExpenseLocation(address = "Rua A, 10", point = point).point)
+    }
+
+    @Test
+    fun `geo uri is null without coordinates`() {
+        assertNull(ExpenseLocation(address = "Rua A, 10").geoUri())
+    }
+
+    @Test
+    fun `geo uri uses six decimal places and an encoded label`() {
+        val location =
+            ExpenseLocation(
+                address = "Rua A, 10",
+                point = GeoPoint(latitude = -23.5505, longitude = -46.6333),
+            )
+
+        assertEquals("geo:0,0?q=-23.550500,-46.633300(Rua+A%2C+10)", location.geoUri())
     }
 }
