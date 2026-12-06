@@ -181,8 +181,8 @@ scanner. O banco está na versão 6.
      }
      ```
 
-     `ExpenseLocation`, `AddressSearch` e o parâmetro `onResolved` entram na M3.7; até lá o
-     construtor recebe só `scope` e `locationProvider`, e `onEvent` só `event`.
+     `ExpenseLocation`, `AddressSearch`, o `scope` e o parâmetro `onResolved` entram na M3.7;
+     até lá o construtor recebe só `locationProvider`, e `onEvent` só `event`.
 
   5. Os dois ViewModels passam a ter a mesma cola, sem lógica:
 
@@ -369,7 +369,8 @@ scanner. O banco está na versão 6.
      }
      ```
 
-     Nesta tarefa `search` ainda devolve `emptyList()`.
+     Nesta tarefa só `addressFor` é declarado e implementado; `search` entra com a busca, na
+     M3.8.
 
   3. `DeviceLocationProvider.currentLocation()`:
 
@@ -377,8 +378,10 @@ scanner. O banco está na versão 6.
      2. Escolhe o primeiro provedor que existe e está habilitado, nesta ordem: `FUSED_PROVIDER`
         (só a partir da API 31), `NETWORK_PROVIDER`, `GPS_PROVIDER`. Existência por
         `allProviders`, que vale em qualquer versão. Se nenhum serve, lança `LOCATION_DISABLED`.
-     3. Pede uma posição com limite de 15 s (`LOCATION_TIMEOUT_MILLIS`, parâmetro do construtor com
-        esse valor padrão). Sem posição no prazo, lança `LOCATION_TIMEOUT`.
+     3. Pede uma posição com limite de 15 s (`LOCATION_TIMEOUT_MILLIS`). Sem posição no prazo,
+        lança `LOCATION_TIMEOUT`. Para o teste de timeout, a classe tem um construtor interno que
+        recebe o limite; o construtor do Hilt usa o valor padrão, porque o Hilt não enxerga valor
+        padrão de parâmetro.
      4. Devolve `GeoPoint(location.latitude, location.longitude)`.
 
      O pedido de uma posição muda com a versão, porque `getCurrentLocation` é da API 30:
@@ -475,9 +478,9 @@ scanner. O banco está na versão 6.
 
      fun withResolvedLocation(location: ExpenseLocation) =
          copy(locationText = location.address, resolvedLocation = location)
-
-     fun clearLocation() = copy(locationText = "", resolvedLocation = null)
      ```
+
+     `clearLocation()` entra na M3.8, com o botão de limpar.
 
      `ExpenseFormValidator` ganha a função pura que decide o local a salvar:
 
@@ -547,8 +550,12 @@ scanner. O banco está na versão 6.
      <string name="location_error_disabled">A localização está desligada neste aparelho. Ligue-a e tente de novo, ou digite o local.</string>
      <string name="location_error_timeout">Não foi possível obter a localização a tempo. Tente de novo com melhor sinal, ou digite o local.</string>
      <string name="location_error_unavailable">Não foi possível obter o endereço. Verifique sua conexão e tente de novo, ou digite o local.</string>
+     <string name="location_error_not_found">Nenhum endereço encontrado para “%1$s”.</string>
      <string name="location_error_unknown">Não foi possível obter o local. Tente de novo ou digite o local.</string>
      ```
+
+     `location_error_not_found` só aparece na tela com o diálogo de busca (M3.8). Entra aqui para
+     o mapeamento de `LocationFailure` em recurso ficar completo desde já.
 
 - **Critérios de aceitação:**
   - [ ] O botão obtém coordenadas e preenche um endereço legível quando o Geocoder responde.
@@ -565,7 +572,8 @@ scanner. O banco está na versão 6.
   `ExpenseLocationControllerTest` (as quatro linhas novas, mais posição falhando, endereço falhando
   e sucesso), `ExpenseRepositoryImplTest` (salvar, ler, editar e limpar o local), `MigrationTest`
   (6 → 7) e `DeviceLocationProviderTest` (sem permissão, localização desligada e sem resposta com
-  timeout curto). No emulador:
+  timeout curto). O caminho com posição não é testável no Robolectric: o shadow não tem o provedor
+  fused nem entrega posição simulada ao `getCurrentLocation`. Ele é conferido no emulador:
 
   | Passo | O que deve acontecer |
   |---|---|
@@ -647,8 +655,9 @@ scanner. O banco está na versão 6.
      Use `FlowRow`, para que o segundo passe para a linha de baixo em tela estreita ou fonte grande.
      O botão de busca também fica desabilitado enquanto `lookup is Looking`.
   5. O campo Local ganha o ícone de limpar: `IconButton` com `Icons.Filled.Close` e
-     `contentDescription` `location_clear`, só quando `locationText` não está vazio. O `ExpenseForm`
-     repassa `onChange(form.clearLocation())`.
+     `contentDescription` `location_clear`, só quando `locationText` não está vazio. Para isso
+     `ExpenseFormState` ganha `fun clearLocation() = copy(locationText = "", resolvedLocation = null)`,
+     e o `ExpenseForm` repassa `onChange(form.clearLocation())`.
   6. O diálogo de busca, desenhado quando `state.search.visible`:
 
      - `AlertDialog` com o título `location_search_title`.
@@ -669,7 +678,6 @@ scanner. O banco está na versão 6.
      <string name="location_search_title">Buscar endereço</string>
      <string name="location_search_hint">Endereço ou nome do lugar</string>
      <string name="location_search_looking">Buscando…</string>
-     <string name="location_error_not_found">Nenhum endereço encontrado para “%1$s”.</string>
      ```
 
      Com o campo e a busca na tela, as duas mensagens da M3.6 passam a dizer o que a pessoa pode
@@ -883,9 +891,14 @@ um build de banco 6 não abre banco 7. Ao terminar, deixe o APK do branch instal
   intermediária. Ele também reindenta raw strings.
 - **`connectedDebugAndroidTest` desinstala o app** e leva o banco junto. Este branch não precisa
   dele.
-- **Robolectric.** `ShadowLocationManager` tem `setLocationEnabled` e `simulateLocation`;
-  `ShadowGeocoder` tem `setIsPresent`, `setFromLocation` e `setErrorMessage`. Confirmar no fonte do
-  shadow se ele cobre a busca por nome e o listener da API 33 antes de prometer esses testes.
+- **Lint `MissingPermission`.** O lint não atravessa métodos para achar a checagem de permissão:
+  declare `@RequiresPermission` nos métodos privados que chamam o `LocationManager` e confira a
+  permissão no método que os chama, senão o `lintDebug` do CI falha.
+- **Robolectric.** `ShadowLocationManager` só tem os provedores `gps`, `passive` e `network` (não
+  tem o fused), `setLocationEnabled(false)` desliga os três, e posição simulada não chega ao
+  `getCurrentLocation`: o caminho com posição fica para o emulador. `ShadowGeocoder` tem
+  `setIsPresent`, `setFromLocation` e `setErrorMessage`. Confirmar no fonte do shadow se ele cobre
+  a busca por nome e o listener da API 33 antes de prometer esses testes.
 
 ## 7. Commits sugeridos
 

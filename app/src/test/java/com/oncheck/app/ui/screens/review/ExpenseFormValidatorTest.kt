@@ -2,6 +2,8 @@ package com.oncheck.app.ui.screens.review
 
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseItem
+import com.oncheck.app.domain.model.ExpenseLocation
+import com.oncheck.app.domain.model.GeoPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -124,6 +126,44 @@ class ExpenseFormValidatorTest {
     }
 
     @Test
+    fun `validate saves the location of the form`() {
+        val form = formWithLocation("Padaria do José")
+
+        val result = ExpenseFormValidator.validate(form, zone) as ExpenseFormResult.Valid
+
+        assertEquals(ExpenseFormValidator.locationOf(form), result.location)
+    }
+
+    @Test
+    fun `location is null when the field is blank`() {
+        val resolved = ExpenseLocation("Rua A, 10", POINT)
+
+        assertEquals(null, locationOf(""))
+        assertEquals(null, locationOf("  ", resolved))
+    }
+
+    @Test
+    fun `typed location is saved trimmed and without coordinates`() {
+        assertEquals(ExpenseLocation("Padaria do José"), locationOf("Padaria do José"))
+        assertEquals(ExpenseLocation("Padaria do José"), locationOf(" Padaria do José "))
+    }
+
+    @Test
+    fun `resolved location keeps its coordinates while the text is its address`() {
+        val resolved = ExpenseLocation("Rua A, 10", POINT)
+
+        assertEquals(resolved, locationOf("Rua A, 10", resolved))
+        assertEquals(resolved, locationOf(" Rua A, 10 ", resolved))
+    }
+
+    @Test
+    fun `editing the resolved text drops the coordinates`() {
+        val resolved = ExpenseLocation("Rua A, 10", POINT)
+
+        assertEquals(ExpenseLocation("Rua A, 11"), locationOf("Rua A, 11", resolved))
+    }
+
+    @Test
     fun `validate converts date to midnight in the selected zone`() {
         val form = ExpenseFormState(merchantName = "Mercado", amount = "1,00", date = "2026-12-01")
 
@@ -133,5 +173,25 @@ class ExpenseFormValidatorTest {
             Instant.parse("2026-12-01T03:00:00Z").toEpochMilli(),
             result.date,
         )
+    }
+
+    private fun locationOf(
+        text: String,
+        resolved: ExpenseLocation? = null,
+    ) = ExpenseFormValidator.locationOf(formWithLocation(text, resolved))
+
+    private fun formWithLocation(
+        text: String,
+        resolved: ExpenseLocation? = null,
+    ) = ExpenseFormState(
+        merchantName = "Mercado",
+        amount = "12,50",
+        date = "2026-12-01",
+        locationText = text,
+        resolvedLocation = resolved,
+    )
+
+    private companion object {
+        val POINT = GeoPoint(latitude = -23.5505, longitude = -46.6333)
     }
 }

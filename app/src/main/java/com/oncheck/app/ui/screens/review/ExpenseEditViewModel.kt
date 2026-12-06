@@ -8,6 +8,7 @@ import com.oncheck.app.domain.location.LocationEvent
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.domain.repository.AddressSearch
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.LocationProvider
 import com.oncheck.app.ui.common.UiState
@@ -28,6 +29,7 @@ class ExpenseEditViewModel
         savedStateHandle: SavedStateHandle,
         private val repository: ExpenseRepository,
         private val locationProvider: LocationProvider,
+        private val addressSearch: AddressSearch,
     ) : ViewModel() {
         private val expenseId: String = requireNotNull(savedStateHandle["id"])
 
@@ -43,7 +45,8 @@ class ExpenseEditViewModel
         private val _formLoaded = MutableStateFlow(false)
         val formLoaded = _formLoaded.asStateFlow()
 
-        private val locationController = ExpenseLocationController(locationProvider)
+        private val locationController =
+            ExpenseLocationController(viewModelScope, locationProvider, addressSearch)
         val locationState = locationController.state
 
         init {
@@ -70,6 +73,8 @@ class ExpenseEditViewModel
                             category = selectedCategory,
                             notes = expense.notes.orEmpty(),
                             items = expense.items,
+                            locationText = expense.location?.address.orEmpty(),
+                            resolvedLocation = expense.location,
                         )
                     _formLoaded.value = true
                     _uiState.value = UiState.Success(false)
@@ -88,7 +93,10 @@ class ExpenseEditViewModel
             _formState.value = form
         }
 
-        fun onLocationEvent(event: LocationEvent) = locationController.onEvent(event)
+        fun onLocationEvent(event: LocationEvent) =
+            locationController.onEvent(event) { location ->
+                _formState.value = _formState.value.withResolvedLocation(location)
+            }
 
         fun save() {
             if (_uiState.value == UiState.Loading) return
@@ -112,6 +120,7 @@ class ExpenseEditViewModel
                             category = validatedForm.category,
                             notes = validatedForm.notes,
                             items = validatedForm.items,
+                            location = validatedForm.location,
                         ),
                     )
                     _uiState.value = UiState.Success(true)

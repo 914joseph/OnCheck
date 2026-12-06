@@ -210,7 +210,9 @@ fun ExpenseForm(
             modifier = Modifier.fillMaxWidth(),
         )
         LocationSection(
+            locationText = form.locationText,
             state = location,
+            onTextChange = { onChange(form.copy(locationText = it)) },
             onEvent = onLocationEvent,
             modifier = Modifier.fillMaxWidth(),
         )

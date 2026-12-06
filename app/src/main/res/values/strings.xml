@@ -109,6 +109,13 @@
     <string name="location_permission_allow">Permitir</string>
     <string name="location_permission_not_now">Agora não</string>
     <string name="location_error_permission_denied">A permissão de localização foi negada. A despesa continua sendo salva normalmente, sem local.</string>
+    <string name="location_field_label">Local (opcional)</string>
+    <string name="location_looking">Obtendo a localização…</string>
+    <string name="location_error_disabled">A localização está desligada neste aparelho. Ligue-a e tente de novo, ou digite o local.</string>
+    <string name="location_error_timeout">Não foi possível obter a localização a tempo. Tente de novo com melhor sinal, ou digite o local.</string>
+    <string name="location_error_unavailable">Não foi possível obter o endereço. Verifique sua conexão e tente de novo, ou digite o local.</string>
+    <string name="location_error_not_found">Nenhum endereço encontrado para “%1$s”.</string>
+    <string name="location_error_unknown">Não foi possível obter o local. Tente de novo ou digite o local.</string>
 
     <string name="scanner_title">Analisar recibo</string>
     <string name="scanner_hint">Fotografe ou selecione uma imagem para extrair os dados com Gemini.</string>

@@ -11,6 +11,7 @@ import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseSource
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.domain.repository.AddressSearch
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.LocationProvider
 import com.oncheck.app.ui.common.UiState
@@ -34,6 +35,7 @@ class ReviewExpenseViewModel
         private val repository: ExpenseRepository,
         private val photoStore: ReceiptPhotoStore,
         private val locationProvider: LocationProvider,
+        private val addressSearch: AddressSearch,
     ) : ViewModel() {
         private val _formState = MutableStateFlow(ExpenseFormState())
         val formState = _formState.asStateFlow()
@@ -41,7 +43,8 @@ class ReviewExpenseViewModel
         private val _uiState = MutableStateFlow<UiState<Boolean>>(UiState.Success(false))
         val uiState = _uiState.asStateFlow()
 
-        private val locationController = ExpenseLocationController(locationProvider)
+        private val locationController =
+            ExpenseLocationController(viewModelScope, locationProvider, addressSearch)
         val locationState = locationController.state
 
         val categories =
@@ -111,7 +114,10 @@ class ReviewExpenseViewModel
             _formState.value = form
         }
 
-        fun onLocationEvent(event: LocationEvent) = locationController.onEvent(event)
+        fun onLocationEvent(event: LocationEvent) =
+            locationController.onEvent(event) { location ->
+                _formState.value = _formState.value.withResolvedLocation(location)
+            }
 
         fun saveExpense() {
             val form = _formState.value
@@ -137,6 +143,7 @@ class ReviewExpenseViewModel
                             notes = validatedForm.notes,
                             source = if (initializedFromReceipt) ExpenseSource.SCANNED else ExpenseSource.MANUAL,
                             items = validatedForm.items,
+                            location = validatedForm.location,
                         )
                     repository.saveExpense(expense)
                     form.receiptImagePath?.let { imagePath ->
