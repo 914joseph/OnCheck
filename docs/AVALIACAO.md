@@ -25,6 +25,7 @@ editar, excluir e organizar tudo por categorias.
 | Google Play Services | Necessário para a leitura com IA. O App Check usa Play Integrity; emuladores, aparelhos sem Play Services, com root ou custom ROM podem ser recusados. |
 | Câmera ou galeria | A câmera é opcional: dá para escolher uma foto da galeria. A permissão de câmera é pedida só ao abrir o scanner. |
 | Internet | Necessária para a IA e, quando as contas forem entregues, para sincronizar. Sem internet, o app continua abrindo e as despesas locais funcionam. |
+| Localização | Opcional: a permissão aproximada é pedida só ao tocar em "Usar localização atual". O endereço vem do serviço de geocodificação do sistema, que precisa de internet. Com a permissão aproximada, o Android só aciona os provedores de posição para o app quando eles estão há mais de 10 minutos sem calcular uma; num emulador parado, repetir o teste antes disso mostra a mensagem de tempo esgotado. Espere, ou use "Buscar endereço". |
 | Conta | Não é necessária para usar o app como visitante. Será necessária para as features de conta e família, quando entregues; pode ser e-mail/senha ou Google, conforme a release. |
 | Espaço livre | Suficiente para o APK e para as fotos de recibo que você testar. |
 
@@ -106,6 +107,10 @@ se algo diferente acontecer, reporte com o ID do caso (por exemplo, `AV-12`).
 | AV-53 | Adicione dois itens a uma despesa manual, edite a quantidade de um (inclusive uma fração, como `1,5`), remova o outro, salve e reabra a despesa. | Os itens e as quantidades persistem; subtotal e soma são atualizados; o total da nota não muda sozinho; remover um item não apaga os demais. | ✅ |
 | AV-56 | Abra o detalhe de uma despesa com itens e de outra sem itens. | A primeira lista os itens com quantidade, valor unitário, subtotal e a soma; a segunda não mostra a seção Itens. | ✅ |
 | AV-57 | Abra "Editar despesa" numa despesa com dez itens, altere um campo, role até o fim e salve. | Os botões Salvar e Cancelar ficam alcançáveis; ao salvar, a alteração aparece na lista e no detalhe. | ✅ |
+| AV-58 | Abra o app, entre em "Adicionar manualmente", toque em "Usar localização atual", negue a permissão e salve. Depois repita e permita. | Nenhum pedido aparece ao abrir o app; antes do diálogo do sistema aparece a explicação do OnCheck; ao negar, aparece uma mensagem e a despesa é salva sem local; ao permitir, o campo Local é preenchido com o endereço. | ✅ |
+| AV-59 | Com a localização do aparelho desligada e depois sem internet, toque em "Usar localização atual". | Aparece uma mensagem em português em cada caso e o formulário continua utilizável. | ✅ |
+| AV-60 | Toque em "Buscar endereço", digite um endereço, escolha um resultado; depois toque em limpar e salve. | O resultado preenche o Local; uma busca sem resposta mostra "não encontrado" sem apagar o texto; limpar esvazia o campo; salvar sem local funciona. | ✅ |
+| AV-61 | Abra o detalhe de uma despesa com local por localização atual, de uma com local digitado e de outra sem local. | A primeira abre o app de mapas no ponto ao tocar no local; a segunda mostra o local sem ação de mapa; a terceira não mostra "Local". Sem app de mapas, aparece uma mensagem. | ✅ |
 
 ### 5.3 Escanear recibo e revisar com IA
 
@@ -202,6 +207,7 @@ se algo diferente acontecer, reporte com o ID do caso (por exemplo, `AV-12`).
 - Quando as contas forem entregues, os dados sincronizados ficam no Supabase; as fotos de
   comprovantes da família ficam em um bucket privado.
 - A localização só é usada quando você pede "usar localização atual" e concede a permissão.
+- Para transformar a localização em endereço e para buscar um endereço digitado, o app envia as coordenadas ou o texto da busca ao serviço de geocodificação do sistema, que no Android é do Google.
 - O app não vende dados nem usa anúncios. Consulte a política de privacidade publicada antes da
   release para o detalhamento, o responsável pelo tratamento e os canais de exclusão.
 
@@ -234,6 +240,7 @@ custom ROM e se o erro apareceu com internet ou offline.
 - [ ] Cadastrei, editei, excluí e desfiz uma despesa.
 - [ ] Adicionei, editei e removi itens de uma despesa, inclusive com quantidade fracionária.
 - [ ] Abri no detalhe os itens de uma despesa.
+- [ ] Preenchi o local de uma despesa pela localização atual e pela busca de endereço, e abri o local no app de mapas.
 - [ ] Escaneei um recibo fictício pela câmera e pela galeria.
 - [ ] Conferi a revisão, a foto e o texto reconhecido.
 - [ ] Testei uma categoria personalizada e a exclusão com realocação.
