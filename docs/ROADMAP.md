@@ -1,14 +1,15 @@
 # Roadmap do OnCheck
 
-**Versão:** 1.7 · **Data:** 05/12/2026
+**Versão:** 1.8 · **Data:** 05/12/2026
 **Objetivo:** levar o OnCheck (leitura de recibos com IA + controle de despesas) até um app
 completo para a inscrição na VibeDroid, construído em **branch → PR → issues** por feature, e
 entregue com **repositório público, releases de APK assinado e um roteiro que permita aos
 avaliadores testar todas as features nos próprios celulares**.
 
-> **Histórico:** a 1.7 registra os itens no detalhe da despesa (M3.16), lacuna que apareceu
-> no teste dos itens da nota. A 1.6 audita as tarefas do roadmap contra as issues do GitHub,
-> cria o backlog completo de M3 a M8, registra os itens da nota (M2.25 e M2.26), renumera a
+> **Histórico:** a 1.8 registra a rolagem da tela de edição da despesa (M0.24), bug que apareceu
+> na verificação da M3.16. A 1.7 registra os itens no detalhe da despesa (M3.16), lacuna que
+> apareceu no teste dos itens da nota. A 1.6 audita as tarefas do roadmap contra as issues do
+> GitHub, cria o backlog completo de M3 a M8, registra os itens da nota (M2.25 e M2.26), renumera a
 > comparação de modelos LLM para M2.27 e acrescenta a seleção múltipla de despesas (M3.15).
 > A 1.5 registra o requisito de entrega para avaliadores: repositório público no fim, APK
 > assinado em GitHub Releases, IA funcionando fora da Play Store e backend de avaliação
@@ -63,7 +64,9 @@ da `main` e o CI.
 
 **Atualização em 2026-12-05.** Os itens da nota (M2.25 e M2.26) estão na `main` pelo PR #233. O
 teste dessa entrega mostrou que os itens salvos não aparecem no detalhe da despesa; M3.16
-(`feat/detalhe-despesa-itens`) entrou no roadmap para mostrá-los lá, na issue #234.
+(`feat/detalhe-despesa-itens`) entrou no roadmap para mostrá-los lá, na issue #234. A verificação
+da M3.16 achou também que a tela de edição não rola e os botões somem com vários itens; M0.24
+(`fix/editar-despesa-rolagem`) corrige isso, na issue #236.
 
 **Atualização em 2026-11-29.** Já estão na `main` os branches `docs/instrucoes-para-agentes` e
 `chore/upgrade-toolchain`, o que resolve as lacunas 7 e 8, e o `.idea/` saiu do index (lacuna 6).
