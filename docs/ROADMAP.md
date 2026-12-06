@@ -1,16 +1,17 @@
 # Roadmap do OnCheck
 
-**Versão:** 1.6 · **Data:** 04/12/2026
+**Versão:** 1.7 · **Data:** 05/12/2026
 **Objetivo:** levar o OnCheck (leitura de recibos com IA + controle de despesas) até um app
 completo para a inscrição na VibeDroid, construído em **branch → PR → issues** por feature, e
 entregue com **repositório público, releases de APK assinado e um roteiro que permita aos
 avaliadores testar todas as features nos próprios celulares**.
 
-> **Histórico:** a 1.6 audita as tarefas do roadmap contra as issues do GitHub, cria o backlog
-> completo de M3 a M8, registra os itens da nota (M2.25 e M2.26), renumera a comparação de modelos
-> LLM para M2.27 e acrescenta a seleção múltipla de despesas (M3.15). A 1.5 registra o requisito
-> de entrega para avaliadores: repositório público no fim, APK assinado em GitHub Releases, IA
-> funcionando fora da Play Store e backend de avaliação
+> **Histórico:** a 1.7 registra os itens no detalhe da despesa (M3.16), lacuna que apareceu
+> no teste dos itens da nota. A 1.6 audita as tarefas do roadmap contra as issues do GitHub,
+> cria o backlog completo de M3 a M8, registra os itens da nota (M2.25 e M2.26), renumera a
+> comparação de modelos LLM para M2.27 e acrescenta a seleção múltipla de despesas (M3.15).
+> A 1.5 registra o requisito de entrega para avaliadores: repositório público no fim, APK
+> assinado em GitHub Releases, IA funcionando fora da Play Store e backend de avaliação
 > disponível (seção 2.5 e M8). A 1.4 detalhou o histórico de despesas, a lixeira sincronizada e
 > os fluxos de navegação e família. A 1.3 restringiu os agentes a GitHub Copilot e ZCode, com
 > verificação em emulador feita pelo ZCode, e registrou que o Copilot não cria issues e nomeia
@@ -42,11 +43,11 @@ Os branches estão listados em ordem de execução dentro de cada fase. Se o pra
 corte de baixo para cima dentro de cada fase (os P2 primeiro).
 
 **Quem executa é um agente de IA.** As regras que valem para todo agente estão em `AGENTS.md`.
-Os branches de M0 a M2 (exceto os itens da nota, M2.25 e M2.26), o `feat/dashboard-home` de M3 e
-os branches de entrega de M8 (M8.11 em diante) têm spec em `docs/specs/<fase>/<branch>.md`, com as
-`/` do nome do branch trocadas por `-`. O processo para despachar trabalho, revisar e manter as
-instruções está em `docs/FLUXO-DE-TRABALHO.md`. Os demais branches de M3 em diante ganham spec na
-véspera de começar.
+Os branches de M0 a M2, `feat/dashboard-home` e
+`feat/detalhe-despesa-itens` de M3 e os branches de entrega de M8 (M8.11 em diante) têm spec em
+`docs/specs/<fase>/<branch>.md`, com as `/` do nome do branch trocadas por `-`. O processo para
+despachar trabalho, revisar e manter as instruções está em `docs/FLUXO-DE-TRABALHO.md`. Os demais
+branches de M3 em diante ganham spec na véspera de começar.
 
 ---
 
@@ -59,6 +60,10 @@ correspondentes estão na `main`, incluindo a foto do recibo e a revisão inteli
 o dashboard (M3.1 a M3.5) entrou pela PR #139. M4 ainda não começou. O retrato de 29/11 abaixo
 fica como histórico do início do M0; onde ele disser que algo não funciona, vale o estado atual
 da `main` e o CI.
+
+**Atualização em 2026-12-05.** Os itens da nota (M2.25 e M2.26) estão na `main` pelo PR #233. O
+teste dessa entrega mostrou que os itens salvos não aparecem no detalhe da despesa; M3.16
+(`feat/detalhe-despesa-itens`) entrou no roadmap para mostrá-los lá, na issue #234.
 
 **Atualização em 2026-11-29.** Já estão na `main` os branches `docs/instrucoes-para-agentes` e
 `chore/upgrade-toolchain`, o que resolve as lacunas 7 e 8, e o `.idea/` saiu do index (lacuna 6).
@@ -445,7 +450,7 @@ para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
 | M0 | Fundação e organização | `docs/instrucoes-para-agentes` · `chore/upgrade-toolchain` · `feat/categorias-personalizadas` · `fix/scanner-decodificacao-de-imagem` · `fix/ia/modelo-do-gemini` · `chore/limpeza-repositorio` · `ci/github-actions` · `chore/labels-e-milestones` · `refactor/modelo-de-dados-sync` |
 | M1 | Estrutura do app | `feat/icone-adaptativo` · `feat/tema-material3` · `refactor/strings-recursos` · `feat/splash-screen` · `feat/navegacao-inferior` · `feat/cadastro-manual-despesa` · `feat/editar-excluir-despesa` · `feat/detalhe-despesa-voltar` |
 | M2 | IA de recibos (prioridade máxima) | `feat/ia/saida-estruturada` · `feat/ia/migracao-firebase-ai` · `feat/ia/ocr-ml-kit` · `feat/ia/pipeline-hibrido` · `spike/benchmark-extracao` · `feat/ia/revisao-inteligente` · `feat/ia/foto-do-recibo` · `feat/despesas/itens-da-nota` · `feat/ia/itens-da-nota` · `spike/ia/avaliar-modelos-llm` |
-| M3 | Despesas e dashboard | `feat/dashboard-home` · `feat/selecao-multipla-despesas` · `feat/gps-localizacao` · `feat/busca-e-filtros` · `feat/exportar-csv` |
+| M3 | Despesas e dashboard | `feat/dashboard-home` · `feat/selecao-multipla-despesas` · `feat/detalhe-despesa-itens` · `feat/gps-localizacao` · `feat/busca-e-filtros` · `feat/exportar-csv` |
 | M4 | Contas, modo visitante e sincronização | `spike/contas-prova-de-conceito` · `feat/contas/schema-remoto` · `feat/contas/cliente-supabase` · `feat/contas/modo-visitante` · `feat/contas/cadastro-email-senha` · `feat/contas/login-google` · `feat/contas/perfil` · `feat/contas/gerenciar-conta` · `feat/contas/sincronizacao` · `feat/contas/migrar-dados-visitante` · `feat/contas/recuperar-senha` · `feat/contas/lixeira-despesas` |
 | M5 | Central de notificações | `feat/notificacoes/centro` · `feat/notificacoes/canais-e-permissoes` |
 | M6 | Família | `feat/familia/modelo-de-dados` · `feat/familia/criar-gerenciar` · `feat/familia/convites` · `feat/familia/tela-familia` · `feat/familia/despesa-um-paga-por-todos` · `feat/familia/comprovantes-nuvem` · `feat/familia/despesa-cada-um-registra` · `feat/familia/prazos-notificacoes` · `feat/familia/recorrencia` |
@@ -465,11 +470,11 @@ claro/escuro mais cedo.
 
 Formato de cada issue: o que fazer e, em *Aceita*, o critério de pronto.
 
-Os branches de M0 a M2 (exceto os itens da nota, M2.25 e M2.26), o `feat/dashboard-home` de M3 e
-os branches de entrega de M8 (M8.11 em diante) têm spec em `docs/specs/<fase>/<branch>.md`, com as
-`/` do nome do branch trocadas por `-`. A spec é a versão detalhada destas issues para o agente:
-arquivos, passos, tabelas de casos de teste e comandos de verificação. Os demais ganham spec na
-véspera.
+Os branches de M0 a M2, `feat/dashboard-home` e
+`feat/detalhe-despesa-itens` de M3 e os branches de entrega de M8 (M8.11 em diante) têm spec em
+`docs/specs/<fase>/<branch>.md`, com as `/` do nome do branch trocadas por `-`. A spec é a versão
+detalhada destas issues para o agente: arquivos, passos, tabelas de casos de teste e comandos de
+verificação. Os demais ganham spec na véspera.
 
 ### M0 — Fundação e organização
 
@@ -751,6 +756,14 @@ P1 · M · depende de `feat/dashboard-home` e `feat/editar-excluir-despesa`
   excluir logicamente o lote com confirmação e Snackbar "Desfazer". O modo termina ao desmarcar o
   último item, voltar, trocar de aba ou mudar o filtro. *Aceita:* a exclusão é transacional, falha
   não exclui parte do lote e a tela de lixeira continua em M4.33.
+
+#### `feat/detalhe-despesa-itens` — Itens no detalhe da despesa
+P1 · P · depende de `feat/despesas/itens-da-nota` e `feat/editar-excluir-despesa`
+
+- M3.16 (#234) — Mostrar no detalhe da despesa, só para leitura, os itens guardados: nome,
+  quantidade × valor unitário, subtotal por item e a soma de referência. A tela passa a rolar, e
+  despesa sem itens continua igual. *Aceita:* o detalhe atualiza ao voltar da edição e o "Valor"
+  do topo continua o da nota.
 
 #### `feat/gps-localizacao` — Localização na despesa
 P1 · M · depende de `feat/cadastro-manual-despesa`

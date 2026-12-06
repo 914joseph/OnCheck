@@ -23,7 +23,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +52,8 @@ import com.oncheck.app.domain.model.FieldConfidence
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.model.QuantityFormatter
 import com.oncheck.app.domain.model.ReceiptConfidence
+import com.oncheck.app.ui.common.ExpenseItemTexts
+import com.oncheck.app.ui.common.ExpenseItemsTotal
 import com.oncheck.app.ui.common.formatDate
 import java.time.Instant
 import java.time.LocalDate
@@ -283,19 +284,7 @@ private fun ItemsSection(
                     onRemove = { onChange(items.filterNot { it.id == item.id }) },
                 )
             }
-            HorizontalDivider()
-            Text(
-                stringResource(
-                    R.string.review_items_sum,
-                    MoneyFormatter.format(ExpenseItem.totalCents(items)),
-                ),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                stringResource(R.string.review_items_sum_hint),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            ExpenseItemsTotal(items)
         }
     }
 
@@ -327,25 +316,10 @@ private fun ItemRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(item.name, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                stringResource(
-                    R.string.review_item_quantity_price,
-                    QuantityFormatter.format(item.quantity),
-                    MoneyFormatter.format(item.unitPriceCents),
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
-                stringResource(
-                    R.string.review_item_subtotal,
-                    MoneyFormatter.format(item.subtotalCents),
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
+        ExpenseItemTexts(
+            item = item,
+            modifier = Modifier.weight(1f),
+        )
         IconButton(onClick = onEdit) {
             Icon(
                 Icons.Filled.Edit,
