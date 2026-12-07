@@ -92,21 +92,10 @@ class DeviceLocationProvider
          * para aparelho: o combinado não entrega no emulador, e o GPS é o único que entrega lá.
          */
         @RequiresPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
-        private suspend fun requestFirstFix(providers: List<String>): Location? =
-            withTimeoutOrNull(lookupTimeoutMillis) {
-                coroutineScope {
-                    val first = CompletableDeferred<Location>()
-                    val requests =
-                        providers.map { provider ->
-                            launch { requestOneFix(provider)?.let(first::complete) }
-                        }
-                    val location = first.await()
-                    // Sem cancelar os pedidos abertos, o bloco só terminaria quando todos
-                    // respondessem ou o limite estourasse, mesmo já tendo uma posição.
-                    requests.forEach { it.cancel() }
-                    location
-                }
-            }
+        private suspend fun requestFirstFix(providers: List<String>): Location? {
+            val requests: List<suspend () -> Location?> = providers.map { provider -> { requestOneFix(provider) } }
+            return withTimeoutOrNull(lookupTimeoutMillis) { firstResult(requests) }
+        }
 
         @RequiresPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
         private suspend fun requestOneFix(provider: String): Location? =
@@ -151,4 +140,19 @@ class DeviceLocationProvider
         private companion object {
             const val LOCATION_TIMEOUT_MILLIS = 15_000L
         }
+    }
+
+/** Espera o primeiro resultado não nulo e cancela os pedidos que ainda estão abertos. */
+internal suspend fun <T> firstResult(requests: List<suspend () -> T?>): T? =
+    coroutineScope {
+        val first = CompletableDeferred<T>()
+        val jobs =
+            requests.map { request ->
+                launch { request()?.let(first::complete) }
+            }
+        val result = first.await()
+        // Sem cancelar os pedidos abertos, o bloco só terminaria quando todos respondessem
+        // ou o limite estourasse, mesmo já tendo um resultado.
+        jobs.forEach { it.cancel() }
+        result
     }

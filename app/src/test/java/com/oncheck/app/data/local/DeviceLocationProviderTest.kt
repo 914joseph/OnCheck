@@ -7,7 +7,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.oncheck.app.domain.location.LocationException
 import com.oncheck.app.domain.location.LocationFailure
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -54,6 +57,28 @@ class DeviceLocationProviderTest {
             val provider = provider(lookupTimeoutMillis = 200)
 
             assertEquals(LocationFailure.LOCATION_TIMEOUT, failureOf { provider.currentLocation() })
+        }
+
+    @Test
+    fun `the first result cancels the requests still open`() =
+        runTest {
+            var cancelled = false
+            val requests: List<suspend () -> String?> =
+                listOf(
+                    { "fix" },
+                    {
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            cancelled = true
+                        }
+                    },
+                )
+
+            val result = withTimeout(1_000) { firstResult(requests) }
+
+            assertEquals("fix", result)
+            assertTrue(cancelled)
         }
 
     private fun grantPermission() = shadowOf(application).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
