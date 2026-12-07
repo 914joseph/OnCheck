@@ -61,6 +61,11 @@
     <string name="history_week_header">Semana %1$d</string>
     <string name="history_day_header">%1$s, %2$s</string>
     <string name="history_empty">Nenhuma despesa no histórico.</string>
+    <string name="history_empty_filters">Nenhuma despesa encontrada com os filtros ativos.</string>
+    <string name="history_search_hint">Buscar por estabelecimento, observação ou local</string>
+    <string name="history_search_clear">Limpar busca</string>
+    <string name="history_filter_category">Categoria</string>
+    <string name="history_filter_category_all">Todas as categorias</string>
 
     <string name="category_add">Adicionar categoria</string>
     <string name="category_manager_title">Categorias</string>

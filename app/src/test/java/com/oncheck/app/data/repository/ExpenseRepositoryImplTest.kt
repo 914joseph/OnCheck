@@ -8,6 +8,7 @@ import com.oncheck.app.data.local.ExpenseEntity
 import com.oncheck.app.data.local.SyncStatus
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseItem
 import com.oncheck.app.domain.model.ExpenseLocation
 import com.oncheck.app.domain.model.GeoPoint
@@ -206,6 +207,74 @@ class ExpenseRepositoryImplTest {
 
                 assertEquals(null, repository.getExpense(EXPENSE_ID)?.location)
                 assertEquals(null, dao.findById(EXPENSE_ID)?.locationAddress)
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun `filtered query searches merchant notes and location and combines with category`() =
+        runBlocking {
+            val database = newDatabase()
+            try {
+                val repository =
+                    ExpenseRepositoryImpl(
+                        database,
+                        database.expenseDao(),
+                        database.categoryDao(),
+                        database.expenseItemDao(),
+                    )
+                listOf(
+                    Expense(
+                        id = "market",
+                        merchantName = "Mercado Central",
+                        amountCents = 4_000,
+                        date = 4_000,
+                        category = ExpenseCategory.ALIMENTACAO,
+                        notes = "Compra do mês",
+                    ),
+                    Expense(
+                        id = "bakery",
+                        merchantName = "Padaria",
+                        amountCents = 3_000,
+                        date = 3_000,
+                        category = ExpenseCategory.ALIMENTACAO,
+                        notes = "PÃO de queijo",
+                    ),
+                    Expense(
+                        id = "fuel",
+                        merchantName = "Posto",
+                        amountCents = 2_000,
+                        date = 2_000,
+                        category = ExpenseCategory.TRANSPORTE,
+                        location = ExpenseLocation("Avenida Mercado, 10"),
+                    ),
+                    Expense(
+                        id = "store",
+                        merchantName = "Loja",
+                        amountCents = 1_000,
+                        date = 1_000,
+                        category = ExpenseCategory.OUTROS,
+                        notes = "100% _promo_",
+                    ),
+                ).forEach { repository.saveExpense(it) }
+
+                suspend fun names(filter: ExpenseFilter) =
+                    repository.observeExpenses(filter).first().map(Expense::merchantName)
+
+                assertEquals(listOf("Mercado Central", "Posto"), names(ExpenseFilter(query = "mercado")))
+                assertEquals(listOf("Padaria"), names(ExpenseFilter(query = "PÃO")))
+                assertEquals(listOf("Loja"), names(ExpenseFilter(query = "100%")))
+                assertEquals(listOf("Loja"), names(ExpenseFilter(query = "%")))
+                assertEquals(listOf("Loja"), names(ExpenseFilter(query = "_promo_")))
+                assertEquals(
+                    listOf("Mercado Central"),
+                    names(ExpenseFilter(query = "mercado", categoryId = ExpenseCategory.ALIMENTACAO.id)),
+                )
+                assertEquals(
+                    listOf("Mercado Central", "Padaria"),
+                    names(ExpenseFilter(categoryId = ExpenseCategory.ALIMENTACAO.id)),
+                )
             } finally {
                 database.close()
             }

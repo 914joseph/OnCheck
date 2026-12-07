@@ -1,0 +1,141 @@
+package com.oncheck.app.ui.screens.history
+
+import com.oncheck.app.domain.model.Expense
+import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseFilter
+import com.oncheck.app.domain.repository.ExpenseRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HistoryViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `search waits for debounce and only queries the last term`() =
+        runTest(dispatcher) {
+            val repository = FakeExpenseRepository()
+            val viewModel = HistoryViewModel(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect { }
+            }
+            runCurrent()
+
+            assertEquals(listOf(""), repository.filters.map { it.query })
+
+            viewModel.updateSearchQuery("m")
+            advanceTimeBy(100)
+            viewModel.updateSearchQuery("me")
+            advanceTimeBy(100)
+            viewModel.updateSearchQuery("mer")
+            advanceTimeBy(299)
+
+            assertEquals(listOf(""), repository.filters.map { it.query })
+
+            advanceTimeBy(1)
+            runCurrent()
+
+            assertEquals("mer", repository.filters.last().query)
+            assertTrue(repository.cancellations >= 1)
+        }
+
+    @Test
+    fun `category filter combines with the current search and clearing search is immediate`() =
+        runTest(dispatcher) {
+            val repository = FakeExpenseRepository()
+            val viewModel = HistoryViewModel(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect { }
+            }
+            runCurrent()
+
+            viewModel.updateSearchQuery("mercado")
+            advanceTimeBy(300)
+            runCurrent()
+            viewModel.selectCategory(ExpenseCategory.TRANSPORTE)
+            runCurrent()
+
+            assertEquals("mercado", repository.filters.last().query)
+            assertEquals(ExpenseCategory.TRANSPORTE.id, repository.filters.last().categoryId)
+
+            viewModel.clearSearch()
+            runCurrent()
+
+            assertEquals("", repository.filters.last().query)
+            assertEquals(ExpenseCategory.TRANSPORTE.id, repository.filters.last().categoryId)
+        }
+
+    private class FakeExpenseRepository : ExpenseRepository {
+        val filters = mutableListOf<ExpenseFilter>()
+        var cancellations = 0
+        private val expenses = MutableStateFlow(emptyList<Expense>())
+        private val categories = MutableStateFlow(ExpenseCategory.DEFAULT_CATEGORIES)
+
+        override fun observeExpenses(): Flow<List<Expense>> = expenses
+
+        override fun observeExpenses(filter: ExpenseFilter): Flow<List<Expense>> =
+            flow {
+                filters += filter
+                emitAll(expenses)
+            }.onCompletion { cause ->
+                if (cause is CancellationException) cancellations += 1
+            }
+
+        override fun observeExpense(id: String): Flow<Expense?> = MutableStateFlow(null)
+
+        override fun observeCategories(): Flow<List<ExpenseCategory>> = categories
+
+        override suspend fun getExpense(id: String): Expense? = null
+
+        override suspend fun saveExpense(expense: Expense) = error("não usado no teste")
+
+        override suspend fun updateExpense(expense: Expense) = error("não usado no teste")
+
+        override suspend fun deleteExpense(id: String) = error("não usado no teste")
+
+        override suspend fun restoreExpense(id: String) = error("não usado no teste")
+
+        override suspend fun updateReceiptPhoto(
+            id: String,
+            path: String,
+        ) = error("não usado no teste")
+
+        override suspend fun addCategory(label: String) = error("não usado no teste")
+
+        override suspend fun updateCategory(
+            id: String,
+            label: String,
+        ) = error("não usado no teste")
+
+        override suspend fun deleteCategory(id: String) = error("não usado no teste")
+    }
+}

@@ -2,10 +2,13 @@ package com.oncheck.app.domain.repository
 
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseFilter
 import kotlinx.coroutines.flow.Flow
 
 interface ExpenseRepository {
     fun observeExpenses(): Flow<List<Expense>>
+
+    fun observeExpenses(filter: ExpenseFilter): Flow<List<Expense>>
 
     fun observeExpense(id: String): Flow<Expense?>
 

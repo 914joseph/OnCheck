@@ -11,7 +11,9 @@ import com.oncheck.app.data.local.ExpenseItemEntity
 import com.oncheck.app.domain.model.CategoryRules
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseItem
+import com.oncheck.app.domain.model.ExpenseSearch
 import com.oncheck.app.domain.repository.ExpenseRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -32,12 +34,20 @@ class ExpenseRepositoryImpl
 
         override fun observeExpenses(): Flow<List<Expense>> =
             combine(expenseDao.observeAll(), observeCategories()) { expenses, categories ->
-                val categoriesById = categories.associateBy(ExpenseCategory::id)
-                expenses.map { entity ->
-                    entity.toDomain(
-                        categoriesById[entity.categoryId] ?: ExpenseCategory.fromValue(entity.categoryId),
-                    )
-                }
+                expenses.toDomain(categories)
+            }
+
+        override fun observeExpenses(filter: ExpenseFilter): Flow<List<Expense>> =
+            combine(
+                expenseDao.observeFiltered(
+                    pattern = filter.likePattern,
+                    categoryId = filter.categoryId,
+                ),
+                observeCategories(),
+            ) { expenses, categories ->
+                expenses
+                    .toDomain(categories)
+                    .filter { ExpenseSearch.matches(it, filter.normalizedQuery) }
             }
 
         override fun observeExpense(id: String): Flow<Expense?> =
@@ -188,4 +198,13 @@ class ExpenseRepositoryImpl
 
         private fun List<ExpenseItem>.toEntities(expenseId: String): List<ExpenseItemEntity> =
             mapIndexed { position, item -> ExpenseItemEntity.fromDomain(expenseId, item, position) }
+
+        private fun List<ExpenseEntity>.toDomain(categories: List<ExpenseCategory>): List<Expense> {
+            val categoriesById = categories.associateBy(ExpenseCategory::id)
+            return map { entity ->
+                entity.toDomain(
+                    categoriesById[entity.categoryId] ?: ExpenseCategory.fromValue(entity.categoryId),
+                )
+            }
+        }
     }

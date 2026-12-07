@@ -3,6 +3,7 @@ package com.oncheck.app.ui.screens.detail
 import androidx.lifecycle.SavedStateHandle
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseLocation
 import com.oncheck.app.domain.model.GeoPoint
 import com.oncheck.app.domain.repository.ExpenseRepository
@@ -132,6 +133,8 @@ class ExpenseDetailViewModelTest {
         private val expense: Expense,
     ) : ExpenseRepository {
         override fun observeExpenses(): Flow<List<Expense>> = flowOf(listOf(expense))
+
+        override fun observeExpenses(filter: ExpenseFilter): Flow<List<Expense>> = flowOf(listOf(expense))
 
         override fun observeExpense(id: String): Flow<Expense?> = flowOf(expense.takeIf { it.id == id })
 
