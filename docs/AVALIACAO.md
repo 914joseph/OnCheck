@@ -141,8 +141,9 @@ se algo diferente acontecer, reporte com o ID do caso (por exemplo, `AV-12`).
 |---|---|---|---|
 | AV-21 | Abra o dashboard e troque o mês. | O total, a comparação com o mês anterior e o gráfico por categoria mudam para o mês escolhido; sem despesas, aparecem os estados vazios. | ✅ |
 | AV-22 | Abra o Histórico e confira o agrupamento por dia, semana e mês. | As despesas aparecem em ordem cronológica, agrupadas corretamente; tocar em uma despesa abre o detalhe; sem despesas, a tela mostra o estado vazio. | ✅ |
-| AV-23 | Busque por estabelecimento, observação e local. | A lista filtra sem travar a digitação; limpar a busca volta a lista completa. | ⏳ |
-| AV-24 | Combine filtro de categoria, período e busca. | Os filtros funcionam juntos e aparecem como chips removíveis. | ⏳ |
+| AV-23 | Busque por estabelecimento, observação e local. | A lista filtra após pausa curta sem travar a digitação; termos inexistentes mostram estado vazio de filtros e limpar a busca volta a lista completa. | ✅ |
+| AV-24 | Combine filtro de categoria, período e busca, remova chips individuais e toque em "Limpar tudo". | Os filtros funcionam juntos e aparecem como chips removíveis; remover um chip preserva os demais e "Limpar tudo" restaura a lista e a ordenação padrão. | ✅ |
+| AV-62 | No Histórico, filtre por mês e por intervalo inclusivo (inclusive tentando data final antes da inicial) e alterne entre "Mais recentes" e "Maior valor". | Mês e intervalo respeitam os limites das datas; intervalo inválido exibe aviso e desabilita "Aplicar"; "Maior valor" exibe lista plana em ordem decrescente sem cabeçalhos de data. | ✅ |
 | AV-25 | Exporte a lista filtrada em CSV e abra no Excel em português. | O arquivo abre com acentos, separador `;` e valores corretos. | ⏳ |
 
 ### 5.6 Contas, sincronização e lixeira
@@ -244,6 +245,7 @@ custom ROM e se o erro apareceu com internet ou offline.
 - [ ] Escaneei um recibo fictício pela câmera e pela galeria.
 - [ ] Conferi a revisão, a foto e o texto reconhecido.
 - [ ] Testei uma categoria personalizada e a exclusão com realocação.
+- [ ] Busquei no Histórico por estabelecimento, observação e local, combinei categoria e período, alternei a ordenação e limpei os filtros pelos chips.
 - [ ] Testei o app sem internet.
 - [ ] Testei as features de conta e família, se estiverem na release.
 - [ ] Reportei cada problema com o ID do caso de teste e a versão.
