@@ -96,10 +96,15 @@ class DeviceLocationProvider
             withTimeoutOrNull(lookupTimeoutMillis) {
                 coroutineScope {
                     val first = CompletableDeferred<Location>()
-                    providers.forEach { provider ->
-                        launch { requestOneFix(provider)?.let(first::complete) }
-                    }
-                    first.await()
+                    val requests =
+                        providers.map { provider ->
+                            launch { requestOneFix(provider)?.let(first::complete) }
+                        }
+                    val location = first.await()
+                    // Sem cancelar os pedidos abertos, o bloco só terminaria quando todos
+                    // respondessem ou o limite estourasse, mesmo já tendo uma posição.
+                    requests.forEach { it.cancel() }
+                    location
                 }
             }
 
