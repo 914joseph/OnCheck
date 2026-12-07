@@ -29,7 +29,17 @@ object ExpenseHistory {
     fun build(
         expenses: List<Expense>,
         zoneId: ZoneId = ZoneId.systemDefault(),
+        sort: ExpenseSort = ExpenseSort.DATE_DESC,
     ): List<ExpenseHistoryItem> {
+        if (sort == ExpenseSort.AMOUNT_DESC) {
+            return expenses
+                .sortedWith(
+                    compareByDescending<Expense> { it.amountCents }
+                        .thenByDescending { it.date }
+                        .thenBy { it.id },
+                ).map { expense -> ExpenseHistoryItem.ExpenseItem(expense) }
+        }
+
         val items = mutableListOf<ExpenseHistoryItem>()
         var currentMonth: YearMonth? = null
         var currentWeekStart: LocalDate? = null

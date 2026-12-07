@@ -15,17 +15,24 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,17 +41,21 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -52,12 +63,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseHistoryItem
+import com.oncheck.app.domain.model.ExpensePeriod
+import com.oncheck.app.domain.model.ExpenseSort
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDate
 import com.oncheck.app.ui.common.formatMonthName
 import com.oncheck.app.ui.common.formatWeekday
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,10 +85,9 @@ fun HistoryScreen(
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val searchText by viewModel.searchText.collectAsStateWithLifecycle()
+    val filterState by viewModel.filterState.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
-    val selectedCategoryId by viewModel.selectedCategoryIdState.collectAsStateWithLifecycle()
-    val hasFilters = searchText.isNotBlank() || selectedCategoryId != null
+    var showPeriodDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -89,12 +106,13 @@ fun HistoryScreen(
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             HistoryFilters(
-                searchText = searchText,
+                filterState = filterState,
+                categories = categories,
                 onSearchChange = viewModel::updateSearchQuery,
                 onClearSearch = viewModel::clearSearch,
-                categories = categories,
-                selectedCategoryId = selectedCategoryId,
                 onSelectCategory = viewModel::selectCategory,
+                onOpenPeriod = { showPeriodDialog = true },
+                onSelectSort = viewModel::setSort,
             )
             when (val state = uiState) {
                 UiState.Loading ->
@@ -119,7 +137,11 @@ fun HistoryScreen(
                         ) {
                             Text(
                                 stringResource(
-                                    if (hasFilters) R.string.history_empty_filters else R.string.history_empty,
+                                    if (filterState.hasActiveFilters) {
+                                        R.string.history_empty_filters
+                                    } else {
+                                        R.string.history_empty
+                                    },
                                 ),
                                 style = MaterialTheme.typography.bodyLarge,
                             )
@@ -176,23 +198,39 @@ fun HistoryScreen(
             }
         }
     }
+
+    if (showPeriodDialog) {
+        PeriodFilterDialog(
+            current = filterState.period,
+            onDismiss = { showPeriodDialog = false },
+            onApplyMonth = { month ->
+                viewModel.selectMonth(month)
+                showPeriodDialog = false
+            },
+            onApplyRange = { start, end ->
+                viewModel.selectDateRange(start, end)
+                showPeriodDialog = false
+            },
+        )
+    }
 }
 
 @Composable
 private fun HistoryFilters(
-    searchText: String,
+    filterState: ExpenseFilter,
+    categories: List<ExpenseCategory>,
     onSearchChange: (String) -> Unit,
     onClearSearch: () -> Unit,
-    categories: List<ExpenseCategory>,
-    selectedCategoryId: String?,
     onSelectCategory: (ExpenseCategory?) -> Unit,
+    onOpenPeriod: () -> Unit,
+    onSelectSort: (ExpenseSort) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         OutlinedTextField(
-            value = searchText,
+            value = filterState.query,
             onValueChange = onSearchChange,
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text(stringResource(R.string.history_search_hint)) },
@@ -203,7 +241,7 @@ private fun HistoryFilters(
                 )
             },
             trailingIcon = {
-                if (searchText.isNotEmpty()) {
+                if (filterState.query.isNotEmpty()) {
                     IconButton(onClick = onClearSearch) {
                         Icon(
                             Icons.Default.Close,
@@ -221,8 +259,16 @@ private fun HistoryFilters(
         ) {
             CategoryFilterButton(
                 categories = categories,
-                selectedCategoryId = selectedCategoryId,
+                selectedCategoryId = filterState.categoryId,
                 onSelectCategory = onSelectCategory,
+            )
+            PeriodFilterButton(
+                period = filterState.period,
+                onClick = onOpenPeriod,
+            )
+            SortFilterButton(
+                selectedSort = filterState.sort,
+                onSelectSort = onSelectSort,
             )
         }
     }
@@ -285,6 +331,324 @@ private fun CategoryFilterButton(
 }
 
 @Composable
+private fun PeriodFilterButton(
+    period: ExpensePeriod?,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(onClick = onClick) {
+        Icon(
+            Icons.Default.DateRange,
+            contentDescription = null,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(period?.let { periodLabel(it) } ?: stringResource(R.string.history_filter_period))
+        Icon(
+            Icons.Default.ArrowDropDown,
+            contentDescription = null,
+        )
+    }
+}
+
+@Composable
+private fun SortFilterButton(
+    selectedSort: ExpenseSort,
+    onSelectSort: (ExpenseSort) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        OutlinedButton(onClick = { expanded = true }) {
+            Icon(
+                Icons.AutoMirrored.Filled.Sort,
+                contentDescription = null,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(sortLabel(selectedSort))
+            Icon(
+                Icons.Default.ArrowDropDown,
+                contentDescription = null,
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            ExpenseSort.entries.forEach { sort ->
+                DropdownMenuItem(
+                    text = { Text(sortLabel(sort)) },
+                    onClick = {
+                        expanded = false
+                        onSelectSort(sort)
+                    },
+                    leadingIcon = {
+                        if (sort == selectedSort) {
+                            Icon(Icons.Default.Check, contentDescription = null)
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun sortLabel(sort: ExpenseSort): String =
+    stringResource(
+        when (sort) {
+            ExpenseSort.DATE_DESC -> R.string.history_sort_date
+            ExpenseSort.AMOUNT_DESC -> R.string.history_sort_amount
+        },
+    )
+
+@Composable
+private fun periodLabel(period: ExpensePeriod): String =
+    when (period) {
+        is ExpensePeriod.Month ->
+            stringResource(
+                R.string.history_month_header,
+                formatMonthName(period.month),
+                period.month.year.toString(),
+            )
+        is ExpensePeriod.DateRange ->
+            stringResource(
+                R.string.history_filter_range_chip,
+                formatDate(period.start),
+                formatDate(period.end),
+            )
+    }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PeriodFilterDialog(
+    current: ExpensePeriod?,
+    onDismiss: () -> Unit,
+    onApplyMonth: (YearMonth) -> Unit,
+    onApplyRange: (LocalDate, LocalDate) -> Unit,
+) {
+    val today = LocalDate.now()
+    var mode by rememberSaveable {
+        mutableStateOf(if (current is ExpensePeriod.DateRange) PeriodMode.RANGE else PeriodMode.MONTH)
+    }
+    var selectedMonth by rememberSaveable {
+        mutableStateOf((current as? ExpensePeriod.Month)?.month ?: YearMonth.now())
+    }
+    var rangeStart by rememberSaveable {
+        mutableStateOf((current as? ExpensePeriod.DateRange)?.start ?: today.withDayOfMonth(1))
+    }
+    var rangeEnd by rememberSaveable {
+        mutableStateOf((current as? ExpensePeriod.DateRange)?.end ?: today)
+    }
+    var dateField by remember { mutableStateOf<DateField?>(null) }
+    val invalidRange = rangeEnd.isBefore(rangeStart)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.history_period_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = mode == PeriodMode.MONTH,
+                        onClick = { mode = PeriodMode.MONTH },
+                        label = { Text(stringResource(R.string.history_period_mode_month)) },
+                    )
+                    FilterChip(
+                        selected = mode == PeriodMode.RANGE,
+                        onClick = { mode = PeriodMode.RANGE },
+                        label = { Text(stringResource(R.string.history_period_mode_range)) },
+                    )
+                }
+                if (mode == PeriodMode.MONTH) {
+                    MonthPicker(
+                        selectedMonth = selectedMonth,
+                        onPreviousYear = { selectedMonth = selectedMonth.minusYears(1) },
+                        onNextYear = {
+                            val todayMonth = YearMonth.now()
+                            if (selectedMonth.year < todayMonth.year) {
+                                val nextYear = selectedMonth.plusYears(1)
+                                selectedMonth = if (nextYear > todayMonth) todayMonth else nextYear
+                            }
+                        },
+                        onSelectMonth = { selectedMonth = it },
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DateFieldButton(
+                            label = stringResource(R.string.history_period_start),
+                            date = rangeStart,
+                            modifier = Modifier.weight(1f),
+                            onClick = { dateField = DateField.START },
+                        )
+                        DateFieldButton(
+                            label = stringResource(R.string.history_period_end),
+                            date = rangeEnd,
+                            modifier = Modifier.weight(1f),
+                            onClick = { dateField = DateField.END },
+                        )
+                    }
+                    if (invalidRange) {
+                        Text(
+                            stringResource(R.string.history_period_invalid_range),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (mode == PeriodMode.MONTH) {
+                        onApplyMonth(selectedMonth)
+                    } else {
+                        onApplyRange(rangeStart, rangeEnd)
+                    }
+                },
+                enabled = mode == PeriodMode.MONTH || !invalidRange,
+            ) {
+                Text(stringResource(R.string.history_period_apply))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+
+    dateField?.let { field ->
+        ExpenseDatePickerDialog(
+            initialDate = if (field == DateField.START) rangeStart else rangeEnd,
+            onDismiss = { dateField = null },
+            onConfirm = { date ->
+                if (field == DateField.START) {
+                    rangeStart = date
+                } else {
+                    rangeEnd = date
+                }
+                dateField = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun MonthPicker(
+    selectedMonth: YearMonth,
+    onPreviousYear: () -> Unit,
+    onNextYear: () -> Unit,
+    onSelectMonth: (YearMonth) -> Unit,
+) {
+    val todayMonth = YearMonth.now()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            IconButton(onClick = onPreviousYear) {
+                Icon(
+                    Icons.Default.ChevronLeft,
+                    contentDescription = stringResource(R.string.history_period_year_previous),
+                )
+            }
+            Text(
+                selectedMonth.year.toString(),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            IconButton(
+                onClick = onNextYear,
+                enabled = selectedMonth.year < todayMonth.year,
+            ) {
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = stringResource(R.string.history_period_year_next),
+                )
+            }
+        }
+        for (row in 0 until 6) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (column in 0 until 2) {
+                    val month = YearMonth.of(selectedMonth.year, row * 2 + column + 1)
+                    FilterChip(
+                        selected = month == selectedMonth,
+                        onClick = { onSelectMonth(month) },
+                        enabled = month <= todayMonth,
+                        label = {
+                            Text(
+                                formatMonthName(month),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateFieldButton(
+    label: String,
+    date: LocalDate,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Column(modifier = modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium)
+        OutlinedButton(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(formatDate(date))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExpenseDatePickerDialog(
+    initialDate: LocalDate,
+    onDismiss: () -> Unit,
+    onConfirm: (LocalDate) -> Unit,
+) {
+    val datePickerState =
+        rememberDatePickerState(
+            initialSelectedDateMillis =
+                initialDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        onConfirm(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                },
+                enabled = datePickerState.selectedDateMillis != null,
+            ) {
+                Text(stringResource(R.string.action_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    ) {
+        DatePicker(state = datePickerState)
+    }
+}
+
+@Composable
 private fun SectionHeader(
     text: String,
     style: TextStyle,
@@ -333,4 +697,14 @@ private fun HistoryExpenseRow(
             )
         }
     }
+}
+
+private enum class PeriodMode {
+    MONTH,
+    RANGE,
+}
+
+private enum class DateField {
+    START,
+    END,
 }

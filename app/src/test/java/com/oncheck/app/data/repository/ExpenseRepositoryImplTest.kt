@@ -11,6 +11,7 @@ import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseItem
 import com.oncheck.app.domain.model.ExpenseLocation
+import com.oncheck.app.domain.model.ExpensePeriod
 import com.oncheck.app.domain.model.GeoPoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -20,6 +21,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
 class ExpenseRepositoryImplTest {
@@ -274,6 +278,104 @@ class ExpenseRepositoryImplTest {
                 assertEquals(
                     listOf("Mercado Central", "Padaria"),
                     names(ExpenseFilter(categoryId = ExpenseCategory.ALIMENTACAO.id)),
+                )
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun `filtered query respects month and inclusive date range boundaries`() =
+        runBlocking {
+            val database = newDatabase()
+            try {
+                val repository =
+                    ExpenseRepositoryImpl(
+                        database,
+                        database.expenseDao(),
+                        database.categoryDao(),
+                        database.expenseItemDao(),
+                    )
+                val zone = ZoneId.of("America/Sao_Paulo")
+
+                fun at(
+                    date: LocalDate,
+                    hour: Int = 12,
+                    minute: Int = 0,
+                ) = date
+                    .atTime(hour, minute)
+                    .atZone(zone)
+                    .toInstant()
+                    .toEpochMilli()
+
+                listOf(
+                    "jan-31" to at(LocalDate.of(2026, 1, 31), 23, 59),
+                    "feb-01" to at(LocalDate.of(2026, 2, 1), 0, 0),
+                    "feb-27" to at(LocalDate.of(2026, 2, 27), 23, 59),
+                    "feb-28" to at(LocalDate.of(2026, 2, 28), 23, 59),
+                    "mar-01" to at(LocalDate.of(2026, 3, 1), 0, 0),
+                    "dec-31" to at(LocalDate.of(2026, 12, 31), 23, 59),
+                ).forEach { (id, date) ->
+                    repository.saveExpense(
+                        Expense(
+                            id = id,
+                            merchantName = "Despesa $id",
+                            amountCents = 1_000,
+                            date = date,
+                            category = ExpenseCategory.OUTROS,
+                        ),
+                    )
+                }
+
+                suspend fun ids(filter: ExpenseFilter) = repository.observeExpenses(filter).first().map(Expense::id)
+
+                assertEquals(
+                    listOf("feb-28", "feb-27", "feb-01"),
+                    ids(
+                        ExpenseFilter(
+                            period = ExpensePeriod.Month(YearMonth.of(2026, 2)),
+                            zoneId = zone,
+                        ),
+                    ),
+                )
+                assertEquals(
+                    listOf("feb-28", "feb-27", "feb-01"),
+                    ids(
+                        ExpenseFilter(
+                            period =
+                                ExpensePeriod.DateRange(
+                                    LocalDate.of(2026, 2, 1),
+                                    LocalDate.of(2026, 2, 28),
+                                ),
+                            zoneId = zone,
+                        ),
+                    ),
+                )
+                assertEquals(
+                    listOf("feb-27", "feb-01"),
+                    ids(
+                        ExpenseFilter(
+                            period =
+                                ExpensePeriod.DateRange(
+                                    LocalDate.of(2026, 2, 1),
+                                    LocalDate.of(2026, 2, 27),
+                                ),
+                            zoneId = zone,
+                        ),
+                    ),
+                )
+                assertEquals(
+                    listOf("dec-31"),
+                    ids(
+                        ExpenseFilter(
+                            period =
+                                ExpensePeriod.DateRange(
+                                    LocalDate.of(2026, 12, 31),
+                                    LocalDate.of(2026, 12, 31),
+                                ),
+                            zoneId = zone,
+                        ),
+                    ),
                 )
             } finally {
                 database.close()

@@ -147,6 +147,37 @@ class ExpenseHistoryTest {
     }
 
     @Test
+    fun `amount sort returns a flat list from the highest value to the lowest`() {
+        val low = expense("low", LocalDate.of(2026, 12, 1), amountCents = 1_000)
+        val high = expense("high", LocalDate.of(2026, 12, 2), amountCents = 5_000)
+        val middle = expense("middle", LocalDate.of(2026, 12, 3), amountCents = 3_000)
+
+        val items = ExpenseHistory.build(listOf(low, high, middle), zone, ExpenseSort.AMOUNT_DESC)
+
+        assertEquals(listOf(high, middle, low), items.map { (it as ExpenseHistoryItem.ExpenseItem).expense })
+        assertTrue(items.all { it is ExpenseHistoryItem.ExpenseItem })
+    }
+
+    @Test
+    fun `amount sort breaks ties by newest date and then by id`() {
+        val older = expense("a", LocalDate.of(2026, 12, 1), amountCents = 5_000)
+        val newer = expense("b", LocalDate.of(2026, 12, 2), amountCents = 5_000)
+        val sameDate = expense("c", LocalDate.of(2026, 12, 1), amountCents = 5_000)
+
+        val items =
+            ExpenseHistory.build(
+                listOf(older, newer, sameDate),
+                zone,
+                ExpenseSort.AMOUNT_DESC,
+            )
+
+        assertEquals(
+            listOf("b", "a", "c"),
+            items.map { (it as ExpenseHistoryItem.ExpenseItem).expense.id },
+        )
+    }
+
+    @Test
     fun `build uses the informed time zone to choose the month`() {
         val instant =
             LocalDate
@@ -174,6 +205,7 @@ class ExpenseHistoryTest {
         id: String,
         date: LocalDate,
         hour: Int = 12,
+        amountCents: Long = 1_000,
     ) = expense(
         id,
         date
@@ -181,15 +213,17 @@ class ExpenseHistoryTest {
             .atZone(zone)
             .toInstant()
             .toEpochMilli(),
+        amountCents,
     )
 
     private fun expense(
         id: String,
         epochMillis: Long,
+        amountCents: Long = 1_000,
     ) = Expense(
         id = id,
         merchantName = "Mercado $id",
-        amountCents = 1_000L,
+        amountCents = amountCents,
         date = epochMillis,
         category = ExpenseCategory.ALIMENTACAO,
     )

@@ -3,6 +3,8 @@ package com.oncheck.app.ui.screens.history
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseFilter
+import com.oncheck.app.domain.model.ExpensePeriod
+import com.oncheck.app.domain.model.ExpenseSort
 import com.oncheck.app.domain.repository.ExpenseRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -22,9 +24,12 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDate
+import java.time.YearMonth
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModelTest {
@@ -92,6 +97,53 @@ class HistoryViewModelTest {
 
             assertEquals("", repository.filters.last().query)
             assertEquals(ExpenseCategory.TRANSPORTE.id, repository.filters.last().categoryId)
+        }
+
+    @Test
+    fun `period and sort combine with the current search`() =
+        runTest(dispatcher) {
+            val repository = FakeExpenseRepository()
+            val viewModel = HistoryViewModel(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect { }
+            }
+            runCurrent()
+
+            viewModel.updateSearchQuery("mercado")
+            advanceTimeBy(300)
+            runCurrent()
+
+            val month = YearMonth.of(2026, 2)
+            viewModel.selectMonth(month)
+            runCurrent()
+
+            assertEquals(ExpensePeriod.Month(month), repository.filters.last().period)
+            assertEquals("mercado", repository.filters.last().query)
+
+            val start = LocalDate.of(2026, 2, 1)
+            val end = LocalDate.of(2026, 2, 28)
+            viewModel.selectDateRange(start, end)
+            runCurrent()
+
+            assertEquals(ExpensePeriod.DateRange(start, end), repository.filters.last().period)
+
+            viewModel.setSort(ExpenseSort.AMOUNT_DESC)
+            runCurrent()
+
+            assertEquals(ExpenseSort.AMOUNT_DESC, repository.filters.last().sort)
+
+            viewModel.clearPeriod()
+            runCurrent()
+
+            assertNull(repository.filters.last().period)
+
+            viewModel.clearAllFilters()
+            runCurrent()
+
+            assertEquals("", repository.filters.last().query)
+            assertNull(repository.filters.last().categoryId)
+            assertNull(repository.filters.last().period)
+            assertEquals(ExpenseSort.DATE_DESC, repository.filters.last().sort)
         }
 
     private class FakeExpenseRepository : ExpenseRepository {

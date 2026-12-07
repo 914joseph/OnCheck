@@ -3,8 +3,12 @@ package com.oncheck.app.domain.model
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 
 class ExpenseFilterTest {
     @Test
@@ -54,6 +58,82 @@ class ExpenseFilterTest {
 
         assertEquals("Mercado", filter.normalizedQuery)
         assertEquals("%Mercado%", filter.likePattern)
+    }
+
+    @Test
+    fun `month period covers the whole month in the informed zone`() {
+        val zone = ZoneId.of("America/Sao_Paulo")
+        val period = ExpensePeriod.Month(YearMonth.of(2026, 2))
+
+        assertEquals(
+            LocalDate
+                .of(2026, 2, 1)
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli(),
+            period.startMillis(zone),
+        )
+        assertEquals(
+            LocalDate
+                .of(2026, 3, 1)
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli(),
+            period.endExclusiveMillis(zone),
+        )
+    }
+
+    @Test
+    fun `date range includes the start and the end days`() {
+        val zone = ZoneId.of("America/Sao_Paulo")
+        val period = ExpensePeriod.DateRange(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
+
+        assertEquals(
+            LocalDate
+                .of(2026, 12, 1)
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli(),
+            period.startMillis(zone),
+        )
+        assertEquals(
+            LocalDate
+                .of(2027, 1, 1)
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli(),
+            period.endExclusiveMillis(zone),
+        )
+    }
+
+    @Test
+    fun `date range rejects an end before the start`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ExpensePeriod.DateRange(LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 1))
+        }
+    }
+
+    @Test
+    fun `filter exposes the period boundaries and active state`() {
+        val zone = ZoneId.of("America/Sao_Paulo")
+        val filter =
+            ExpenseFilter(
+                query = " ",
+                period = ExpensePeriod.Month(YearMonth.of(2026, 2)),
+                zoneId = zone,
+            )
+
+        assertTrue(filter.hasActiveFilters)
+        assertEquals(
+            LocalDate
+                .of(2026, 2, 1)
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli(),
+            filter.startAt,
+        )
+        assertFalse(ExpenseFilter().hasActiveFilters)
+        assertFalse(ExpenseFilter(query = "  ").hasActiveFilters)
     }
 
     private fun expense(

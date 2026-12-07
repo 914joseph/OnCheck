@@ -42,6 +42,8 @@ class ExpenseRepositoryImpl
                 expenseDao.observeFiltered(
                     pattern = filter.likePattern,
                     categoryId = filter.categoryId,
+                    startAt = filter.startAt,
+                    endAt = filter.endAt,
                 ),
                 observeCategories(),
             ) { expenses, categories ->

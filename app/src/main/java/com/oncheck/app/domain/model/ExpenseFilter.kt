@@ -1,15 +1,74 @@
 package com.oncheck.app.domain.model
 
+import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 
 data class ExpenseFilter(
     val query: String = "",
     val categoryId: String? = null,
+    val period: ExpensePeriod? = null,
+    val sort: ExpenseSort = ExpenseSort.DATE_DESC,
     val zoneId: ZoneId = ZoneId.systemDefault(),
 ) {
     val normalizedQuery: String get() = query.trim()
 
     val likePattern: String? get() = ExpenseSearch.likePattern(normalizedQuery)
+
+    val startAt: Long? get() = period?.startMillis(zoneId)
+
+    val endAt: Long? get() = period?.endExclusiveMillis(zoneId)
+
+    val hasActiveFilters: Boolean
+        get() = normalizedQuery.isNotEmpty() || categoryId != null || period != null
+}
+
+sealed interface ExpensePeriod {
+    data class Month(
+        val month: YearMonth,
+    ) : ExpensePeriod
+
+    data class DateRange(
+        val start: LocalDate,
+        val end: LocalDate,
+    ) : ExpensePeriod {
+        init {
+            require(!end.isBefore(start)) { "A data final não pode ser anterior à data inicial." }
+        }
+    }
+
+    fun startMillis(zoneId: ZoneId): Long =
+        when (this) {
+            is Month ->
+                month
+                    .atDay(1)
+                    .atStartOfDay(zoneId)
+                    .toInstant()
+                    .toEpochMilli()
+            is DateRange -> start.atStartOfDay(zoneId).toInstant().toEpochMilli()
+        }
+
+    fun endExclusiveMillis(zoneId: ZoneId): Long =
+        when (this) {
+            is Month ->
+                month
+                    .plusMonths(1)
+                    .atDay(1)
+                    .atStartOfDay(zoneId)
+                    .toInstant()
+                    .toEpochMilli()
+            is DateRange ->
+                end
+                    .plusDays(1)
+                    .atStartOfDay(zoneId)
+                    .toInstant()
+                    .toEpochMilli()
+        }
+}
+
+enum class ExpenseSort {
+    DATE_DESC,
+    AMOUNT_DESC,
 }
 
 object ExpenseSearch {
