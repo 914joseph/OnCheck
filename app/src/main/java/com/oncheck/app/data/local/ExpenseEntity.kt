@@ -7,7 +7,9 @@ import androidx.room.PrimaryKey
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseItem
+import com.oncheck.app.domain.model.ExpenseLocation
 import com.oncheck.app.domain.model.ExpenseSource
+import com.oncheck.app.domain.model.GeoPoint
 
 @Entity(tableName = "expenses", indices = [Index("ownerId", "updatedAt")])
 data class ExpenseEntity(
@@ -24,6 +26,9 @@ data class ExpenseEntity(
     @ColumnInfo(defaultValue = "LOCAL") val syncStatus: SyncStatus = SyncStatus.LOCAL,
     val receiptPhotoPath: String? = null,
     @ColumnInfo(defaultValue = "MANUAL") val source: ExpenseSource = ExpenseSource.MANUAL,
+    val locationAddress: String? = null,
+    val locationLatitude: Double? = null,
+    val locationLongitude: Double? = null,
 ) {
     fun toDomain(
         category: ExpenseCategory,
@@ -38,7 +43,16 @@ data class ExpenseEntity(
         receiptPhotoPath = receiptPhotoPath,
         source = source,
         items = items,
+        location = toLocation(),
     )
+
+    private fun toLocation(): ExpenseLocation? = locationAddress?.let { ExpenseLocation(it, toPoint()) }
+
+    private fun toPoint(): GeoPoint? {
+        val latitude = locationLatitude ?: return null
+        val longitude = locationLongitude ?: return null
+        return GeoPoint(latitude, longitude)
+    }
 
     companion object {
         fun fromDomain(
@@ -55,6 +69,9 @@ data class ExpenseEntity(
             updatedAt = now,
             receiptPhotoPath = expense.receiptPhotoPath,
             source = expense.source,
+            locationAddress = expense.location?.address,
+            locationLatitude = expense.location?.point?.latitude,
+            locationLongitude = expense.location?.point?.longitude,
         )
     }
 }

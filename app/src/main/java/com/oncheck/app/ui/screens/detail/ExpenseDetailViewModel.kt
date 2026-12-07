@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.domain.repository.MapOpenResult
+import com.oncheck.app.domain.repository.MapOpener
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -23,6 +25,7 @@ class ExpenseDetailViewModel
     constructor(
         savedStateHandle: SavedStateHandle,
         private val repository: ExpenseRepository,
+        private val mapOpener: MapOpener,
     ) : ViewModel() {
         val expenseId: String = requireNotNull(savedStateHandle["id"])
 
@@ -42,6 +45,9 @@ class ExpenseDetailViewModel
         private val _deleteState = MutableStateFlow<UiState<Boolean>>(UiState.Success(false))
         val deleteState = _deleteState.asStateFlow()
 
+        private val _mapError = MutableStateFlow(false)
+        val mapError = _mapError.asStateFlow()
+
         fun deleteExpense() {
             if (_deleteState.value == UiState.Loading) return
             viewModelScope.launch {
@@ -57,6 +63,16 @@ class ExpenseDetailViewModel
                             exception.message ?: "Não foi possível excluir a despesa.",
                         )
                 }
+            }
+        }
+
+        /** Abre o local no app de mapas. Sem coordenadas, não faz nada. */
+        fun openMap() {
+            _mapError.value = false
+            val location = (uiState.value as? UiState.Success)?.data?.location ?: return
+            if (location.point == null) return
+            if (mapOpener.open(location) == MapOpenResult.NO_MAP_APP) {
+                _mapError.value = true
             }
         }
     }

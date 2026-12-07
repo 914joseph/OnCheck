@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,6 +17,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +65,7 @@ fun ExpenseDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val deleteState by viewModel.deleteState.collectAsStateWithLifecycle()
+    val mapError by viewModel.mapError.collectAsStateWithLifecycle()
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     var showPhotoInFullScreen by rememberSaveable { mutableStateOf(false) }
 
@@ -152,6 +156,43 @@ fun ExpenseDetailScreen(
                             stringResource(R.string.expense_detail_notes, notes),
                             style = MaterialTheme.typography.bodyLarge,
                         )
+                    }
+                    state.data.location?.let { location ->
+                        val hasCoordinates = location.point != null
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (hasCoordinates) {
+                                            Modifier.clickable(
+                                                onClickLabel = stringResource(R.string.expense_detail_open_map),
+                                                onClick = viewModel::openMap,
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Default.LocationOn, contentDescription = null)
+                            Text(
+                                stringResource(R.string.expense_detail_location, location.address),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (hasCoordinates) {
+                                Icon(Icons.Default.OpenInNew, contentDescription = null)
+                            }
+                        }
+                        if (mapError) {
+                            Text(
+                                stringResource(R.string.expense_detail_map_missing),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
                     if (state.data.items.isNotEmpty()) {
                         ExpenseItemsSection(state.data.items)

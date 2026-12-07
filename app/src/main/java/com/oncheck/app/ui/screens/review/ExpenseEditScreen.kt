@@ -38,6 +38,7 @@ fun ExpenseEditScreen(
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val formLoaded by viewModel.formLoaded.collectAsStateWithLifecycle()
+    val locationState by viewModel.locationState.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState) {
         if ((uiState as? UiState.Success)?.data == true) onSaved()
@@ -61,6 +62,8 @@ fun ExpenseEditScreen(
                     categories = categories,
                     onChange = viewModel::updateForm,
                     modifier = Modifier.fillMaxWidth(),
+                    location = locationState,
+                    onLocationEvent = viewModel::onLocationEvent,
                 )
             }
             when (val state = uiState) {

@@ -196,6 +196,41 @@ class MigrationTest {
     }
 
     @Test
+    fun `migrate 6 para 7 preserva as despesas e cria as colunas do local`() {
+        helper.createDatabase(6).use { connection ->
+            connection
+                .prepare(
+                    """
+                    INSERT INTO expenses (id, merchantName, amountCents, date, category, notes)
+                    VALUES ('$EXPENSE_ID', 'Mercado do Bairro', 4590, 1700000000000, 'ALIMENTACAO', NULL)
+                    """.trimIndent(),
+                ).use { it.step() }
+        }
+
+        val connection = helper.runMigrationsAndValidate(7, listOf(AppDatabase.MIGRATION_6_7))
+
+        assertEquals(
+            mapOf(
+                "id" to EXPENSE_ID,
+                "merchantName" to "Mercado do Bairro",
+                "amountCents" to 4590L,
+                "locationAddress" to null,
+                "locationLatitude" to null,
+                "locationLongitude" to null,
+            ),
+            readExpenses(
+                connection,
+                "id",
+                "merchantName",
+                "amountCents",
+                "locationAddress",
+                "locationLatitude",
+                "locationLongitude",
+            ).single(),
+        )
+    }
+
+    @Test
     fun `banco novo na versao 2 ja tem as categorias padrao`() {
         val database =
             Room

@@ -46,6 +46,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.oncheck.app.R
+import com.oncheck.app.domain.location.LocationEvent
+import com.oncheck.app.domain.location.LocationUiState
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseItem
 import com.oncheck.app.domain.model.FieldConfidence
@@ -68,6 +70,8 @@ fun ExpenseForm(
     onChange: (ExpenseFormState) -> Unit,
     modifier: Modifier = Modifier,
     confidence: ReceiptConfidence? = null,
+    location: LocationUiState = LocationUiState(),
+    onLocationEvent: (LocationEvent) -> Unit = {},
 ) {
     var categoryMenuExpanded by remember { mutableStateOf(false) }
     var datePickerVisible by remember { mutableStateOf(false) }
@@ -203,6 +207,14 @@ fun ExpenseForm(
             value = form.notes,
             onValueChange = { onChange(form.copy(notes = it)) },
             label = { Text(stringResource(R.string.review_notes_label)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        LocationSection(
+            locationText = form.locationText,
+            state = location,
+            onTextChange = { onChange(form.copy(locationText = it)) },
+            onClearLocation = { onChange(form.clearLocation()) },
+            onEvent = onLocationEvent,
             modifier = Modifier.fillMaxWidth(),
         )
         ItemsSection(

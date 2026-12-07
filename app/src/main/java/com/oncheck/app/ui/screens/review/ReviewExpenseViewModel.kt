@@ -4,12 +4,16 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.data.local.ReceiptPhotoStore
+import com.oncheck.app.domain.location.ExpenseLocationController
+import com.oncheck.app.domain.location.LocationEvent
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseSource
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.domain.repository.AddressSearch
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.domain.repository.LocationProvider
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -30,12 +34,18 @@ class ReviewExpenseViewModel
     constructor(
         private val repository: ExpenseRepository,
         private val photoStore: ReceiptPhotoStore,
+        private val locationProvider: LocationProvider,
+        private val addressSearch: AddressSearch,
     ) : ViewModel() {
         private val _formState = MutableStateFlow(ExpenseFormState())
         val formState = _formState.asStateFlow()
 
         private val _uiState = MutableStateFlow<UiState<Boolean>>(UiState.Success(false))
         val uiState = _uiState.asStateFlow()
+
+        private val locationController =
+            ExpenseLocationController(viewModelScope, locationProvider, addressSearch)
+        val locationState = locationController.state
 
         val categories =
             repository
@@ -104,6 +114,11 @@ class ReviewExpenseViewModel
             _formState.value = form
         }
 
+        fun onLocationEvent(event: LocationEvent) =
+            locationController.onEvent(event) { location ->
+                _formState.value = _formState.value.withResolvedLocation(location)
+            }
+
         fun saveExpense() {
             val form = _formState.value
             val validatedForm =
@@ -128,6 +143,7 @@ class ReviewExpenseViewModel
                             notes = validatedForm.notes,
                             source = if (initializedFromReceipt) ExpenseSource.SCANNED else ExpenseSource.MANUAL,
                             items = validatedForm.items,
+                            location = validatedForm.location,
                         )
                     repository.saveExpense(expense)
                     form.receiptImagePath?.let { imagePath ->

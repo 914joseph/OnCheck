@@ -61,6 +61,7 @@ fun ReviewExpenseScreen(
     val form by viewModel.formState.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val locationState by viewModel.locationState.collectAsStateWithLifecycle()
     var imageExpanded by rememberSaveable { mutableStateOf(false) }
     var textExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -154,6 +155,8 @@ fun ReviewExpenseScreen(
                 confidence = initialReceipt?.confidence,
                 onChange = viewModel::updateForm,
                 modifier = Modifier.fillMaxWidth(),
+                location = locationState,
+                onLocationEvent = viewModel::onLocationEvent,
             )
             when (val state = uiState) {
                 is UiState.Error -> Text(state.message, color = MaterialTheme.colorScheme.error)

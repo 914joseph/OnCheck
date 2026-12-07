@@ -97,6 +97,9 @@ class ExpenseRepositoryImpl
                         updatedAt = System.currentTimeMillis(),
                         receiptPhotoPath = current.receiptPhotoPath,
                         source = current.source,
+                        locationAddress = expense.location?.address,
+                        locationLatitude = expense.location?.point?.latitude,
+                        locationLongitude = expense.location?.point?.longitude,
                     ),
                 )
                 expenseItemDao.deleteByExpense(expense.id)

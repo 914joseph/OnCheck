@@ -12,4 +12,5 @@ data class Expense(
     val receiptPhotoPath: String? = null,
     val source: ExpenseSource = ExpenseSource.MANUAL,
     val items: List<ExpenseItem> = emptyList(),
+    val location: ExpenseLocation? = null,
 )
