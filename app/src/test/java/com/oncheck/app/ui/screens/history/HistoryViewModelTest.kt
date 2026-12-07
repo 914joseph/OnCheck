@@ -3,9 +3,11 @@ package com.oncheck.app.ui.screens.history
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseFilter
+import com.oncheck.app.domain.model.ExpenseHistoryItem
 import com.oncheck.app.domain.model.ExpensePeriod
 import com.oncheck.app.domain.model.ExpenseSort
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,6 +26,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -146,11 +149,111 @@ class HistoryViewModelTest {
             assertEquals(ExpenseSort.DATE_DESC, repository.filters.last().sort)
         }
 
-    private class FakeExpenseRepository : ExpenseRepository {
+    @Test
+    fun `filter state updates query immediately and ignores blank queries in active filters`() =
+        runTest(dispatcher) {
+            val repository = FakeExpenseRepository()
+            val viewModel = HistoryViewModel(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.filterState.collect { }
+            }
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect { }
+            }
+            runCurrent()
+
+            viewModel.updateSearchQuery("   ")
+            runCurrent()
+
+            assertEquals("   ", viewModel.filterState.value.query)
+            assertFalse(viewModel.filterState.value.hasActiveFilters)
+
+            viewModel.updateSearchQuery("padaria")
+            runCurrent()
+
+            assertEquals("padaria", viewModel.filterState.value.query)
+            assertTrue(viewModel.filterState.value.hasActiveFilters)
+        }
+
+    @Test
+    fun `deleting the active category resets the category filter`() =
+        runTest(dispatcher) {
+            val customCategory = ExpenseCategory(id = "custom:1", label = "Assinaturas", isDefault = false)
+            val repository =
+                FakeExpenseRepository(
+                    initialCategories = ExpenseCategory.DEFAULT_CATEGORIES + customCategory,
+                )
+            val viewModel = HistoryViewModel(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.filterState.collect { }
+            }
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect { }
+            }
+            runCurrent()
+
+            viewModel.selectCategory(customCategory)
+            runCurrent()
+            assertEquals(customCategory.id, viewModel.filterState.value.categoryId)
+
+            repository.emitCategories(ExpenseCategory.DEFAULT_CATEGORIES)
+            runCurrent()
+
+            assertNull(viewModel.filterState.value.categoryId)
+            assertNull(repository.filters.last().categoryId)
+        }
+
+    @Test
+    fun `amount sort emits flat expense items without date headers`() =
+        runTest(dispatcher) {
+            val low =
+                Expense(
+                    id = "1",
+                    merchantName = "Café",
+                    amountCents = 500,
+                    date = 2_000,
+                    category = ExpenseCategory.ALIMENTACAO,
+                )
+            val high =
+                Expense(
+                    id = "2",
+                    merchantName = "Mercado",
+                    amountCents = 5_000,
+                    date = 1_000,
+                    category = ExpenseCategory.ALIMENTACAO,
+                )
+            val repository = FakeExpenseRepository(initialExpenses = listOf(low, high))
+            val viewModel = HistoryViewModel(repository)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect { }
+            }
+            runCurrent()
+
+            viewModel.setSort(ExpenseSort.AMOUNT_DESC)
+            runCurrent()
+
+            val state = viewModel.uiState.value as UiState.Success
+            assertEquals(
+                listOf(
+                    ExpenseHistoryItem.ExpenseItem(high),
+                    ExpenseHistoryItem.ExpenseItem(low),
+                ),
+                state.data,
+            )
+        }
+
+    private class FakeExpenseRepository(
+        initialExpenses: List<Expense> = emptyList(),
+        initialCategories: List<ExpenseCategory> = ExpenseCategory.DEFAULT_CATEGORIES,
+    ) : ExpenseRepository {
         val filters = mutableListOf<ExpenseFilter>()
         var cancellations = 0
-        private val expenses = MutableStateFlow(emptyList<Expense>())
-        private val categories = MutableStateFlow(ExpenseCategory.DEFAULT_CATEGORIES)
+        private val expenses = MutableStateFlow(initialExpenses)
+        private val categories = MutableStateFlow(initialCategories)
+
+        fun emitCategories(updated: List<ExpenseCategory>) {
+            categories.value = updated
+        }
 
         override fun observeExpenses(): Flow<List<Expense>> = expenses
 

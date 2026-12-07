@@ -243,7 +243,7 @@ class ExpenseRepositoryImplTest {
                         amountCents = 3_000,
                         date = 3_000,
                         category = ExpenseCategory.ALIMENTACAO,
-                        notes = "PÃO de queijo",
+                        notes = "pão de queijo e Açaí",
                     ),
                     Expense(
                         id = "fuel",
@@ -259,18 +259,35 @@ class ExpenseRepositoryImplTest {
                         amountCents = 1_000,
                         date = 1_000,
                         category = ExpenseCategory.OUTROS,
-                        notes = "100% _promo_",
+                        notes = "100% _promo_ a\\b",
                     ),
                 ).forEach { repository.saveExpense(it) }
+
+                repository.saveExpense(
+                    Expense(
+                        id = "deleted",
+                        merchantName = "Mercado Excluído",
+                        amountCents = 500,
+                        date = 500,
+                        category = ExpenseCategory.ALIMENTACAO,
+                    ),
+                )
+                repository.deleteExpense("deleted")
 
                 suspend fun names(filter: ExpenseFilter) =
                     repository.observeExpenses(filter).first().map(Expense::merchantName)
 
+                assertEquals(
+                    listOf("Mercado Central", "Padaria", "Posto", "Loja"),
+                    names(ExpenseFilter(query = "   ")),
+                )
                 assertEquals(listOf("Mercado Central", "Posto"), names(ExpenseFilter(query = "mercado")))
                 assertEquals(listOf("Padaria"), names(ExpenseFilter(query = "PÃO")))
+                assertEquals(listOf("Padaria"), names(ExpenseFilter(query = "AÇAÍ")))
                 assertEquals(listOf("Loja"), names(ExpenseFilter(query = "100%")))
                 assertEquals(listOf("Loja"), names(ExpenseFilter(query = "%")))
                 assertEquals(listOf("Loja"), names(ExpenseFilter(query = "_promo_")))
+                assertEquals(listOf("Loja"), names(ExpenseFilter(query = "a\\b")))
                 assertEquals(
                     listOf("Mercado Central"),
                     names(ExpenseFilter(query = "mercado", categoryId = ExpenseCategory.ALIMENTACAO.id)),
