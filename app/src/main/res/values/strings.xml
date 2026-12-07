@@ -66,6 +66,11 @@
     <string name="history_search_clear">Limpar busca</string>
     <string name="history_filter_category">Categoria</string>
     <string name="history_filter_category_all">Todas as categorias</string>
+    <string name="history_filter_search_chip">Busca: %1$s</string>
+    <string name="history_filter_category_chip">Categoria: %1$s</string>
+    <string name="history_filter_month_chip">%1$s de %2$s</string>
+    <string name="history_filter_remove">Remover filtro</string>
+    <string name="history_filter_clear_all">Limpar tudo</string>
     <string name="history_filter_period">Período</string>
     <string name="history_period_title">Filtrar por período</string>
     <string name="history_period_mode_month">Mês</string>

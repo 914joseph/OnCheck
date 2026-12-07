@@ -1,5 +1,6 @@
 package com.oncheck.app.ui.screens.history
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,9 +12,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -36,6 +40,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -53,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,6 +93,7 @@ fun HistoryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val filterState by viewModel.filterState.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
     var showPeriodDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
@@ -113,6 +120,14 @@ fun HistoryScreen(
                 onSelectCategory = viewModel::selectCategory,
                 onOpenPeriod = { showPeriodDialog = true },
                 onSelectSort = viewModel::setSort,
+            )
+            ActiveFilterChips(
+                filterState = filterState,
+                categories = categories,
+                onRemoveSearch = viewModel::clearSearch,
+                onRemoveCategory = { viewModel.selectCategory(null) },
+                onRemovePeriod = viewModel::clearPeriod,
+                onClearAll = viewModel::clearAllFilters,
             )
             when (val state = uiState) {
                 UiState.Loading ->
@@ -147,12 +162,15 @@ fun HistoryScreen(
                             )
                         }
                     } else {
+                        val keyedItems = remember(state.data) { state.data.withStableKeys() }
                         LazyColumn(
                             modifier = Modifier.fillMaxWidth().weight(1f),
+                            state = listState,
                             contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            items(state.data) { item ->
+                            items(keyedItems, key = { it.key }) { keyedItem ->
+                                val item = keyedItem.item
                                 when (item) {
                                     is ExpenseHistoryItem.MonthHeader ->
                                         SectionHeader(
@@ -233,7 +251,13 @@ private fun HistoryFilters(
             value = filterState.query,
             onValueChange = onSearchChange,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text(stringResource(R.string.history_search_hint)) },
+            placeholder = {
+                Text(
+                    stringResource(R.string.history_search_hint),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
             leadingIcon = {
                 Icon(
                     Icons.Default.Search,
@@ -275,6 +299,79 @@ private fun HistoryFilters(
 }
 
 @Composable
+private fun ActiveFilterChips(
+    filterState: ExpenseFilter,
+    categories: List<ExpenseCategory>,
+    onRemoveSearch: () -> Unit,
+    onRemoveCategory: () -> Unit,
+    onRemovePeriod: () -> Unit,
+    onClearAll: () -> Unit,
+) {
+    if (!filterState.hasActiveFilters) return
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val query = filterState.normalizedQuery
+        if (query.isNotEmpty()) {
+            RemovableFilterChip(
+                label = stringResource(R.string.history_filter_search_chip, query),
+                onRemove = onRemoveSearch,
+                modifier = Modifier.widthIn(max = 240.dp),
+            )
+        }
+        val selectedCategory = categories.firstOrNull { it.id == filterState.categoryId }
+        if (selectedCategory != null) {
+            RemovableFilterChip(
+                label = stringResource(R.string.history_filter_category_chip, selectedCategory.label),
+                onRemove = onRemoveCategory,
+            )
+        }
+        filterState.period?.let { period ->
+            RemovableFilterChip(
+                label = periodLabel(period, R.string.history_filter_month_chip),
+                onRemove = onRemovePeriod,
+            )
+        }
+        TextButton(onClick = onClearAll) {
+            Text(stringResource(R.string.history_filter_clear_all))
+        }
+    }
+}
+
+@Composable
+private fun RemovableFilterChip(
+    label: String,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    InputChip(
+        selected = true,
+        onClick = onRemove,
+        label = {
+            Text(
+                label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingIcon = {
+            Icon(
+                Icons.Default.Close,
+                contentDescription = stringResource(R.string.history_filter_remove),
+            )
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
 private fun CategoryFilterButton(
     categories: List<ExpenseCategory>,
     selectedCategoryId: String?,
@@ -284,18 +381,12 @@ private fun CategoryFilterButton(
     val selectedCategory = categories.firstOrNull { it.id == selectedCategoryId }
 
     Box {
-        OutlinedButton(onClick = { expanded = true }) {
-            Icon(
-                Icons.Default.FilterList,
-                contentDescription = null,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(selectedCategory?.label ?: stringResource(R.string.history_filter_category))
-            Icon(
-                Icons.Default.ArrowDropDown,
-                contentDescription = null,
-            )
-        }
+        HistoryFilterDropdownButton(
+            icon = Icons.Default.FilterList,
+            iconContentDescription = null,
+            label = selectedCategory?.label ?: stringResource(R.string.history_filter_category),
+            onClick = { expanded = true },
+        )
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
@@ -335,18 +426,12 @@ private fun PeriodFilterButton(
     period: ExpensePeriod?,
     onClick: () -> Unit,
 ) {
-    OutlinedButton(onClick = onClick) {
-        Icon(
-            Icons.Default.DateRange,
-            contentDescription = null,
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(period?.let { periodLabel(it) } ?: stringResource(R.string.history_filter_period))
-        Icon(
-            Icons.Default.ArrowDropDown,
-            contentDescription = null,
-        )
-    }
+    HistoryFilterDropdownButton(
+        icon = Icons.Default.DateRange,
+        iconContentDescription = null,
+        label = period?.let { periodLabel(it) } ?: stringResource(R.string.history_filter_period),
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -357,18 +442,12 @@ private fun SortFilterButton(
     var expanded by remember { mutableStateOf(false) }
 
     Box {
-        OutlinedButton(onClick = { expanded = true }) {
-            Icon(
-                Icons.AutoMirrored.Filled.Sort,
-                contentDescription = null,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(sortLabel(selectedSort))
-            Icon(
-                Icons.Default.ArrowDropDown,
-                contentDescription = null,
-            )
-        }
+        HistoryFilterDropdownButton(
+            icon = Icons.AutoMirrored.Filled.Sort,
+            iconContentDescription = stringResource(R.string.history_filter_sort),
+            label = sortLabel(selectedSort),
+            onClick = { expanded = true },
+        )
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
@@ -392,6 +471,28 @@ private fun SortFilterButton(
 }
 
 @Composable
+private fun HistoryFilterDropdownButton(
+    icon: ImageVector,
+    iconContentDescription: String?,
+    label: String,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Icon(icon, contentDescription = iconContentDescription)
+        Spacer(Modifier.width(4.dp))
+        Text(
+            label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+    }
+}
+
+@Composable
 private fun sortLabel(sort: ExpenseSort): String =
     stringResource(
         when (sort) {
@@ -401,11 +502,14 @@ private fun sortLabel(sort: ExpenseSort): String =
     )
 
 @Composable
-private fun periodLabel(period: ExpensePeriod): String =
+private fun periodLabel(
+    period: ExpensePeriod,
+    @StringRes monthStringRes: Int = R.string.history_month_header,
+): String =
     when (period) {
         is ExpensePeriod.Month ->
             stringResource(
-                R.string.history_month_header,
+                monthStringRes,
                 formatMonthName(period.month),
                 period.month.year.toString(),
             )
@@ -438,14 +542,17 @@ private fun PeriodFilterDialog(
     var rangeEnd by rememberSaveable {
         mutableStateOf((current as? ExpensePeriod.DateRange)?.end ?: today)
     }
-    var dateField by remember { mutableStateOf<DateField?>(null) }
+    var dateField by rememberSaveable { mutableStateOf<DateField?>(null) }
     val invalidRange = rangeEnd.isBefore(rangeStart)
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.history_period_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = mode == PeriodMode.MONTH,
@@ -707,4 +814,26 @@ private enum class PeriodMode {
 private enum class DateField {
     START,
     END,
+}
+
+private data class KeyedHistoryItem(
+    val key: String,
+    val item: ExpenseHistoryItem,
+)
+
+private fun List<ExpenseHistoryItem>.withStableKeys(): List<KeyedHistoryItem> {
+    var month: YearMonth? = null
+    return map { item ->
+        val key =
+            when (item) {
+                is ExpenseHistoryItem.MonthHeader -> {
+                    month = item.month
+                    "month-${item.month}"
+                }
+                is ExpenseHistoryItem.WeekHeader -> "week-$month-${item.number}"
+                is ExpenseHistoryItem.DayHeader -> "day-${item.date}"
+                is ExpenseHistoryItem.ExpenseItem -> "expense-${item.expense.id}"
+            }
+        KeyedHistoryItem(key, item)
+    }
 }
