@@ -12,6 +12,26 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE deletedAt IS NULL ORDER BY date DESC")
     fun observeAll(): Flow<List<ExpenseEntity>>
 
+    @Query(
+        """
+        SELECT * FROM expenses
+        WHERE deletedAt IS NULL
+          AND (:pattern IS NULL OR merchantName LIKE :pattern ESCAPE '\'
+               OR notes LIKE :pattern ESCAPE '\'
+               OR locationAddress LIKE :pattern ESCAPE '\')
+          AND (:categoryId IS NULL OR category = :categoryId)
+          AND (:startAt IS NULL OR date >= :startAt)
+          AND (:endAt IS NULL OR date < :endAt)
+        ORDER BY date DESC
+        """,
+    )
+    fun observeFiltered(
+        pattern: String?,
+        categoryId: String?,
+        startAt: Long?,
+        endAt: Long?,
+    ): Flow<List<ExpenseEntity>>
+
     @Query("SELECT * FROM expenses WHERE id = :id AND deletedAt IS NULL LIMIT 1")
     fun observeById(id: String): Flow<ExpenseEntity?>
 
