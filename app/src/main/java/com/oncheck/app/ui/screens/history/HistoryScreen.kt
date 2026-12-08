@@ -1,5 +1,7 @@
 package com.oncheck.app.ui.screens.history
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -45,11 +48,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseCsvExporter
 import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseHistoryItem
 import com.oncheck.app.domain.model.ExpensePeriod
@@ -93,10 +100,41 @@ fun HistoryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val filterState by viewModel.filterState.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val exportState by viewModel.exportState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val exportSuccessMessage = stringResource(R.string.history_export_success)
     var showPeriodDialog by rememberSaveable { mutableStateOf(false) }
 
+    val exportLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+            if (uri != null) {
+                viewModel.exportCsv(uri.toString())
+            }
+        }
+
+    LaunchedEffect(exportState) {
+        when (val state = exportState) {
+            is UiState.Success -> {
+                snackbarHostState.showSnackbar(exportSuccessMessage)
+                viewModel.consumeExportState()
+            }
+            is UiState.Error -> {
+                snackbarHostState.showSnackbar(state.message)
+                viewModel.consumeExportState()
+            }
+            else -> Unit
+        }
+    }
+
+    val hasExpenses =
+        (uiState as? UiState.Success)
+            ?.data
+            ?.any { it is ExpenseHistoryItem.ExpenseItem } == true
+    val isExporting = exportState == UiState.Loading
+
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 navigationIcon = {
@@ -108,6 +146,17 @@ fun HistoryScreen(
                     }
                 },
                 title = { Text(stringResource(R.string.history_title)) },
+                actions = {
+                    IconButton(
+                        onClick = { exportLauncher.launch(ExpenseCsvExporter.defaultFileName()) },
+                        enabled = hasExpenses && !isExporting,
+                    ) {
+                        Icon(
+                            Icons.Default.FileDownload,
+                            contentDescription = stringResource(R.string.history_export_csv),
+                        )
+                    }
+                },
             )
         },
     ) { padding ->

@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.room.Room
 import com.oncheck.app.data.local.AppDatabase
 import com.oncheck.app.data.local.CategoryDao
+import com.oncheck.app.data.local.ContentResolverCsvWriter
 import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ExpenseItemDao
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
+import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.ExpenseRepository
 import dagger.Binds
 import dagger.Module
@@ -22,6 +24,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindExpenseRepository(implementation: ExpenseRepositoryImpl): ExpenseRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCsvWriter(implementation: ContentResolverCsvWriter): CsvWriter
 }
 
 @Module

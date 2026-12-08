@@ -85,6 +85,8 @@
     <string name="history_filter_sort">Ordenar</string>
     <string name="history_sort_date">Mais recentes</string>
     <string name="history_sort_amount">Maior valor</string>
+    <string name="history_export_csv">Exportar CSV</string>
+    <string name="history_export_success">Lista exportada em CSV.</string>
 
     <string name="category_add">Adicionar categoria</string>
     <string name="category_manager_title">Categorias</string>

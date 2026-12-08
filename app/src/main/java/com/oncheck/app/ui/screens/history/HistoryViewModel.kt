@@ -4,22 +4,28 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseCsvExporter
 import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseHistory
 import com.oncheck.app.domain.model.ExpenseHistoryItem
 import com.oncheck.app.domain.model.ExpensePeriod
 import com.oncheck.app.domain.model.ExpenseSort
+import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -34,11 +40,15 @@ class HistoryViewModel
     @Inject
     constructor(
         private val repository: ExpenseRepository,
+        private val csvWriter: CsvWriter,
     ) : ViewModel() {
         private val searchQuery = MutableStateFlow("")
         private val selectedCategoryId = MutableStateFlow<String?>(null)
         private val selectedPeriod = MutableStateFlow<ExpensePeriod?>(null)
         private val selectedSort = MutableStateFlow(ExpenseSort.DATE_DESC)
+        private val _exportState = MutableStateFlow<UiState<Unit>?>(null)
+
+        val exportState: StateFlow<UiState<Unit>?> = _exportState.asStateFlow()
 
         val filterState =
             combine(
@@ -140,6 +150,36 @@ class HistoryViewModel
             selectedCategoryId.value = null
             selectedPeriod.value = null
             selectedSort.value = ExpenseSort.DATE_DESC
+        }
+
+        fun exportCsv(destinationUri: String) {
+            if (_exportState.value == UiState.Loading) return
+            viewModelScope.launch {
+                _exportState.value = UiState.Loading
+                try {
+                    val currentState = uiState.first { it !is UiState.Loading }
+                    val expenses =
+                        (currentState as? UiState.Success)
+                            ?.data
+                            ?.filterIsInstance<ExpenseHistoryItem.ExpenseItem>()
+                            ?.map { it.expense }
+                    if (expenses == null) {
+                        _exportState.value = UiState.Error("Não foi possível exportar o arquivo CSV.")
+                        return@launch
+                    }
+                    val csvContent = ExpenseCsvExporter.export(expenses)
+                    csvWriter.write(destinationUri, csvContent)
+                    _exportState.value = UiState.Success(Unit)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    _exportState.value = UiState.Error("Não foi possível exportar o arquivo CSV.")
+                }
+            }
+        }
+
+        fun consumeExportState() {
+            _exportState.value = null
         }
 
         private companion object {
