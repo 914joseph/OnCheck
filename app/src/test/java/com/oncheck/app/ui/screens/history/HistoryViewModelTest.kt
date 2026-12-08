@@ -6,6 +6,7 @@ import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseHistoryItem
 import com.oncheck.app.domain.model.ExpensePeriod
 import com.oncheck.app.domain.model.ExpenseSort
+import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.CancellationException
@@ -31,6 +32,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -52,7 +54,7 @@ class HistoryViewModelTest {
     fun `search waits for debounce and only queries the last term`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository()
-            val viewModel = HistoryViewModel(repository)
+            val viewModel = HistoryViewModel(repository, FakeCsvWriter())
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
                 viewModel.uiState.collect { }
             }
@@ -80,7 +82,7 @@ class HistoryViewModelTest {
     fun `category filter combines with the current search and clearing search is immediate`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository()
-            val viewModel = HistoryViewModel(repository)
+            val viewModel = HistoryViewModel(repository, FakeCsvWriter())
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
                 viewModel.uiState.collect { }
             }
@@ -106,7 +108,7 @@ class HistoryViewModelTest {
     fun `period and sort combine with the current search`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository()
-            val viewModel = HistoryViewModel(repository)
+            val viewModel = HistoryViewModel(repository, FakeCsvWriter())
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
                 viewModel.uiState.collect { }
             }
@@ -153,7 +155,7 @@ class HistoryViewModelTest {
     fun `filter state updates query immediately and ignores blank queries in active filters`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository()
-            val viewModel = HistoryViewModel(repository)
+            val viewModel = HistoryViewModel(repository, FakeCsvWriter())
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
                 viewModel.filterState.collect { }
             }
@@ -183,7 +185,7 @@ class HistoryViewModelTest {
                 FakeExpenseRepository(
                     initialCategories = ExpenseCategory.DEFAULT_CATEGORIES + customCategory,
                 )
-            val viewModel = HistoryViewModel(repository)
+            val viewModel = HistoryViewModel(repository, FakeCsvWriter())
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
                 viewModel.filterState.collect { }
             }
@@ -223,7 +225,7 @@ class HistoryViewModelTest {
                     category = ExpenseCategory.ALIMENTACAO,
                 )
             val repository = FakeExpenseRepository(initialExpenses = listOf(low, high))
-            val viewModel = HistoryViewModel(repository)
+            val viewModel = HistoryViewModel(repository, FakeCsvWriter())
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
                 viewModel.uiState.collect { }
             }
@@ -241,6 +243,91 @@ class HistoryViewModelTest {
                 state.data,
             )
         }
+
+    @Test
+    fun `exportCsv writes filtered and sorted expenses to the destination URI`() =
+        runTest(dispatcher) {
+            val first =
+                Expense(
+                    id = "1",
+                    merchantName = "Café",
+                    amountCents = 500,
+                    date = 2_000,
+                    category = ExpenseCategory.ALIMENTACAO,
+                )
+            val second =
+                Expense(
+                    id = "2",
+                    merchantName = "Mercado",
+                    amountCents = 5_000,
+                    date = 1_000,
+                    category = ExpenseCategory.ALIMENTACAO,
+                )
+            val repository = FakeExpenseRepository(initialExpenses = listOf(first, second))
+            val csvWriter = FakeCsvWriter()
+            val viewModel = HistoryViewModel(repository, csvWriter)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect { }
+            }
+            runCurrent()
+
+            viewModel.setSort(ExpenseSort.AMOUNT_DESC)
+            runCurrent()
+
+            viewModel.exportCsv("content://downloads/despesas.csv")
+            runCurrent()
+
+            assertEquals("content://downloads/despesas.csv", csvWriter.lastUri)
+            val written = csvWriter.lastContent!!
+            assertTrue(written.contains("Mercado"))
+            assertTrue(written.indexOf("Mercado") < written.indexOf("Café"))
+            assertEquals(UiState.Success(Unit), viewModel.exportState.value)
+
+            viewModel.consumeExportState()
+            assertNull(viewModel.exportState.value)
+        }
+
+    @Test
+    fun `exportCsv reports an error in Portuguese when writing fails`() =
+        runTest(dispatcher) {
+            val expense =
+                Expense(
+                    id = "1",
+                    merchantName = "Café",
+                    amountCents = 500,
+                    date = 2_000,
+                    category = ExpenseCategory.ALIMENTACAO,
+                )
+            val repository = FakeExpenseRepository(initialExpenses = listOf(expense))
+            val csvWriter = FakeCsvWriter(error = IOException("Disk full"))
+            val viewModel = HistoryViewModel(repository, csvWriter)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect { }
+            }
+            runCurrent()
+
+            viewModel.exportCsv("content://downloads/despesas.csv")
+            runCurrent()
+
+            val state = viewModel.exportState.value as UiState.Error
+            assertEquals("Não foi possível exportar o arquivo CSV.", state.message)
+        }
+
+    private class FakeCsvWriter(
+        private val error: Exception? = null,
+    ) : CsvWriter {
+        var lastUri: String? = null
+        var lastContent: String? = null
+
+        override suspend fun write(
+            destinationUri: String,
+            content: String,
+        ) {
+            error?.let { throw it }
+            lastUri = destinationUri
+            lastContent = content
+        }
+    }
 
     private class FakeExpenseRepository(
         initialExpenses: List<Expense> = emptyList(),
