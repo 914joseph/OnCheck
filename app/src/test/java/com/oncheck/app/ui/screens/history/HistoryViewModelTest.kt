@@ -364,7 +364,11 @@ class HistoryViewModelTest {
 
         override suspend fun deleteExpense(id: String) = error("não usado no teste")
 
+        override suspend fun deleteExpenses(ids: Collection<String>) = error("não usado no teste")
+
         override suspend fun restoreExpense(id: String) = error("não usado no teste")
+
+        override suspend fun restoreExpenses(ids: Collection<String>) = error("não usado no teste")
 
         override suspend fun updateReceiptPhoto(
             id: String,
