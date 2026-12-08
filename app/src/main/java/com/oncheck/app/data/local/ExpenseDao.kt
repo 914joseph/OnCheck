@@ -50,9 +50,21 @@ interface ExpenseDao {
         at: Long,
     )
 
+    @Query("UPDATE expenses SET deletedAt = :at, updatedAt = :at WHERE id IN (:ids) AND deletedAt IS NULL")
+    suspend fun markDeleted(
+        ids: List<String>,
+        at: Long,
+    )
+
     @Query("UPDATE expenses SET deletedAt = NULL, updatedAt = :at WHERE id = :id")
     suspend fun restore(
         id: String,
+        at: Long,
+    )
+
+    @Query("UPDATE expenses SET deletedAt = NULL, updatedAt = :at WHERE id IN (:ids)")
+    suspend fun restore(
+        ids: List<String>,
         at: Long,
     )
 

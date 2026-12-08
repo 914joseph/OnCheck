@@ -24,7 +24,16 @@ interface ExpenseRepository {
     /** Exclui logicamente; chamadas repetidas para uma despesa já excluída não alteram nada. */
     suspend fun deleteExpense(id: String)
 
+    /**
+     * Exclui logicamente um lote em uma única transação. IDs inexistentes ou já excluídos são
+     * ignorados, preservando o `deletedAt` existente. Lista vazia é no-op.
+     */
+    suspend fun deleteExpenses(ids: Collection<String>)
+
     suspend fun restoreExpense(id: String)
+
+    /** Restaura logicamente um lote em uma única transação. Lista vazia é no-op. */
+    suspend fun restoreExpenses(ids: Collection<String>)
 
     suspend fun updateReceiptPhoto(
         id: String,

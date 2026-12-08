@@ -130,11 +130,25 @@ class ExpenseRepositoryImpl
             }
         }
 
+        override suspend fun deleteExpenses(ids: Collection<String>) {
+            if (ids.isEmpty()) return
+            database.withTransaction {
+                expenseDao.markDeleted(ids.toList(), System.currentTimeMillis())
+            }
+        }
+
         override suspend fun restoreExpense(id: String) {
             database.withTransaction {
                 expenseDao.findById(id)
                     ?: throw IllegalArgumentException("A despesa não existe mais.")
                 expenseDao.restore(id, System.currentTimeMillis())
+            }
+        }
+
+        override suspend fun restoreExpenses(ids: Collection<String>) {
+            if (ids.isEmpty()) return
+            database.withTransaction {
+                expenseDao.restore(ids.toList(), System.currentTimeMillis())
             }
         }
 

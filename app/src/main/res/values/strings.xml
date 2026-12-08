@@ -35,6 +35,19 @@
     <string name="home_filter_all">Todas</string>
     <string name="home_empty_month">Nenhuma despesa neste mês.</string>
     <string name="home_empty_category">Nenhuma despesa desta categoria neste mês.</string>
+    <string name="home_select_expense">Selecionar %1$s</string>
+    <string name="home_delete_selected">Excluir despesas selecionadas</string>
+    <string name="home_delete_selected_title">Excluir despesas?</string>
+    <plurals name="home_delete_selected_message">
+        <item quantity="one">Tem certeza que quer excluir %1$d nota?</item>
+        <item quantity="other">Tem certeza que quer excluir %1$d notas?</item>
+    </plurals>
+    <plurals name="home_expenses_deleted">
+        <item quantity="one">%1$d nota excluída</item>
+        <item quantity="other">%1$d notas excluídas</item>
+    </plurals>
+    <string name="home_delete_selected_error_title">Não foi possível excluir as despesas</string>
+    <string name="home_restore_selected_error_title">Não foi possível restaurar as despesas</string>
     <string name="expense_subtitle">%1$s · %2$s</string>
     <string name="expense_source_scanned">Despesa com foto da nota</string>
     <string name="expense_source_manual">Despesa digitada manualmente</string>

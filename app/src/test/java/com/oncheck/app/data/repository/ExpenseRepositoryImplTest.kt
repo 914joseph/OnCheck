@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,6 +83,79 @@ class ExpenseRepositoryImplTest {
                 repository.restoreExpense(EXPENSE_ID)
                 assertEquals(null, dao.findById(EXPENSE_ID)?.deletedAt)
                 assertEquals(1, repository.observeExpenses().first().size)
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun `batch delete marks every selected expense and preserves metadata and prior deletions`() =
+        runBlocking {
+            val database = newDatabase()
+            try {
+                val dao = database.expenseDao()
+                val repository =
+                    ExpenseRepositoryImpl(database, dao, database.categoryDao(), database.expenseItemDao())
+                dao.insert(entity("a"))
+                dao.insert(entity("b"))
+                dao.insert(entity("untouched"))
+                dao.insert(entity("already", deletedAt = 50))
+
+                repository.deleteExpenses(listOf("a", "b", "already", "missing"))
+
+                listOf("a", "b").forEach { id ->
+                    val deleted = checkNotNull(dao.findById(id))
+                    assertNotNull(deleted.deletedAt)
+                    assertTrue(deleted.updatedAt >= 200)
+                    assertEquals("owner", deleted.ownerId)
+                    assertEquals(100, deleted.createdAt)
+                    assertEquals(SyncStatus.SYNCED, deleted.syncStatus)
+                }
+                assertEquals(50L, dao.findById("already")?.deletedAt)
+                assertNull(dao.findById("untouched")?.deletedAt)
+                assertEquals(listOf("untouched"), repository.observeExpenses().first().map(Expense::id))
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun `batch restore brings the whole batch back and empty lists are no-ops`() =
+        runBlocking {
+            val database = newDatabase()
+            try {
+                val dao = database.expenseDao()
+                val repository =
+                    ExpenseRepositoryImpl(database, dao, database.categoryDao(), database.expenseItemDao())
+                dao.insert(entity("a"))
+                dao.insert(entity("b"))
+
+                repository.deleteExpenses(emptyList())
+                assertEquals(2, repository.observeExpenses().first().size)
+
+                repository.deleteExpenses(listOf("a", "b"))
+                assertTrue(repository.observeExpenses().first().isEmpty())
+                val deletedAt = checkNotNull(dao.findById("a")?.deletedAt)
+
+                repository.restoreExpenses(emptyList())
+                assertEquals(deletedAt, dao.findById("a")?.deletedAt)
+
+                repository.restoreExpenses(listOf("a", "b", "missing"))
+
+                val restoredIds =
+                    repository
+                        .observeExpenses()
+                        .first()
+                        .map(Expense::id)
+                        .sorted()
+                assertEquals(listOf("a", "b"), restoredIds)
+                listOf("a", "b").forEach { id ->
+                    val restored = checkNotNull(dao.findById(id))
+                    assertNull(restored.deletedAt)
+                    assertEquals("owner", restored.ownerId)
+                    assertEquals(100, restored.createdAt)
+                    assertEquals(SyncStatus.SYNCED, restored.syncStatus)
+                }
             } finally {
                 database.close()
             }
@@ -398,6 +473,23 @@ class ExpenseRepositoryImplTest {
                 database.close()
             }
         }
+
+    private fun entity(
+        id: String,
+        deletedAt: Long? = null,
+    ) = ExpenseEntity(
+        id = id,
+        merchantName = "Despesa $id",
+        amountCents = 1_000,
+        date = 1_000,
+        categoryId = ExpenseCategory.OUTROS.id,
+        notes = null,
+        ownerId = "owner",
+        createdAt = 100,
+        updatedAt = 200,
+        deletedAt = deletedAt,
+        syncStatus = SyncStatus.SYNCED,
+    )
 
     private fun newDatabase(): AppDatabase =
         Room

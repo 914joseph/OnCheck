@@ -111,6 +111,7 @@ se algo diferente acontecer, reporte com o ID do caso (por exemplo, `AV-12`).
 | AV-59 | Com a localização do aparelho desligada e depois sem internet, toque em "Usar localização atual". | Aparece uma mensagem em português em cada caso e o formulário continua utilizável. | ✅ |
 | AV-60 | Toque em "Buscar endereço", digite um endereço, escolha um resultado; depois toque em limpar e salve. | O resultado preenche o Local; uma busca sem resposta mostra "não encontrado" sem apagar o texto; limpar esvazia o campo; salvar sem local funciona. | ✅ |
 | AV-61 | Abra o detalhe de uma despesa com local por localização atual, de uma com local digitado e de outra sem local. | A primeira abre o app de mapas no ponto ao tocar no local; a segunda mostra o local sem ação de mapa; a terceira não mostra "Local". Sem app de mapas, aparece uma mensagem. | ✅ |
+| AV-63 | Toque e segure uma despesa na lista, marque outra e confirme a exclusão; depois use "Desfazer". Repita cancelando o diálogo, voltando pelo sistema, trocando de aba e mudando o filtro. | O modo mostra checkbox em cada linha e a lixeira alinhada ao botão de escanear; o diálogo mostra "1 nota" ou "2 notas" conforme a seleção; cancelar não altera nada; confirmar remove o lote e "Desfazer" restaura todas; sair ou filtrar encerra o modo. | ✅ |
 
 ### 5.3 Escanear recibo e revisar com IA
 
