@@ -1,10 +1,14 @@
 package com.oncheck.app.ui.screens.home
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,12 +21,16 @@ import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +53,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -77,15 +89,42 @@ fun HomeScreen(
     val selectedCategoryId by viewModel.selectedCategoryIdState.collectAsStateWithLifecycle()
     val categoryMutationState by viewModel.categoryMutationState.collectAsStateWithLifecycle()
     val undoDeleteState by viewModel.undoDeleteState.collectAsStateWithLifecycle()
+    val selectedExpenseIds by viewModel.selectedExpenseIds.collectAsStateWithLifecycle()
+    val batchDeleteState by viewModel.batchDeleteState.collectAsStateWithLifecycle()
+    val batchRestoreError by viewModel.batchRestoreError.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val deletedMessage = stringResource(R.string.expense_deleted)
     val undoLabel = stringResource(R.string.expense_undo)
+    val selectionMode = selectedExpenseIds.isNotEmpty()
+    val batchDeletedCount = (batchDeleteState as? UiState.Success)?.data?.size ?: 0
+    val batchDeletedMessage =
+        pluralStringResource(R.plurals.home_expenses_deleted, batchDeletedCount, batchDeletedCount)
     var lastHandledDeletedExpenseId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showDeleteSelectedDialog by rememberSaveable { mutableStateOf(false) }
     var showCategoryManager by remember { mutableStateOf(false) }
     var showCategoryEditor by remember { mutableStateOf(false) }
     var categoryBeingEdited by remember { mutableStateOf<ExpenseCategory?>(null) }
     var categoryToDelete by remember { mutableStateOf<ExpenseCategory?>(null) }
     var categoryActionError by remember { mutableStateOf<String?>(null) }
+
+    val activity = LocalActivity.current
+    DisposableEffect(Unit) {
+        onDispose {
+            if (activity?.isChangingConfigurations != true) {
+                viewModel.clearSelection()
+                viewModel.consumeBatchDeleteState()
+                viewModel.consumeBatchRestoreError()
+            }
+        }
+    }
+
+    BackHandler(enabled = selectionMode) {
+        viewModel.clearSelection()
+    }
+
+    LaunchedEffect(selectionMode) {
+        if (!selectionMode) showDeleteSelectedDialog = false
+    }
 
     LaunchedEffect(categoryMutationState) {
         when (val state = categoryMutationState) {
@@ -131,7 +170,28 @@ fun HomeScreen(
         if (undoDeleteState is UiState.Success) viewModel.consumeUndoDeleteState()
     }
 
+    LaunchedEffect(batchDeleteState) {
+        when (val state = batchDeleteState) {
+            is UiState.Success -> {
+                showDeleteSelectedDialog = false
+                val result =
+                    snackbarHostState.showSnackbar(
+                        message = batchDeletedMessage,
+                        actionLabel = undoLabel,
+                        withDismissAction = true,
+                        duration = SnackbarDuration.Long,
+                    )
+                if (result == SnackbarResult.ActionPerformed) viewModel.restoreDeletedExpenses(state.data)
+                viewModel.consumeBatchDeleteState()
+            }
+            is UiState.Error -> showDeleteSelectedDialog = false
+            else -> Unit
+        }
+    }
+
     Scaffold(
+        // O Scaffold principal já aplica os insets do sistema; repeti-los aqui desalinharia os FABs.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -148,6 +208,21 @@ fun HomeScreen(
                 },
             )
         },
+        floatingActionButton = {
+            if (selectionMode) {
+                FloatingActionButton(
+                    onClick = { showDeleteSelectedDialog = true },
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.home_delete_selected),
+                    )
+                }
+            }
+        },
+        floatingActionButtonPosition = FabPosition.End,
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
@@ -234,7 +309,20 @@ fun HomeScreen(
                             }
                         } else {
                             items(state.data.expenses, key = Expense::id) { expense ->
-                                ExpenseRow(expense, onClick = { onExpenseClick(expense.id) })
+                                ExpenseRow(
+                                    expense = expense,
+                                    selectionMode = selectionMode,
+                                    selected = expense.id in selectedExpenseIds,
+                                    onClick = {
+                                        if (selectionMode) {
+                                            viewModel.toggleSelection(expense.id)
+                                        } else {
+                                            onExpenseClick(expense.id)
+                                        }
+                                    },
+                                    onLongClick = { viewModel.toggleSelection(expense.id) },
+                                    onToggleSelection = { viewModel.toggleSelection(expense.id) },
+                                )
                             }
                         }
                         item { Spacer(Modifier.height(72.dp)) }
@@ -319,6 +407,67 @@ fun HomeScreen(
             text = { Text(categoryActionError.orEmpty()) },
             confirmButton = {
                 TextButton(onClick = { categoryActionError = null }) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            },
+        )
+    }
+
+    if (showDeleteSelectedDialog && selectionMode) {
+        val count = selectedExpenseIds.size
+        AlertDialog(
+            onDismissRequest = {
+                if (batchDeleteState != UiState.Loading) showDeleteSelectedDialog = false
+            },
+            title = { Text(stringResource(R.string.home_delete_selected_title)) },
+            text = {
+                Text(
+                    pluralStringResource(
+                        R.plurals.home_delete_selected_message,
+                        count,
+                        count,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = viewModel::deleteSelectedExpenses,
+                    enabled = batchDeleteState != UiState.Loading,
+                ) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteSelectedDialog = false },
+                    enabled = batchDeleteState != UiState.Loading,
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    (batchDeleteState as? UiState.Error)?.let { state ->
+        AlertDialog(
+            onDismissRequest = viewModel::consumeBatchDeleteState,
+            title = { Text(stringResource(R.string.home_delete_selected_error_title)) },
+            text = { Text(state.message) },
+            confirmButton = {
+                TextButton(onClick = viewModel::consumeBatchDeleteState) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            },
+        )
+    }
+
+    batchRestoreError?.let { message ->
+        AlertDialog(
+            onDismissRequest = viewModel::consumeBatchRestoreError,
+            title = { Text(stringResource(R.string.home_restore_selected_error_title)) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = viewModel::consumeBatchRestoreError) {
                     Text(stringResource(R.string.action_ok))
                 }
             },
@@ -428,17 +577,37 @@ private fun comparisonText(summary: MonthSummary): String {
 @Composable
 private fun ExpenseRow(
     expense: Expense,
+    selectionMode: Boolean,
+    selected: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleSelection: () -> Unit,
 ) {
+    val selectionDescription = stringResource(R.string.home_select_expense, expense.merchantName)
     Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (selectionMode) {
+                Checkbox(
+                    checked = selected,
+                    onCheckedChange = { onToggleSelection() },
+                    modifier =
+                        Modifier
+                            .padding(end = 4.dp)
+                            .semantics { contentDescription = selectionDescription },
+                )
+            }
             Icon(
                 imageVector =
                     if (expense.source == ExpenseSource.SCANNED) {

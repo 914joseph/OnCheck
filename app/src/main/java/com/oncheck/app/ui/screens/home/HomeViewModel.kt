@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 import javax.inject.Inject
@@ -46,6 +47,15 @@ class HomeViewModel
 
         private val _undoDeleteState = MutableStateFlow<UiState<Unit>?>(null)
         val undoDeleteState = _undoDeleteState.asStateFlow()
+
+        private val _selectedExpenseIds = MutableStateFlow<Set<String>>(emptySet())
+        val selectedExpenseIds = _selectedExpenseIds.asStateFlow()
+
+        private val _batchDeleteState = MutableStateFlow<UiState<List<String>>?>(null)
+        val batchDeleteState = _batchDeleteState.asStateFlow()
+
+        private val _batchRestoreError = MutableStateFlow<String?>(null)
+        val batchRestoreError = _batchRestoreError.asStateFlow()
 
         val categories =
             repository
@@ -81,10 +91,78 @@ class HomeViewModel
                     }
                 }
             }
+            viewModelScope.launch {
+                uiState.collect { state ->
+                    if (state is UiState.Success) {
+                        val visibleIds = state.data.expenses.mapTo(mutableSetOf(), Expense::id)
+                        _selectedExpenseIds.update { selected ->
+                            selected.filterTo(mutableSetOf()) { it in visibleIds }
+                        }
+                    }
+                }
+            }
         }
 
         fun filterBy(category: ExpenseCategory?) {
+            clearSelection()
             selectedCategoryId.value = category?.id
+        }
+
+        fun toggleSelection(id: String) {
+            _selectedExpenseIds.update { selected ->
+                if (id in selected) selected - id else selected + id
+            }
+        }
+
+        fun clearSelection() {
+            _selectedExpenseIds.value = emptySet()
+        }
+
+        fun deleteSelectedExpenses() {
+            if (_batchDeleteState.value == UiState.Loading) return
+            val visibleExpenses = (uiState.value as? UiState.Success)?.data?.expenses ?: return
+            val visibleIds = visibleExpenses.mapTo(mutableSetOf(), Expense::id)
+            val ids = _selectedExpenseIds.value.filter { it in visibleIds }
+            _selectedExpenseIds.value = ids.toSet()
+            if (ids.isEmpty()) return
+            viewModelScope.launch {
+                _batchDeleteState.value = UiState.Loading
+                try {
+                    repository.deleteExpenses(ids)
+                    clearSelection()
+                    _batchDeleteState.value = UiState.Success(ids)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    _batchDeleteState.value =
+                        UiState.Error(
+                            exception.message ?: "Não foi possível excluir as despesas.",
+                        )
+                }
+            }
+        }
+
+        fun restoreDeletedExpenses(ids: List<String>) {
+            if (ids.isEmpty()) return
+            _batchRestoreError.value = null
+            viewModelScope.launch {
+                try {
+                    repository.restoreExpenses(ids)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    _batchRestoreError.value =
+                        exception.message ?: "Não foi possível restaurar as despesas."
+                }
+            }
+        }
+
+        fun consumeBatchDeleteState() {
+            _batchDeleteState.value = null
+        }
+
+        fun consumeBatchRestoreError() {
+            _batchRestoreError.value = null
         }
 
         fun previousMonth() {
