@@ -216,8 +216,9 @@ Para o Firebase não encontrei política de pausa documentada, mas os termos res
 direito de agir sobre projetos inativos no plano gratuito (não verifiquei o prazo). Em nenhum
 dos dois conte com o backend no ar como garantia: a defesa é o app ser offline-first.
 
-A prova de conceito descartável `spike/contas-prova-de-conceito` valida o caminho inteiro antes
-de qualquer branch do épico.
+A prova de conceito descartável `spike/contas-prova-de-conceito` validou o caminho inteiro antes
+de qualquer branch do épico. O resultado está no [ADR 0001](adr/0001-backend-supabase.md), com os
+números e comandos no [relatório do spike](spikes/contas-supabase.md).
 
 **Por que os outros ficaram de fora.** O Atlas Device SDK do MongoDB, que sincronizava o banco
 com o app, foi descontinuado em setembro de 2024 e removido em 30 de setembro de 2025; sobraria
