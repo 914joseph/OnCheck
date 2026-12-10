@@ -1,0 +1,147 @@
+# Backend Supabase — OnCheck
+
+Este diretório contém o schema remoto do banco de dados PostgreSQL do Supabase, migrations reproduzíveis, políticas de Row Level Security (RLS), índices para sincronização e testes de integração com pgTAP.
+
+## Regra de Ouro
+
+**A migration é a fonte da verdade.**
+Nunca altere o schema, tabelas, colunas ou políticas diretamente pelo painel do Supabase em nuvem. Qualquer mudança de banco deve ser criada em `supabase/migrations/` e versionada no Git.
+
+---
+
+## Pré-requisitos
+
+1. **Docker Desktop**: Ativo e rodando localmente (necessário para subir os contêineres do Postgres, Auth e PostgREST).
+2. **Node.js**: Versão 20 ou superior (para executar a CLI do Supabase sem necessidade de instalação global).
+
+---
+
+## CLI do Supabase
+
+Utilizamos a CLI do Supabase fixada na versão **3.5.0** via `npx` para garantir reproduzibilidade em qualquer ambiente de desenvolvimento ou CI:
+
+```shell
+npx --yes supabase@3.5.0 <comando>
+```
+
+---
+
+## Comandos Principais
+
+| Comando | Descrição |
+|---|---|
+| `npx --yes supabase@3.5.0 start` | Inicia os contêineres locais do Supabase. |
+| `npx --yes supabase@3.5.0 stop` | Para os contêineres locais (`--no-backup` descarta o estado). |
+| `npx --yes supabase@3.5.0 db reset` | Aplica todas as migrations do zero e reinicia o banco local. |
+| `npx --yes supabase@3.5.0 migration list` | Lista as migrations e confirma se foram aplicadas. |
+| `npx --yes supabase@3.5.0 migration new <nome>` | Cria um novo arquivo de migration em `supabase/migrations/`. |
+| `npx --yes supabase@3.5.0 test db` | Executa a suíte de testes em pgTAP (`supabase/tests/`). |
+| `npx --yes supabase@3.5.0 db diff --local` | Compara o banco local rodando com as migrations em arquivo. |
+
+---
+
+## Portas Locais Padrão
+
+- **API REST (PostgREST)**: `http://127.0.0.1:54321`
+- **PostgreSQL**: `127.0.0.1:54322` (`postgres://postgres:postgres@127.0.0.1:54322/postgres`)
+- **Supabase Studio**: `http://127.0.0.1:54323`
+
+---
+
+## Estrutura de Migrations
+
+1. `20261209120000_create_remote_schema.sql`: Tabelas `profiles`, `categories` e `expenses` espelhando o modelo local Room.
+2. `20261209120100_enable_rls.sql`: Ativa RLS e cria as políticas de autorização por usuário (`authenticated`) para `select`, `insert`, `update` e `delete`. Revoga acessos de `anon`.
+3. `20261209120200_keys_indexes_updated_at.sql`: Adiciona Foreign Keys (`on delete cascade`/`restrict`), índice de unicidade de rótulo `categories_owner_label_unique`, índices compostos `(owner_id, updated_at)` e gatilho `set_updated_at()`.
+
+---
+
+## Row Level Security (RLS) e Isolamento de Dados
+
+O RLS é a barreira de autorização do backend.
+- Cada tabela possui RLS ativado (`alter table ... enable row level security`).
+- O papel `authenticated` possui 4 políticas por tabela (`select`, `insert`, `update`, `delete`).
+- Apenas linhas com `owner_id = (select auth.uid())` (ou `id = (select auth.uid())` para `profiles`) são acessíveis.
+- O papel `anon` não possui permissão alguma e não consegue acessar dados (`42501`).
+
+### Conferência Manual no SQL
+
+Para validar o RLS manualmente via `psql` / `npx --yes supabase@3.5.0 db reset`:
+
+```sql
+-- Em um psql conectado a 127.0.0.1:54322/postgres como postgres:
+begin;
+-- Simular usuário Authenticated A:
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+set local role authenticated;
+insert into public.profiles (id, display_name) values ('11111111-1111-1111-1111-111111111111', 'User A');
+
+-- Simular usuário Authenticated B:
+set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
+set local role authenticated;
+select * from public.profiles; -- Retorna 0 linhas (não enxerga User A)
+
+-- Simular usuário Anonymous:
+set local role anon;
+select * from public.profiles; -- Retorna erro de permissão (42501)
+rollback;
+```
+
+---
+
+## Coleta Incremental e Desempenho
+
+A consulta de sincronização incremental executada pelo app é:
+
+```sql
+select *
+from public.expenses
+where owner_id = auth.uid()
+  and updated_at > $1
+order by updated_at;
+```
+
+O índice `expenses_owner_updated_at_idx` em `(owner_id, updated_at)` garante a aceleração dessa busca. Para verificar o plano de execução:
+
+```sql
+set enable_seqscan = off;
+explain (analyze, buffers)
+select *
+from public.expenses
+where owner_id = '11111111-1111-1111-1111-111111111111'
+  and updated_at > now() - interval '1 day'
+order by updated_at;
+```
+
+A saída deve indicar `Index Scan using expenses_owner_updated_at_idx`.
+
+---
+
+## Testes pgTAP e CI
+
+Os testes automatizados do banco ficam em `supabase/tests/`:
+- `schema_test.sql`: Valida presença de tabelas, tipos, chaves, índices, RLS habilitado e funcionamento do gatilho `set_updated_at`.
+- `rls_test.sql`: Valida o isolamento de leitura e escrita entre múltiplos usuários e papéis (`authenticated`, `anon`).
+
+Para executar localmente:
+
+```shell
+npx --yes supabase@3.5.0 start
+npx --yes supabase@3.5.0 test db
+```
+
+O workflow do GitHub Actions `.github/workflows/supabase-tests.yml` roda a cada PR e push em `main` contendo alterações na pasta `supabase/`.
+
+---
+
+## Manutenção do Projeto Remoto (Keep-Alive Ping)
+
+Projetos Supabase no plano gratuito pausam automaticamente após 7 dias sem atividade no banco. Para evitar essa pausa:
+1. O workflow `.github/workflows/supabase-ping.yml` executa semanalmente (segundas-feiras).
+2. Ele faz uma requisição HTTP `GET` na REST API do PostgREST (`/rest/v1/profiles?select=id&limit=1`) utilizando a chave pública `anon`.
+3. É necessário configurar os secrets no repositório do GitHub (em **Settings > Secrets and variables > Actions**):
+   - `SUPABASE_URL`: A URL do projeto Supabase de avaliação (ex: `https://xxxx.supabase.co`).
+   - `SUPABASE_ANON_KEY`: A chave pública `anon` do projeto.
+
+> [!CAUTION]
+> NUNCA coloque a chave `service_role` ou credenciais administrativas no repositório, em workflows ou no APK. Apenas a chave `anon` pública é permitida nos Secrets.

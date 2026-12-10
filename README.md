@@ -110,6 +110,7 @@ avaliação.
    Para publicar o app, configure um provedor de produção, como Play Integrity.
 7. Sincronize o Gradle e execute a configuração `app` em um emulador ou
    dispositivo Android.
+8. Para o ambiente de banco de dados remoto e sincronização, veja o guia de desenvolvimento do Supabase em [`supabase/README.md`](supabase/README.md).
 
 Também é possível compilar e executar os testes unitários pelo terminal:
 
