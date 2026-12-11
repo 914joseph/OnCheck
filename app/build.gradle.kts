@@ -30,6 +30,15 @@ android {
         versionCode = onCheckVersionCode.get().toInt()
         versionName = onCheckVersionName.get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Chave pública do cliente Supabase: pode ser distribuída no APK. Nunca coloque aqui a
+        // senha do banco nem a service_role key.
+        buildConfigField("String", "SUPABASE_URL", "\"https://grzyxcxwljulkysjdpez.supabase.co\"")
+        buildConfigField(
+            "String",
+            "SUPABASE_PUBLISHABLE_KEY",
+            "\"sb_publishable_64I0F0xK-UJJNqf5miloAQ_bTDuM0in\"",
+        )
     }
 
     signingConfigs {
@@ -59,6 +68,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -139,4 +149,9 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-ai")
     implementation("com.google.firebase:firebase-appcheck-debug")
+
+    implementation(platform("io.github.jan-tennert.supabase:bom:3.9.0"))
+    implementation("io.github.jan-tennert.supabase:auth-kt")
+    implementation("io.github.jan-tennert.supabase:postgrest-kt")
+    implementation("io.ktor:ktor-client-okhttp:3.6.0")
 }

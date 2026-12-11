@@ -8,6 +8,7 @@ import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ExpenseEntity
 import com.oncheck.app.data.local.ExpenseItemDao
 import com.oncheck.app.data.local.ExpenseItemEntity
+import com.oncheck.app.data.local.SyncStatus
 import com.oncheck.app.domain.model.CategoryRules
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
@@ -81,10 +82,11 @@ class ExpenseRepositoryImpl
                     categoryDao.findById(expense.category.id)
                         ?: throw IllegalArgumentException("A categoria selecionada não existe mais.")
                 expenseDao.insert(
-                    ExpenseEntity.fromDomain(
-                        expense.copy(category = category.toDomain()),
-                        now = System.currentTimeMillis(),
-                    ),
+                    ExpenseEntity
+                        .fromDomain(
+                            expense.copy(category = category.toDomain()),
+                            now = System.currentTimeMillis(),
+                        ).copy(syncStatus = SyncStatus.PENDING),
                 )
                 expenseItemDao.deleteByExpense(expense.id)
                 expenseItemDao.insertAll(expense.items.toEntities(expense.id))
@@ -107,6 +109,7 @@ class ExpenseRepositoryImpl
                         categoryId = category.id,
                         notes = expense.notes,
                         updatedAt = System.currentTimeMillis(),
+                        syncStatus = SyncStatus.PENDING,
                         receiptPhotoPath = current.receiptPhotoPath,
                         source = current.source,
                         locationAddress = expense.location?.address,

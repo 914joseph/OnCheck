@@ -44,34 +44,52 @@ interface ExpenseDao {
     @Update
     suspend fun update(expense: ExpenseEntity)
 
-    @Query("UPDATE expenses SET deletedAt = :at, updatedAt = :at WHERE id = :id AND deletedAt IS NULL")
+    @Query(
+        "UPDATE expenses SET deletedAt = :at, updatedAt = :at, syncStatus = 'PENDING' " +
+            "WHERE id = :id AND deletedAt IS NULL",
+    )
     suspend fun markDeleted(
         id: String,
         at: Long,
     )
 
-    @Query("UPDATE expenses SET deletedAt = :at, updatedAt = :at WHERE id IN (:ids) AND deletedAt IS NULL")
+    @Query(
+        "UPDATE expenses SET deletedAt = :at, updatedAt = :at, syncStatus = 'PENDING' " +
+            "WHERE id IN (:ids) AND deletedAt IS NULL",
+    )
     suspend fun markDeleted(
         ids: List<String>,
         at: Long,
     )
 
-    @Query("UPDATE expenses SET deletedAt = NULL, updatedAt = :at WHERE id = :id")
+    @Query("UPDATE expenses SET deletedAt = NULL, updatedAt = :at, syncStatus = 'PENDING' WHERE id = :id")
     suspend fun restore(
         id: String,
         at: Long,
     )
 
-    @Query("UPDATE expenses SET deletedAt = NULL, updatedAt = :at WHERE id IN (:ids)")
+    @Query("UPDATE expenses SET deletedAt = NULL, updatedAt = :at, syncStatus = 'PENDING' WHERE id IN (:ids)")
     suspend fun restore(
         ids: List<String>,
         at: Long,
     )
 
-    @Query("UPDATE expenses SET receiptPhotoPath = :path, updatedAt = :at WHERE id = :id")
+    @Query(
+        "UPDATE expenses SET receiptPhotoPath = :path, updatedAt = :at, syncStatus = 'PENDING' WHERE id = :id",
+    )
     suspend fun updatePhotoPath(
         id: String,
         path: String,
         at: Long,
+    )
+
+    /** Linhas que ainda não existem no servidor ou mudaram desde a última sincronização. */
+    @Query("SELECT * FROM expenses WHERE syncStatus IN ('LOCAL', 'PENDING')")
+    suspend fun getPendingForSync(): List<ExpenseEntity>
+
+    @Query("UPDATE expenses SET ownerId = :ownerId, syncStatus = 'SYNCED' WHERE id IN (:ids)")
+    suspend fun markSynced(
+        ids: List<String>,
+        ownerId: String,
     )
 }

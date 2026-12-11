@@ -53,6 +53,12 @@ class ReceiptPhotoStore
             File(File(context.filesDir, RECEIPTS_DIRECTORY), "$expenseId.jpg").delete()
         }
 
+        /** Apaga as fotos dos recibos ao sair da conta, junto com os dados locais. */
+        suspend fun deleteAll() =
+            withContext(Dispatchers.IO) {
+                File(context.filesDir, RECEIPTS_DIRECTORY).listFiles()?.forEach { it.delete() }
+            }
+
         /** Apaga do cache as fotos de escaneamento com mais de um dia. */
         suspend fun clearStaleCache(now: Long = System.currentTimeMillis()) =
             withContext(Dispatchers.IO) {

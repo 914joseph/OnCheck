@@ -24,10 +24,13 @@ interface CategoryDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(category: CategoryEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(categories: List<CategoryEntity>)
+
     @Update
     suspend fun update(category: CategoryEntity)
 
-    @Query("UPDATE expenses SET category = :fallbackId WHERE category = :categoryId")
+    @Query("UPDATE expenses SET category = :fallbackId, syncStatus = 'PENDING' WHERE category = :categoryId")
     suspend fun reassignExpenses(
         categoryId: String,
         fallbackId: String,
