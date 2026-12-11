@@ -1,0 +1,139 @@
+name: Android Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag existente (ex.: v0.1.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # O Environment exige aprovação manual antes de usar os secrets de assinatura.
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout da tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Cache Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Derivar versão da tag
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag inválida: $RELEASE_TAG. Use SemVer, por exemplo v0.1.0."
+            exit 1
+          fi
+          VERSION_NAME="${RELEASE_TAG#v}"
+          IFS=. read -r major minor patch <<< "$VERSION_NAME"
+          VERSION_CODE=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+
+      - name: Conferir secrets de assinatura
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Secret $name ausente no Environment release."
+              exit 1
+            fi
+          done
+
+      - name: Decodificar keystore temporário
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/oncheck-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+
+      - name: Testes, lint e ktlint
+        run: |
+          ./gradlew :app:testDebugUnitTest :app:lintDebug ktlintCheck \
+            --no-daemon --console=plain
+
+      - name: Build de release assinado
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleRelease \
+            -Poncheck.versionName="$VERSION_NAME" \
+            -Poncheck.versionCode="$VERSION_CODE" \
+            --no-daemon --console=plain
+
+      - name: Verificar assinatura e versão
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          APKANALYZER=$(find "$ANDROID_HOME" -type f -name apkanalyzer | sort -V | tail -n 1)
+          if [[ -z "$APKSIGNER" || -z "$APKANALYZER" ]]; then
+            echo "::error::Ferramentas de verificação do Android SDK não encontradas."
+            exit 1
+          fi
+          "$APKSIGNER" verify --print-certs "$APK"
+          "$APKANALYZER" manifest version-name "$APK"
+          "$APKANALYZER" manifest version-code "$APK"
+
+      - name: Preparar APK e checksum
+        run: |
+          set -euo pipefail
+          cp app/build/outputs/apk/release/app-release.apk "OnCheck-${VERSION_NAME}.apk"
+          sha256sum "OnCheck-${VERSION_NAME}.apk" > "OnCheck-${VERSION_NAME}.apk.sha256"
+
+      - name: Criar rascunho da release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" \
+            "OnCheck-${VERSION_NAME}.apk" \
+            "OnCheck-${VERSION_NAME}.apk.sha256" \
+            --draft \
+            --title "OnCheck ${VERSION_NAME} — avaliação" \
+            --notes "APK de avaliação do OnCheck. Instale por cima da versão anterior e siga docs/AVALIACAO.md. Este rascunho só deve ser publicado depois do smoke test em aparelho real."
+
+      - name: Apagar keystore temporário
+        if: always()
+        run: rm -f "$RUNNER_TEMP/oncheck-release.jks"
