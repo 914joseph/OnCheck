@@ -7,6 +7,15 @@ sem tentar fechar as 104 issues abertas.
 > Este documento é um plano de guerra, não uma promessa de escopo. Se uma etapa não passar na
 > verificação, ela não entra no APK. O que ficar de fora vai para a seção 9 e para o guia do avaliador.
 
+## 0. Status em 11/12/2026
+
+- Release fallback assinado: **pronto** e instalado no emulador (`0.1.0`, commit `ebcb5bc`).
+- Conta e sincronização: **implementadas** no branch `chore/release-core`; falta o teste de
+  cadastro/login com a confirmação de e-mail desligada no painel do Supabase.
+- Migrations remotas: **aplicadas**; as tabelas respondem com RLS e negam o papel anônimo.
+- Pendências externas: desligar **Confirm email**, configurar os secrets do Environment
+  `release`, testar o APK em aparelho real e publicar a release.
+
 ---
 
 ## 1. Diagnóstico do estado atual
@@ -189,14 +198,16 @@ Fluxo do `syncNow()`:
 
 1. Exigir sessão ativa.
 2. Enviar todas as categorias locais com `upsert` em `onConflict = "owner_id,id"`.
-3. Buscar as categorias remotas do usuário e mesclar no Room por `id`.
+3. Buscar as categorias remotas do usuário e mesclar no Room por `id`. Uma categoria que existia
+   na sincronização anterior e não existe mais localmente é marcada como excluída no servidor
+   (`deleted_at`); uma categoria remota nova é inserida no aparelho.
 4. Enviar as despesas locais pendentes (inclusive excluídas, via `deleted_at`), em
    `onConflict = "id"`.
 5. Buscar as despesas remotas do usuário e aplicar no Room:
    - se não existe local, inserir;
    - se existe, vencer o `updatedAt` mais recente;
    - `syncStatus = SYNCED` depois de aplicar.
-6. Gravar o horário da última sincronização.
+6. Gravar o horário da última sincronização e a lista de categorias sincronizadas.
 
 O `owner_id` do insert é o `auth.uid()`: incluir o valor no payload só se ele vier da sessão, e
 nunca de um campo editável pelo usuário. A categoria precisa existir no remoto antes da despesa
@@ -215,7 +226,7 @@ Mudanças necessárias no repositório local:
 - conflito é last-write-wins pelo `updatedAt` local/servidor;
 - sem sincronização automática nem WorkManager;
 - itens da nota e foto não sobem para a nuvem;
-- exclusão de categoria no servidor não é propagada (só despesas).
+- exclusão de categoria feita em outro aparelho não é propagada para este.
 
 ### 4.5 Mapeamento remoto
 
@@ -362,7 +373,7 @@ sync fica documentado como pendência.
 - [ ] Criar uma despesa logado, sincronizar e conferir a linha no Supabase.
 - [ ] Excluir a despesa, sincronizar e conferir `deleted_at` remoto.
 - [ ] Entrar com outra conta e confirmar que o RLS não mostra os dados da primeira.
-- [ ] Sair da conta e confirmar que o app volta ao modo visitante sem apagar os dados locais.
+- [ ] Sair da conta e confirmar que o app volta ao modo visitante e apaga os dados locais.
 - [ ] Instalar o APK de release por cima de uma versão anterior e conferir que os dados locais
       continuam.
 - [ ] Testar a IA no release; se falhar por App Check, registrar a limitação e a evidência.
