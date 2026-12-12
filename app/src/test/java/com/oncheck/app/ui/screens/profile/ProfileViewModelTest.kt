@@ -4,8 +4,10 @@ import com.oncheck.app.R
 import com.oncheck.app.data.remote.SessionManagerImpl
 import com.oncheck.app.data.repository.AuthRepositoryImpl
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.remote.RemoteAuthStatus
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
+import com.oncheck.app.domain.remote.RemoteUser
 import com.oncheck.app.domain.repository.SyncRepository
 import com.oncheck.app.testing.FakeGuestModeStore
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
@@ -15,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -199,6 +202,203 @@ class ProfileViewModelTest {
             assertEquals(R.string.profile_error_sync_login, viewModel.uiState.value.errorRes)
             assertFalse(viewModel.uiState.value.isSyncing)
         }
+
+    @Test
+    fun `the profile exposes whether the e-mail is verified`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            val verified = newViewModel()
+            assertEquals(
+                Session.Authenticated("u1", "a@example.test", emailVerified = true),
+                verified.uiState.value.session,
+            )
+
+            signInUnverified()
+            val unverified = newViewModel()
+            assertEquals(
+                Session.Authenticated("u9", "b@example.test", emailVerified = false),
+                unverified.uiState.value.session,
+            )
+        }
+
+    @Test
+    fun `resending the confirmation gives feedback and starts the wait`() =
+        runTest(dispatcher) {
+            signInUnverified()
+            val viewModel = newViewModel()
+
+            viewModel.resendConfirmation()
+            runCurrent()
+
+            val resend = viewModel.uiState.value.resend
+            assertEquals(1, auth.resendCount)
+            assertEquals("b@example.test", auth.lastResentEmail)
+            assertEquals(R.string.auth_message_confirmation_resent, resend.messageRes)
+            assertEquals(60, resend.waitSeconds)
+            assertFalse(resend.canResend)
+        }
+
+    @Test
+    fun `a second resend during the wait never reaches the server`() =
+        runTest(dispatcher) {
+            signInUnverified()
+            val viewModel = newViewModel()
+            viewModel.resendConfirmation()
+            runCurrent()
+
+            advanceTimeBy(30_000)
+            viewModel.resendConfirmation()
+            runCurrent()
+
+            assertEquals(1, auth.resendCount)
+            assertEquals(30, viewModel.uiState.value.resend.waitSeconds)
+        }
+
+    @Test
+    fun `the resend is allowed again after the wait`() =
+        runTest(dispatcher) {
+            signInUnverified()
+            val viewModel = newViewModel()
+            viewModel.resendConfirmation()
+            runCurrent()
+
+            advanceTimeBy(61_000)
+            runCurrent()
+            assertTrue(viewModel.uiState.value.resend.canResend)
+            viewModel.resendConfirmation()
+            runCurrent()
+
+            assertEquals(2, auth.resendCount)
+        }
+
+    @Test
+    fun `two quick taps send only one e-mail`() =
+        runTest(dispatcher) {
+            auth.latencyMs = 500
+            signInUnverified()
+            val viewModel = newViewModel()
+
+            viewModel.resendConfirmation()
+            viewModel.resendConfirmation()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.resend.isSending)
+            advanceTimeBy(501)
+            runCurrent()
+
+            assertEquals(1, auth.callCount)
+            assertEquals(1, auth.resendCount)
+        }
+
+    @Test
+    fun `the provider limit shows its own message and starts the wait`() =
+        runTest(dispatcher) {
+            signInUnverified()
+            val viewModel = newViewModel()
+            auth.failNextWith(RemoteError.RATE_LIMITED)
+
+            viewModel.resendConfirmation()
+            runCurrent()
+
+            val resend = viewModel.uiState.value.resend
+            assertEquals(R.string.auth_error_resend_limit, resend.errorRes)
+            assertNull(resend.messageRes)
+            assertEquals(60, resend.waitSeconds)
+            assertEquals(0, auth.resendCount)
+        }
+
+    @Test
+    fun `a network failure on resend does not force a wait`() =
+        runTest(dispatcher) {
+            signInUnverified()
+            val viewModel = newViewModel()
+            auth.offline = true
+
+            viewModel.resendConfirmation()
+            runCurrent()
+
+            val resend = viewModel.uiState.value.resend
+            assertEquals(R.string.profile_error_network, resend.errorRes)
+            assertEquals(0, resend.waitSeconds)
+            assertTrue(resend.canResend)
+        }
+
+    @Test
+    fun `a verified account has nothing to resend`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            val viewModel = newViewModel()
+
+            viewModel.resendConfirmation()
+            runCurrent()
+
+            assertEquals(0, auth.resendCount)
+        }
+
+    @Test
+    fun `checking after the e-mail was confirmed turns the profile verified`() =
+        runTest(dispatcher) {
+            signInUnverified()
+            val viewModel = newViewModel()
+            auth.confirmEmail("b@example.test")
+
+            viewModel.recheckEmailVerification()
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(Session.Authenticated("u9", "b@example.test", emailVerified = true), state.session)
+            assertEquals(R.string.profile_message_email_verified, state.messageRes)
+            assertFalse(state.isCheckingEmail)
+        }
+
+    @Test
+    fun `checking before the confirmation keeps the profile unverified`() =
+        runTest(dispatcher) {
+            signInUnverified()
+            val viewModel = newViewModel()
+
+            viewModel.recheckEmailVerification()
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(false, (state.session as Session.Authenticated).emailVerified)
+            assertEquals(R.string.profile_message_email_still_unverified, state.messageRes)
+        }
+
+    @Test
+    fun `checking offline shows the network error`() =
+        runTest(dispatcher) {
+            signInUnverified()
+            val viewModel = newViewModel()
+            auth.offline = true
+
+            viewModel.recheckEmailVerification()
+            runCurrent()
+
+            assertEquals(R.string.profile_error_network, viewModel.uiState.value.errorRes)
+            assertFalse(viewModel.uiState.value.isCheckingEmail)
+        }
+
+    @Test
+    fun `an unverified e-mail never blocks syncing or signing out`() =
+        runTest(dispatcher) {
+            signInUnverified()
+            val viewModel = newViewModel()
+
+            viewModel.syncNow()
+            runCurrent()
+            assertEquals(1, sync.syncCount)
+            assertEquals(R.string.profile_message_synced, viewModel.uiState.value.messageRes)
+
+            viewModel.signOut(keepData = true)
+            runCurrent()
+            assertEquals(Session.Guest, viewModel.uiState.value.session)
+            assertTrue(sync.kept)
+        }
+
+    private fun signInUnverified() {
+        auth.setStatus(RemoteAuthStatus.Authenticated(RemoteUser("u9", "b@example.test", emailVerified = false)))
+        auth.addAccount("b@example.test", "senha-boa", id = "u9", verified = false)
+    }
 
     private fun TestScope.newViewModel(): ProfileViewModel {
         val sessionManager = SessionManagerImpl(auth, FakeGuestModeStore(chosen = true))

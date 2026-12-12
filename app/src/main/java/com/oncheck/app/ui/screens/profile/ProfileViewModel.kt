@@ -7,6 +7,7 @@ import com.oncheck.app.R
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.SyncRepository
+import com.oncheck.app.ui.common.ConfirmationResender
 import com.oncheck.app.ui.common.toAccountMessageRes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -23,9 +25,11 @@ data class ProfileUiState(
     val session: Session = Session.Loading,
     val isSubmitting: Boolean = false,
     val isSyncing: Boolean = false,
+    val isCheckingEmail: Boolean = false,
     val lastSyncAt: Long? = null,
     @StringRes val messageRes: Int? = null,
     @StringRes val errorRes: Int? = null,
+    val resend: ConfirmationResender.State = ConfirmationResender.State(),
 )
 
 @HiltViewModel
@@ -37,16 +41,19 @@ class ProfileViewModel
     ) : ViewModel() {
         private val operation =
             MutableStateFlow(OperationState(lastSyncAt = syncRepository.lastSyncAt()))
+        private val resender = ConfirmationResender(viewModelScope, authRepository)
 
         val uiState: StateFlow<ProfileUiState> =
-            combine(authRepository.session, operation) { session, operation ->
+            combine(authRepository.session, operation, resender.state) { session, operation, resend ->
                 ProfileUiState(
                     session = session,
                     isSubmitting = operation.isSubmitting,
                     isSyncing = operation.isSyncing,
+                    isCheckingEmail = operation.isCheckingEmail,
                     lastSyncAt = operation.lastSyncAt,
                     messageRes = operation.messageRes,
                     errorRes = operation.errorRes,
+                    resend = resend,
                 )
             }.stateIn(
                 scope = viewModelScope,
@@ -112,6 +119,39 @@ class ProfileViewModel
             }
         }
 
+        /** Reenvia o e-mail de confirmação da conta aberta. A verificação não bloqueia o uso do app. */
+        fun resendConfirmation() {
+            val session = uiState.value.session as? Session.Authenticated ?: return
+            if (!session.emailVerified) resender.resend(session.email)
+        }
+
+        /** "Já confirmei": renova a sessão para o servidor dizer se o e-mail já foi confirmado. */
+        fun recheckEmailVerification() {
+            if (operation.value.isCheckingEmail) return
+            viewModelScope.launch {
+                operation.update { it.copy(isCheckingEmail = true, messageRes = null, errorRes = null) }
+                try {
+                    authRepository.refreshSession()
+                    val verified = (authRepository.session.first() as? Session.Authenticated)?.emailVerified == true
+                    operation.update {
+                        it.copy(
+                            isCheckingEmail = false,
+                            messageRes =
+                                if (verified) {
+                                    R.string.profile_message_email_verified
+                                } else {
+                                    R.string.profile_message_email_still_unverified
+                                },
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    operation.update { it.copy(isCheckingEmail = false, errorRes = e.toAccountMessageRes()) }
+                }
+            }
+        }
+
         fun dismissError() {
             operation.update { it.copy(errorRes = null) }
         }
@@ -123,6 +163,7 @@ class ProfileViewModel
         private data class OperationState(
             val isSubmitting: Boolean = false,
             val isSyncing: Boolean = false,
+            val isCheckingEmail: Boolean = false,
             val lastSyncAt: Long?,
             @StringRes val messageRes: Int? = null,
             @StringRes val errorRes: Int? = null,
