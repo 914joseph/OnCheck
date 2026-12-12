@@ -1,5 +1,7 @@
 package com.oncheck.app.data.remote
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
@@ -15,6 +17,7 @@ class SupabaseClientProvider
     @Inject
     constructor(
         private val config: SupabaseConfig,
+        @ApplicationContext private val context: Context,
     ) {
         val client: SupabaseClient by lazy {
             createSupabaseClient(
@@ -23,9 +26,20 @@ class SupabaseClientProvider
             ) {
                 // Os logs do SDK podem trazer o cabeçalho Authorization; ficam desligados.
                 defaultLogLevel = LogLevel.NONE
-                install(Auth)
+                install(Auth) {
+                    sessionManager = createSessionManager()
+                }
                 install(Postgrest)
                 install(Storage)
             }
         }
+
+        private fun createSessionManager() =
+            EncryptedSessionManager(
+                preferences =
+                    context.getSharedPreferences(EncryptedSessionManager.PREFERENCES_NAME, Context.MODE_PRIVATE),
+                cipher = KeystoreSessionCipher(),
+                legacyPreferences =
+                    context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE),
+            )
     }

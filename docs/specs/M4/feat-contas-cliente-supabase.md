@@ -185,7 +185,8 @@ Uma issue por tarefa, nesta ordem. Ao fim de cada uma, rode a verificação dela
     `EncryptedSessionManager.kt`, `SessionManagerImpl.kt`;
   - alterar `SupabaseClientProvider`, `AuthRepositoryImpl`, `SyncRepositoryImpl`,
     `RemoteModule`, `ProfileViewModel` e `ProfileScreen` (troca de tipo);
-  - testes: `EncryptedSessionManagerTest.kt`, `SessionManagerImplTest.kt`.
+  - testes: `EncryptedSessionManagerTest.kt` (o `SessionManagerImplTest.kt` precisa do fake de
+    auth e entra na M4.9).
 - **Como:**
   1. Interface:
 
@@ -208,9 +209,12 @@ Uma issue por tarefa, nesta ordem. Ao fim de cada uma, rode a verificação dela
      para sobreviver a um `force-stop`). Falha de decifragem → apaga e devolve `null`.
   5. `KeystoreSessionCipher`: `AES/GCM/NoPadding`, chave de 256 bits gerada no `AndroidKeyStore`
      com alias `oncheck_session_key`, IV de 12 bytes aleatório antes do texto cifrado.
-  6. Falha de refresh (`RefreshFailure`) é tratada como visitante enquanto o SDK tenta de novo;
+  6. Quem já tinha sessão do `SettingsSessionManager` (chave `session` nas preferências padrão do
+     app) não é deslogado: no primeiro `loadSession`, a sessão antiga é migrada para o formato
+     cifrado e a cópia em texto puro é apagada.
+  7. Falha de refresh (`RefreshFailure`) é tratada como visitante enquanto o SDK tenta de novo;
      ao voltar a rede, o auto-refresh promove a `Authenticated`. Limitação registrada.
-  7. `signOut` na fonte remota: tenta `auth.signOut()`, e **sempre** chama `auth.clearSession()`
+  8. `signOut` na fonte remota: tenta `auth.signOut()`, e **sempre** chama `auth.clearSession()`
      depois, mesmo se a revogação falhar.
 - **Critérios de aceitação:**
   - [ ] A sessão sobrevive a reiniciar o app.

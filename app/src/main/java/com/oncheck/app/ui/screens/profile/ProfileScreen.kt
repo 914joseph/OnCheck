@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
-import com.oncheck.app.domain.model.AuthSessionState
+import com.oncheck.app.domain.model.Session
 import java.text.DateFormat
 import java.util.Date
 
@@ -62,15 +62,15 @@ fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when (val session = state.session) {
-                AuthSessionState.Loading ->
+                Session.Loading ->
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(32.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator()
                     }
-                AuthSessionState.SignedOut -> SignedOutContent(state, viewModel)
-                is AuthSessionState.SignedIn ->
+                Session.Guest -> SignedOutContent(state, viewModel)
+                is Session.Authenticated ->
                     SignedInContent(
                         state = state,
                         session = session,
@@ -166,7 +166,7 @@ private fun SignedOutContent(
 @Composable
 private fun SignedInContent(
     state: ProfileUiState,
-    session: AuthSessionState.SignedIn,
+    session: Session.Authenticated,
     onSync: () -> Unit,
     onSignOut: () -> Unit,
 ) {

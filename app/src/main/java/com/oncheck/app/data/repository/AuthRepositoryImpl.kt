@@ -1,27 +1,20 @@
 package com.oncheck.app.data.repository
 
-import com.oncheck.app.domain.model.AuthSessionState
+import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.remote.RemoteAuthDataSource
-import com.oncheck.app.domain.remote.RemoteAuthStatus
 import com.oncheck.app.domain.repository.AuthRepository
+import com.oncheck.app.domain.repository.SessionManager
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
+/** Credenciais ficam aqui; o estado da sessão é do [SessionManager]. */
 class AuthRepositoryImpl
     @Inject
     constructor(
         private val remote: RemoteAuthDataSource,
+        private val sessionManager: SessionManager,
     ) : AuthRepository {
-        override val session: Flow<AuthSessionState> =
-            remote.status.map { status ->
-                when (status) {
-                    RemoteAuthStatus.Initializing -> AuthSessionState.Loading
-                    RemoteAuthStatus.NotAuthenticated -> AuthSessionState.SignedOut
-                    is RemoteAuthStatus.Authenticated ->
-                        AuthSessionState.SignedIn(userId = status.user.id, email = status.user.email)
-                }
-            }
+        override val session: Flow<Session> = sessionManager.session
 
         override suspend fun signIn(
             email: String,
@@ -33,7 +26,7 @@ class AuthRepositoryImpl
             password: String,
         ) = remote.signUpWithEmail(email, password)
 
-        override suspend fun signOut() = remote.signOut()
+        override suspend fun signOut() = sessionManager.signOut()
 
-        override fun currentUserId(): String? = remote.currentUser()?.id
+        override fun currentUserId(): String? = sessionManager.currentUserId()
     }

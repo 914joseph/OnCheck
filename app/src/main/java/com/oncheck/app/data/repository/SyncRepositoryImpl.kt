@@ -13,9 +13,9 @@ import com.oncheck.app.data.sync.parseSyncTimestamp
 import com.oncheck.app.data.sync.toEntity
 import com.oncheck.app.data.sync.toRemoteWrite
 import com.oncheck.app.domain.model.ExpenseCategory
-import com.oncheck.app.domain.remote.RemoteAuthDataSource
 import com.oncheck.app.domain.remote.RemoteCategoryWrite
 import com.oncheck.app.domain.remote.RemoteDataSource
+import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.domain.repository.SyncRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,7 +25,7 @@ class SyncRepositoryImpl
     @Inject
     constructor(
         private val remote: RemoteDataSource,
-        private val auth: RemoteAuthDataSource,
+        private val sessionManager: SessionManager,
         private val database: AppDatabase,
         private val expenseDao: ExpenseDao,
         private val categoryDao: CategoryDao,
@@ -35,7 +35,7 @@ class SyncRepositoryImpl
         override suspend fun syncNow() =
             withContext(Dispatchers.IO) {
                 val userId =
-                    auth.currentUser()?.id
+                    sessionManager.currentUserId()
                         ?: throw IllegalStateException("Entre na sua conta para sincronizar.")
                 val previouslySynced = preferences.syncedCategoryIds()
                 val localCategoryIds = categoryDao.getAll().map { it.id }.toSet()

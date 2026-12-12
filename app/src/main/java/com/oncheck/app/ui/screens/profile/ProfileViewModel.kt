@@ -4,7 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.R
-import com.oncheck.app.domain.model.AuthSessionState
+import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.repository.AuthRepository
@@ -22,7 +22,7 @@ import java.io.IOException
 import javax.inject.Inject
 
 data class ProfileUiState(
-    val session: AuthSessionState = AuthSessionState.Loading,
+    val session: Session = Session.Loading,
     val email: String = "",
     val password: String = "",
     val isSubmitting: Boolean = false,
