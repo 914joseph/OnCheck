@@ -32,6 +32,7 @@ import com.oncheck.app.R
 @Composable
 fun WelcomeScreen(
     onSignIn: () -> Unit,
+    onSignUp: () -> Unit,
     onGuestReady: () -> Unit,
     viewModel: WelcomeViewModel = hiltViewModel(),
 ) {
@@ -72,7 +73,7 @@ fun WelcomeScreen(
         }
         Spacer(Modifier.height(12.dp))
         OutlinedButton(
-            onClick = onSignIn,
+            onClick = onSignUp,
             enabled = !state.isWorking,
             modifier = Modifier.fillMaxWidth(),
         ) {

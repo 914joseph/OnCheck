@@ -1,11 +1,15 @@
-package com.oncheck.app.ui.screens.signin
+package com.oncheck.app.ui.screens.auth
 
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.oncheck.app.R
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.remote.RemoteError
+import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.repository.AuthRepository
+import com.oncheck.app.domain.validation.EmailError
+import com.oncheck.app.domain.validation.EmailValidator
+import com.oncheck.app.ui.common.ConfirmationResender
 import com.oncheck.app.ui.common.toAccountMessageRes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -22,9 +26,14 @@ data class SignInUiState(
     val session: Session = Session.Loading,
     val email: String = "",
     val password: String = "",
+    /** Só aparece depois de uma tentativa de entrar, e some assim que o campo fica certo. */
+    val emailError: EmailError? = null,
+    val passwordError: PasswordFieldError? = null,
     val isSubmitting: Boolean = false,
-    @StringRes val messageRes: Int? = null,
     @StringRes val errorRes: Int? = null,
+    /** O servidor recusou o login porque o e-mail ainda não foi confirmado: oferece o reenvio. */
+    val emailNotConfirmed: Boolean = false,
+    val resend: ConfirmationResender.State = ConfirmationResender.State(),
 )
 
 @HiltViewModel
@@ -35,16 +44,20 @@ class SignInViewModel
     ) : ViewModel() {
         private val form = MutableStateFlow(FormState())
         private val operation = MutableStateFlow(OperationState())
+        private val resender = ConfirmationResender(viewModelScope, authRepository)
 
         val uiState: StateFlow<SignInUiState> =
-            combine(authRepository.session, form, operation) { session, form, operation ->
+            combine(authRepository.session, form, operation, resender.state) { session, form, operation, resend ->
                 SignInUiState(
                     session = session,
                     email = form.email,
                     password = form.password,
+                    emailError = if (form.attempted) EmailValidator.validate(form.email) else null,
+                    passwordError = if (form.attempted) form.passwordError() else null,
                     isSubmitting = operation.isSubmitting,
-                    messageRes = operation.messageRes,
                     errorRes = operation.errorRes,
+                    emailNotConfirmed = operation.emailNotConfirmed,
+                    resend = resend,
                 )
             }.stateIn(
                 scope = viewModelScope,
@@ -62,84 +75,66 @@ class SignInViewModel
             clearFeedback()
         }
 
+        /** O login só exige e-mail válido e senha preenchida: a política de senha vale ao criar a conta. */
         fun signIn() {
-            val email = form.value.email.trim()
-            val password = form.value.password
-            if (!validate(email, password)) return
+            val current = form.value
+            form.update { it.copy(attempted = true) }
+            if (EmailValidator.validate(current.email) != null || current.passwordError() != null) return
             submit {
-                authRepository.signIn(email, password)
-                form.update { it.copy(password = "") }
-                operation.update {
-                    it.copy(messageRes = R.string.profile_message_signed_in, errorRes = null)
-                }
+                authRepository.signIn(current.email, current.password)
+                form.update { it.copy(password = "", attempted = false) }
             }
         }
 
-        fun signUp() {
-            val email = form.value.email.trim()
-            val password = form.value.password
-            if (!validate(email, password)) return
-            submit {
-                authRepository.signUp(email, password)
-                form.update { it.copy(password = "") }
-                val signedIn = authRepository.currentUserId() != null
-                operation.update {
-                    it.copy(
-                        messageRes =
-                            if (signedIn) {
-                                R.string.profile_message_signed_up
-                            } else {
-                                R.string.profile_message_confirm_email
-                            },
-                        errorRes = null,
-                    )
-                }
-            }
+        fun resendConfirmation() {
+            if (operation.value.emailNotConfirmed) resender.resend(form.value.email)
         }
 
         private fun submit(action: suspend () -> Unit) {
-            if (operation.value.isSubmitting) return
+            if (!tryStartSubmitting()) return
             viewModelScope.launch {
-                operation.update { it.copy(isSubmitting = true, messageRes = null, errorRes = null) }
                 try {
                     action()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    operation.update { it.copy(errorRes = e.toAccountMessageRes()) }
+                    operation.update {
+                        it.copy(
+                            errorRes = e.toAccountMessageRes(),
+                            emailNotConfirmed = e is RemoteException && e.error == RemoteError.EMAIL_NOT_CONFIRMED,
+                        )
+                    }
                 } finally {
                     operation.update { it.copy(isSubmitting = false) }
                 }
             }
         }
 
-        private fun validate(
-            email: String,
-            password: String,
-        ): Boolean {
-            val error =
-                when {
-                    email.isBlank() || !email.contains("@") || email.endsWith("@") ->
-                        R.string.profile_error_email
-                    password.length < 6 -> R.string.profile_error_password
-                    else -> null
-                }
-            operation.update { it.copy(errorRes = error, messageRes = null) }
-            return error == null
+        /** Reserva o envio de forma atômica: dois toques seguidos nunca chegam ao servidor. */
+        private fun tryStartSubmitting(): Boolean {
+            while (true) {
+                val current = operation.value
+                if (current.isSubmitting) return false
+                if (operation.compareAndSet(current, OperationState(isSubmitting = true))) return true
+            }
         }
 
         private fun clearFeedback() {
-            operation.update { it.copy(errorRes = null, messageRes = null) }
+            operation.update { it.copy(errorRes = null, emailNotConfirmed = false) }
+            resender.clearFeedback()
         }
 
         private data class FormState(
             val email: String = "",
             val password: String = "",
-        )
+            val attempted: Boolean = false,
+        ) {
+            fun passwordError(): PasswordFieldError? = if (password.isEmpty()) PasswordFieldError.EMPTY else null
+        }
 
         private data class OperationState(
             val isSubmitting: Boolean = false,
-            @StringRes val messageRes: Int? = null,
             @StringRes val errorRes: Int? = null,
+            val emailNotConfirmed: Boolean = false,
         )
     }

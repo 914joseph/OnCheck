@@ -38,3 +38,6 @@ object WelcomeRoute
 
 @Serializable
 object SignInRoute
+
+@Serializable
+object SignUpRoute
