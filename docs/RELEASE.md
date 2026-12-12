@@ -50,7 +50,8 @@ O keystore de release é criado uma única vez e guardado fora do repositório, 
 backup e acesso restrito. Ele **não** entra no Git, em artifact do GitHub Actions nem em pasta
 compartilhada sem controle.
 
-Secrets necessários no GitHub (Environment `release`, com revisão obrigatória):
+Secrets necessários no GitHub (Environment `release`; revisão obrigatória é recomendada, mas depende
+do plano do GitHub):
 
 | Secret | Conteúdo |
 |---|---|
@@ -98,7 +99,8 @@ O workflow fica em `.github/workflows/android-release.yml` e roda em tag `v*` ou
 8. Publicação manual somente depois do smoke test em aparelho real.
 
 O job precisa de `permissions: contents: write` apenas para criar a release. O Environment
-`release` exige aprovação humana. Não use `pull_request_target` com secrets; uma tag criada por
+`release` restringe os secrets ao job; se o plano do GitHub permitir, configure revisão
+obrigatória antes da publicação. Não use `pull_request_target` com secrets; uma tag criada por
 fork ou por pessoa sem permissão não pode publicar.
 
 Comandos de verificação local, antes de confiar no workflow:

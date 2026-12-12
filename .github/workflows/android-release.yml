@@ -19,7 +19,8 @@ concurrency:
 
 jobs:
   release:
-    # O Environment exige aprovação manual antes de usar os secrets de assinatura.
+    # O Environment restringe os secrets de assinatura a este job. Revisão obrigatória
+    # depende do plano do GitHub e pode ser adicionada antes da publicação.
     environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 45
