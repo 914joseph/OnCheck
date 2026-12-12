@@ -38,7 +38,7 @@ sem tentar fechar as 104 issues abertas.
 | Conta na nuvem | Não há cliente Supabase, tela de login nem sessão | O backend criado não serve para nada no APK |
 | Sincronização | Tudo é local; reinstalar perde os dados | Sem backup e sem uso real do Supabase |
 | Release | Não há `signingConfig`, workflow de release nem tag | O avaliador não tem APK assinado para instalar |
-| App Check no release | O build de release não instala provedor; o debug usa Debug provider | A IA pode falhar no APK de release |
+| App Check no release | O release instala Play Integrity e o debug usa Debug provider (0.2.1) | Falta a prova da IA em aparelho real |
 | Guia de avaliação | `docs/AVALIACAO.md` ainda não reflete o corte | O avaliador não sabe o que testar nem o que ficou de fora |
 
 ### 1.3 Issues abertas (104)
@@ -59,8 +59,8 @@ sem tentar fechar as 104 issues abertas.
 2. **Senha do banco não fornecida:** a string veio com `[YOUR-DATABASE-PASSWORD]`. Sem ela
    `supabase link`/`db push` não aplicam as migrations.
 3. **Keystore de release inexistente:** não há `.jks` no projeto nem variáveis `ANDROID_KEYSTORE_*`.
-4. **App Check de release:** exige Play Console/Play Integrity ou decisão consciente de publicar
-   sem IA no release. O emulador não serve para validar essa parte.
+4. **App Check de release:** Play Console, Play Integrity e SHA-256 do certificado cadastrados
+   pelo responsável. Falta a prova da IA em aparelho real; o emulador não serve para validar.
 
 ---
 
@@ -300,7 +300,9 @@ localmente com as variáveis de ambiente e anexar à release pelo `gh release ed
 
 ### 5.4 App Check no release
 
-Este é o maior risco da entrega. O build de release atual não instala provedor de App Check.
+**Status em 12/12/2026:** o build de release da 0.2.1 instala o provedor Play Integrity; o debug
+continua com o provedor de debug. O console foi configurado pelo responsável. Falta a prova da
+leitura com IA em aparelho real e o registro da evidência.
 
 - **Caminho correto:** `playintegrity` no release e `debug` no debug (M8.11), com o SHA-256 do
   certificado de release registrado no App Check e a Play Integrity API vinculada ao Firebase.
