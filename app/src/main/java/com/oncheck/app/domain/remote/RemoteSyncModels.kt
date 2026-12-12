@@ -1,4 +1,4 @@
-package com.oncheck.app.data.remote
+package com.oncheck.app.domain.remote
 
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi

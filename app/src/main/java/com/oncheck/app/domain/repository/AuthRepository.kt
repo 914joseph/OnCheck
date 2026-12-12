@@ -1,10 +1,10 @@
 package com.oncheck.app.domain.repository
 
-import com.oncheck.app.domain.model.AuthSessionState
+import com.oncheck.app.domain.model.Session
 import kotlinx.coroutines.flow.Flow
 
 interface AuthRepository {
-    val session: Flow<AuthSessionState>
+    val session: Flow<Session>
 
     suspend fun signIn(
         email: String,

@@ -1,0 +1,94 @@
+package com.oncheck.app.data.remote
+
+import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.remote.RemoteAuthStatus
+import com.oncheck.app.domain.remote.RemoteError
+import com.oncheck.app.domain.remote.RemoteException
+import com.oncheck.app.domain.remote.RemoteUser
+import com.oncheck.app.testing.FakeRemoteAuthDataSource
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.fail
+import org.junit.Test
+
+class SessionManagerImplTest {
+    @Test
+    fun `initializing is loading, no session is guest and a session is authenticated`() =
+        runTest {
+            val auth = FakeRemoteAuthDataSource(initialStatus = RemoteAuthStatus.Initializing)
+            val manager = SessionManagerImpl(auth)
+            val seen = mutableListOf<Session>()
+            val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { manager.session.toList(seen) }
+
+            auth.setStatus(RemoteAuthStatus.NotAuthenticated)
+            auth.setStatus(RemoteAuthStatus.Authenticated(RemoteUser("u1", "a@example.test")))
+            job.cancel()
+
+            assertEquals(
+                listOf(Session.Loading, Session.Guest, Session.Authenticated("u1", "a@example.test")),
+                seen,
+            )
+        }
+
+    @Test
+    fun `an unchanged status is not emitted twice`() =
+        runTest {
+            val auth = FakeRemoteAuthDataSource()
+            val manager = SessionManagerImpl(auth)
+            val seen = mutableListOf<Session>()
+            val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { manager.session.toList(seen) }
+
+            auth.setStatus(RemoteAuthStatus.NotAuthenticated)
+            job.cancel()
+
+            assertEquals(listOf<Session>(Session.Guest), seen)
+        }
+
+    @Test
+    fun `current user id follows the session`() =
+        runTest {
+            val auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa", id = "u1") }
+            val manager = SessionManagerImpl(auth)
+            assertNull(manager.currentUserId())
+
+            auth.signInWithEmail("a@example.test", "senha-boa")
+
+            assertEquals("u1", manager.currentUserId())
+        }
+
+    @Test
+    fun `sign out clears the session even without network`() =
+        runTest {
+            val auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa") }
+            val manager = SessionManagerImpl(auth)
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            auth.offline = true
+
+            manager.signOut()
+
+            assertEquals(Session.Guest, manager.session.first())
+            assertNull(manager.currentUserId())
+        }
+
+    @Test
+    fun `refresh works with a session and reports the error without one`() =
+        runTest {
+            val auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa") }
+            val manager = SessionManagerImpl(auth)
+
+            try {
+                manager.refresh()
+                fail("esperava RemoteException")
+            } catch (e: RemoteException) {
+                assertEquals(RemoteError.SESSION_EXPIRED, e.error)
+            }
+
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            manager.refresh()
+        }
+}

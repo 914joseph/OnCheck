@@ -7,27 +7,25 @@ import com.oncheck.app.data.local.CategoryEntity
 import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ReceiptPhotoStore
 import com.oncheck.app.data.local.SyncPreferences
-import com.oncheck.app.data.remote.RemoteCategory
-import com.oncheck.app.data.remote.RemoteCategoryWrite
-import com.oncheck.app.data.remote.RemoteExpense
 import com.oncheck.app.data.sync.formatSyncTimestamp
 import com.oncheck.app.data.sync.mergeInto
 import com.oncheck.app.data.sync.parseSyncTimestamp
 import com.oncheck.app.data.sync.toEntity
 import com.oncheck.app.data.sync.toRemoteWrite
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.remote.RemoteCategoryWrite
+import com.oncheck.app.domain.remote.RemoteDataSource
+import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.domain.repository.SyncRepository
-import io.github.jan.supabase.SupabaseClient
-import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-class SupabaseSyncRepository
+class SyncRepositoryImpl
     @Inject
     constructor(
-        private val client: SupabaseClient,
+        private val remote: RemoteDataSource,
+        private val sessionManager: SessionManager,
         private val database: AppDatabase,
         private val expenseDao: ExpenseDao,
         private val categoryDao: CategoryDao,
@@ -37,7 +35,7 @@ class SupabaseSyncRepository
         override suspend fun syncNow() =
             withContext(Dispatchers.IO) {
                 val userId =
-                    client.auth.currentUserOrNull()?.id
+                    sessionManager.currentUserId()
                         ?: throw IllegalStateException("Entre na sua conta para sincronizar.")
                 val previouslySynced = preferences.syncedCategoryIds()
                 val localCategoryIds = categoryDao.getAll().map { it.id }.toSet()
@@ -71,14 +69,7 @@ class SupabaseSyncRepository
         ) {
             if (ids.isEmpty()) return
             val now = formatSyncTimestamp(System.currentTimeMillis())
-            ids.forEach { id ->
-                client.from("categories").update({ set("deleted_at", now) }) {
-                    filter {
-                        eq("owner_id", userId)
-                        eq("id", id)
-                    }
-                }
-            }
+            ids.forEach { id -> remote.markCategoryDeleted(userId, id, now) }
         }
 
         private suspend fun pushCategories(userId: String) {
@@ -91,17 +82,14 @@ class SupabaseSyncRepository
                         isDefault = it.isDefault,
                     )
                 }
-            if (payload.isEmpty()) return
-            client.from("categories").upsert(payload) {
-                onConflict = "owner_id,id"
-            }
+            remote.upsertCategories(payload)
         }
 
         private suspend fun pullCategories(deletedLocally: Set<String>) {
-            val remote = client.from("categories").select().decodeList<RemoteCategory>()
+            val remoteRows = remote.fetchCategories()
             val localIds = categoryDao.getAll().mapTo(mutableSetOf()) { it.id }
             val missing =
-                remote
+                remoteRows
                     .asSequence()
                     .filter { it.deletedAt == null && it.id !in localIds && it.id !in deletedLocally }
                     .map { CategoryEntity(id = it.id, label = it.label, isDefault = it.isDefault) }
@@ -112,18 +100,14 @@ class SupabaseSyncRepository
         private suspend fun pushExpenses(userId: String) {
             val pending = expenseDao.getPendingForSync()
             if (pending.isEmpty()) return
-            client.from("expenses").upsert(
-                pending.map { it.toRemoteWrite(userId) },
-            ) {
-                onConflict = "id"
-            }
+            remote.upsertExpenses(pending.map { it.toRemoteWrite(userId) })
             expenseDao.markSynced(pending.map { it.id }, userId)
         }
 
         private suspend fun pullExpenses() {
-            val remote = client.from("expenses").select().decodeList<RemoteExpense>()
+            val remoteRows = remote.fetchExpenses()
             database.withTransaction {
-                remote.forEach { row ->
+                remoteRows.forEach { row ->
                     val local = expenseDao.findById(row.id)
                     val remoteUpdatedAt = parseSyncTimestamp(row.updatedAt)
                     when {

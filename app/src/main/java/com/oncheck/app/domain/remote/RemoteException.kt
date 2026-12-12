@@ -1,0 +1,30 @@
+package com.oncheck.app.domain.remote
+
+/** Falhas que o app sabe explicar. [message] é o texto padrão em português para cada uma. */
+enum class RemoteError(
+    val message: String,
+) {
+    INVALID_CREDENTIALS("E-mail ou senha incorretos."),
+    EMAIL_ALREADY_USED("Este e-mail já está cadastrado."),
+    WEAK_PASSWORD("A senha é muito fraca. Use uma senha mais forte."),
+    EMAIL_NOT_CONFIRMED("Confirme seu e-mail antes de entrar."),
+    RATE_LIMITED("Muitas tentativas. Aguarde um pouco e tente de novo."),
+    SIGNUP_DISABLED("O cadastro de novas contas está desativado no momento."),
+    SESSION_EXPIRED("Sua sessão expirou. Entre novamente."),
+    NOT_AUTHENTICATED("Entre na sua conta para continuar."),
+    PERMISSION_DENIED("Você não tem permissão para esta operação."),
+    NOT_FOUND("Não encontramos o item solicitado."),
+    CONFLICT("Os dados conflitam com o que já existe na nuvem."),
+    NETWORK("Sem conexão com o servidor. Verifique a internet e tente de novo."),
+    SERVER_UNAVAILABLE("O servidor está indisponível no momento. Tente de novo em instantes."),
+    UNKNOWN("Não foi possível concluir a operação. Tente de novo."),
+}
+
+/**
+ * Única exceção que as interfaces remotas deixam escapar (fora o cancelamento de coroutines).
+ *
+ * Não carrega a causa nem o texto original do SDK: eles podem conter URL, cabeçalhos ou tokens.
+ */
+class RemoteException(
+    val error: RemoteError,
+) : Exception(error.message)

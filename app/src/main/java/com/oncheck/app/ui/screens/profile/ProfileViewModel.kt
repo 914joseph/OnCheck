@@ -4,12 +4,12 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.R
-import com.oncheck.app.domain.model.AuthSessionState
+import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.remote.RemoteError
+import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.SyncRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.jan.supabase.auth.exception.AuthErrorCode
-import io.github.jan.supabase.auth.exception.AuthRestException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,7 +22,7 @@ import java.io.IOException
 import javax.inject.Inject
 
 data class ProfileUiState(
-    val session: AuthSessionState = AuthSessionState.Loading,
+    val session: Session = Session.Loading,
     val email: String = "",
     val password: String = "",
     val isSubmitting: Boolean = false,
@@ -199,19 +199,24 @@ class ProfileViewModel
 
         private fun Throwable.toMessageRes(): Int =
             when (this) {
-                is AuthRestException ->
-                    when (errorCode) {
-                        AuthErrorCode.InvalidCredentials -> R.string.profile_error_credentials
-                        AuthErrorCode.EmailExists,
-                        AuthErrorCode.UserAlreadyExists,
-                        -> R.string.profile_error_email_exists
-                        AuthErrorCode.WeakPassword -> R.string.profile_error_weak_password
-                        AuthErrorCode.EmailNotConfirmed -> R.string.profile_error_email_not_confirmed
-                        AuthErrorCode.OverRequestRateLimit,
-                        AuthErrorCode.OverEmailSendRateLimit,
-                        -> R.string.profile_error_rate_limit
-                        AuthErrorCode.SignupDisabled -> R.string.profile_error_signup_disabled
-                        else -> R.string.profile_error_generic
+                is RemoteException ->
+                    when (error) {
+                        RemoteError.INVALID_CREDENTIALS -> R.string.profile_error_credentials
+                        RemoteError.EMAIL_ALREADY_USED -> R.string.profile_error_email_exists
+                        RemoteError.WEAK_PASSWORD -> R.string.profile_error_weak_password
+                        RemoteError.EMAIL_NOT_CONFIRMED -> R.string.profile_error_email_not_confirmed
+                        RemoteError.RATE_LIMITED -> R.string.profile_error_rate_limit
+                        RemoteError.SIGNUP_DISABLED -> R.string.profile_error_signup_disabled
+                        RemoteError.NETWORK -> R.string.profile_error_network
+                        RemoteError.SESSION_EXPIRED,
+                        RemoteError.NOT_AUTHENTICATED,
+                        -> R.string.profile_error_sync_login
+                        RemoteError.PERMISSION_DENIED,
+                        RemoteError.NOT_FOUND,
+                        RemoteError.CONFLICT,
+                        RemoteError.SERVER_UNAVAILABLE,
+                        RemoteError.UNKNOWN,
+                        -> R.string.profile_error_generic
                     }
                 is IOException -> R.string.profile_error_network
                 is IllegalStateException -> R.string.profile_error_sync_login
