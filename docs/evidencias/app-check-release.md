@@ -45,30 +45,50 @@ registrado.
 
 ## O que só a pessoa consegue fazer
 
-1. **Google Play Console:** criar o app `com.oncheck.app` (não precisa publicar) e, em
-   **Release → Integridade do app → Play Integrity API**, vincular o projeto `oncheck-7be6f`. É
-   preciso ser Owner do projeto no Firebase.
-2. **Console do Firebase:** em **Configurações do projeto → Gerais → Seus apps → app Android**,
-   adicionar a impressão SHA-256 acima.
-3. **Console do Firebase, App Check → Apps → app Android → Play Integrity:** distribuição
-   **exclusivamente fora do Google Play** (`PLAY_RECOGNIZED` e `LICENSED` não exigidos), integridade
-   do aparelho em **Device integrity**. Com o padrão, `PLAY_RECOGNIZED` continua exigido e app
-   instalado fora da loja é sempre recusado.
-4. Conferir que o Firebase AI Logic está com a imposição do App Check ligada.
+Os nomes de menu abaixo são os da documentação do Firebase de 2026-10-13.
+
+1. **Google Play Console:** selecionar o app `com.oncheck.app` e, em **Release → App integrity →
+   Play Integrity API**, usar **Link Cloud project** com o projeto `oncheck-7be6f`. É preciso ser
+   Owner do projeto no Firebase; pertencer a um grupo com esse papel não basta. O passo exige conta
+   de desenvolvedor verificada.
+2. **Console do Firebase, Security → App Check → aba Apps:** registrar o app Android com o provedor
+   Play Integrity, informando o SHA-256 acima.
+3. **Nas configurações avançadas desse app, na mesma aba Apps:** `PLAY_RECOGNIZED` não exigido,
+   `LICENSED` não exigido e integridade mínima do aparelho em **Device integrity**. Não existe um
+   botão "exclusivamente fora do Google Play": esse é o nome da linha correspondente na tabela da
+   documentação, e o console expõe as três opções separadas. Com o padrão, `PLAY_RECOGNIZED` é
+   exigido e app instalado fora da loja é sempre recusado.
+4. **Security → App Check → aba APIs:** a linha "Firebase AI Logic" deve mostrar **Enforced**. Desde
+   2026-11-02 o Firebase impõe o App Check em todos os projetos; só é preciso mexer se aparecer
+   "Unenforced".
 5. Instalar o APK de release em dois celulares reais com Google Play Services e escanear um recibo
    fictício em cada um.
 
 Emulador não passa no atestado real: nele a IA continua recusada e o app cai na leitura local. Para
 desenvolvimento, o build de debug usa o provedor de debug.
 
+## Situação em 2026-12-12
+
+| Passo | Estado |
+|---|---|
+| Conta de desenvolvedor no Google Play Console | Criada; a verificação de identidade estava em andamento e pode levar dias. |
+| Vincular o projeto na Play Integrity API | Bloqueado até a verificação terminar. |
+| Impressão digital no app `com.oncheck.app` | SHA-1 e SHA-256 adicionados pela pessoa. |
+| Registro do app no App Check com Play Integrity | Não confirmado. A documentação põe esse registro depois da vinculação. |
+| Firebase AI Logic Enforced | Não conferido; a imposição é automática desde 2026-11-02. |
+
+Enquanto a vinculação não existe, o APK de release continua sem a IA e usa a leitura local. Os
+passos 1 a 4 são configuração do lado do servidor: o APK assinado não precisa ser reconstruído
+quando eles forem feitos.
+
 ## Resultado dos critérios de aceitação da M8.12
 
 | Critério | Estado | Evidência |
 |---|---|---|
-| Um APK de release assinado, instalado fora da Play Store, completa a leitura com IA em dois celulares reais. | ⏳ Pendente | Depende dos passos 1 a 5 acima, que são da pessoa. |
+| Um APK de release assinado, instalado fora da Play Store, completa a leitura com IA em dois celulares reais. | ⏳ Pendente | Depende dos passos 1 a 5 acima; o passo 1 está bloqueado pela verificação da conta. |
 | O App Check mostra requisições verificadas do app e nenhum 403 de atestação nos testes. | ⏳ Pendente | Depende do painel do App Check depois da configuração. |
 | Emulador ou aparelho sem GMS exibe erro compreensível e permite preencher manualmente. | ✅ Em emulador | Com texto legível, a revisão abre com os campos lidos no aparelho e o aviso de que a IA não analisou; sem texto legível, aparece "Não foi possível ler a nota automaticamente" e "Preencher manualmente" abre o formulário. Capturas locais `capturas/fix-scanner-fallback-local/90-*`, `91-*` (release 0.2.2) e `13-*`, `14-*`, `18-*`, `19-*` (build de debug). Aparelho sem GMS não foi testado. |
-| O SHA-256 registrado é o mesmo do certificado do APK, conferido com `apksigner verify --print-certs`. | ⏳ Pendente | O certificado do APK está na tabela acima; o registro no Firebase é o passo 2. |
+| O SHA-256 registrado é o mesmo do certificado do APK, conferido com `apksigner verify --print-certs`. | ⏳ Pendente | O certificado do APK está na tabela acima; o registro no App Check é o passo 2. |
 | A evidência está versionada, sem dados pessoais, token ou recibo real. | ✅ | Este arquivo: só a digital do certificado público e o identificador do projeto. |
 
 ## Preencher depois da prova em aparelho real
