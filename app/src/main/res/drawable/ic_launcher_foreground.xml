@@ -3,31 +3,38 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Símbolo de docs/assets/branding/app_icon_light.svg. O grupo reduz o viewBox de 512 para
-         1/8 e centra a moldura em (54, 54), para ela caber na zona segura do ícone adaptativo. -->
+    <!-- Símbolo de docs/assets/branding/app_icon_light.svg. O grupo aplica a escala da arte
+         (0,859375) e faz o viewBox de 512 caber na área visível de 72 dp do ícone adaptativo,
+         com o símbolo centrado em (54, 54), dentro da zona segura. -->
     <group
-        android:scaleX="0.125"
-        android:scaleY="0.125"
-        android:translateX="22"
-        android:translateY="22.125">
+        android:scaleX="0.12085"
+        android:scaleY="0.12085"
+        android:translateX="23.0625"
+        android:translateY="23.0625">
         <path
-            android:pathData="M104 254V406C104 410.418 107.582 414 112 414H400C404.418 414 408 410.418 408 406V96"
+            android:pathData="M212 126H138C135.791 126 134 127.791 134 130V382C134 384.209 135.791 386 138 386H372C374.209 386 376 384.209 376 382V262"
             android:strokeWidth="24"
             android:strokeColor="#FF1A2026"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />
         <path
-            android:pathData="M124 174L180 224L276 118"
+            android:pathData="M170 194a26 34 0 1 1 52 0a26 34 0 1 1 -52 0"
+            android:strokeWidth="22"
+            android:strokeColor="#FF1A2026" />
+        <path
+            android:pathData="M236 266C236 226 276 226 276 266"
+            android:strokeWidth="22"
+            android:strokeColor="#FF1A2026"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M286 178L318 216L380 134"
             android:strokeWidth="24"
             android:strokeColor="#FF10A352"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />
         <path
-            android:fillColor="#FF1A2026"
-            android:pathData="M334 174m-34 0a34 34 0 1 1 68 0a34 34 0 1 1 -68 0" />
-        <path
-            android:pathData="M156 302C186 370 326 370 356 302"
-            android:strokeWidth="24"
+            android:pathData="M192 312C220 356 292 356 320 312"
+            android:strokeWidth="22"
             android:strokeColor="#FF1A2026"
             android:strokeLineCap="round" />
     </group>

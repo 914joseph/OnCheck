@@ -6,28 +6,34 @@
     <!-- Símbolo de docs/assets/branding/notification_icon_dark.svg, na mesma escala do primeiro
          plano. Os ícones temáticos só aproveitam a opacidade do desenho: a cor daqui não aparece. -->
     <group
-        android:scaleX="0.125"
-        android:scaleY="0.125"
-        android:translateX="22"
-        android:translateY="22.125">
+        android:scaleX="0.12085"
+        android:scaleY="0.12085"
+        android:translateX="23.0625"
+        android:translateY="23.0625">
         <path
-            android:pathData="M104 254V406C104 410.418 107.582 414 112 414H400C404.418 414 408 410.418 408 406V96"
-            android:strokeWidth="32"
+            android:pathData="M212 126H138C135.791 126 134 127.791 134 130V382C134 384.209 135.791 386 138 386H372C374.209 386 376 384.209 376 382V262"
+            android:strokeWidth="28"
             android:strokeColor="#FFFFFFFF"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />
         <path
-            android:pathData="M124 174L180 224L276 118"
-            android:strokeWidth="32"
+            android:pathData="M170 194a26 34 0 1 1 52 0a26 34 0 1 1 -52 0"
+            android:strokeWidth="26"
+            android:strokeColor="#FFFFFFFF" />
+        <path
+            android:pathData="M236 266C236 226 276 226 276 266"
+            android:strokeWidth="26"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M286 178L318 216L380 134"
+            android:strokeWidth="28"
             android:strokeColor="#FFFFFFFF"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />
         <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M334 174m-38 0a38 38 0 1 1 76 0a38 38 0 1 1 -76 0" />
-        <path
-            android:pathData="M156 302C186 370 326 370 356 302"
-            android:strokeWidth="32"
+            android:pathData="M192 312C220 356 292 356 320 312"
+            android:strokeWidth="26"
             android:strokeColor="#FFFFFFFF"
             android:strokeLineCap="round" />
     </group>

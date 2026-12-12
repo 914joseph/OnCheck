@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <path
+    d="M212 126H138C135.791 126 134 127.791 134 130V382C134 384.209 135.791 386 138 386H372C374.209 386 376 384.209 376 382V262"
+    stroke="#FFFFFF"
+    stroke-width="24"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <ellipse
+    cx="196"
+    cy="194"
+    rx="26"
+    ry="34"
+    stroke="#FFFFFF"
+    stroke-width="22"
+  />
+  <path
+    d="M236 266C236 226 276 226 276 266"
+    stroke="#FFFFFF"
+    stroke-width="22"
+    stroke-linecap="round"
+  />
+  <path
+    d="M286 178L318 216L380 134"
+    stroke="#10A352"
+    stroke-width="24"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M192 312C220 356 292 356 320 312"
+    stroke="#FFFFFF"
+    stroke-width="22"
+    stroke-linecap="round"
+  />
+</svg>
