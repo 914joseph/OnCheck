@@ -15,6 +15,7 @@ import com.oncheck.app.domain.remote.RemoteCategory
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteExpense
+import com.oncheck.app.testing.FakeGuestModeStore
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
 import com.oncheck.app.testing.FakeRemoteDataSource
 import kotlinx.coroutines.runBlocking
@@ -51,7 +52,7 @@ class SyncRepositoryImplTest {
         repository =
             SyncRepositoryImpl(
                 remote = remote,
-                sessionManager = SessionManagerImpl(auth),
+                sessionManager = SessionManagerImpl(auth, FakeGuestModeStore(chosen = true)),
                 database = database,
                 expenseDao = database.expenseDao(),
                 categoryDao = database.categoryDao(),

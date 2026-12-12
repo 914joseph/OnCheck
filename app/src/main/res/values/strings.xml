@@ -33,6 +33,17 @@
     <string name="profile_sign_out_confirm">Sair e apagar</string>
     <string name="profile_cancel">Cancelar</string>
     <string name="profile_local_only">Modo visitante: os dados ficam neste aparelho.</string>
+    <string name="profile_guest_badge">Modo visitante</string>
+    <string name="profile_guest_description">Você está usando o OnCheck sem conta. Suas despesas e categorias ficam só neste aparelho e nada é enviado para a nuvem.</string>
+    <string name="profile_guest_sign_in">Entrar ou criar conta</string>
+    <string name="signin_title">Entrar ou criar conta</string>
+    <string name="welcome_title">Bem-vindo ao OnCheck</string>
+    <string name="welcome_description">Registre suas despesas a partir de fotos de recibos. Entre para guardá-las na nuvem ou use o app sem conta.</string>
+    <string name="welcome_sign_in">Entrar</string>
+    <string name="welcome_sign_up">Criar conta</string>
+    <string name="welcome_continue_as_guest">Continuar como visitante</string>
+    <string name="welcome_guest_note">Como visitante, os dados ficam só neste aparelho. Você pode entrar numa conta depois, pelo Perfil.</string>
+    <string name="welcome_error_guest">Não foi possível continuar. Tente de novo.</string>
     <string name="profile_cloud_note">A sincronização envia categorias e despesas. Itens da nota e foto do recibo continuam só neste aparelho.</string>
     <string name="profile_error_email">Informe um e-mail válido.</string>
     <string name="profile_error_password">A senha precisa ter pelo menos 6 caracteres.</string>
