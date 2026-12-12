@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.oncheck.app.data.local.AppDatabase
 import com.oncheck.app.data.local.ExpenseEntity
+import com.oncheck.app.data.local.ExpenseItemEntity
 import com.oncheck.app.data.local.ReceiptPhotoStore
 import com.oncheck.app.data.local.SyncPreferences
 import com.oncheck.app.data.local.SyncStatus
@@ -18,6 +19,7 @@ import com.oncheck.app.domain.remote.RemoteExpense
 import com.oncheck.app.testing.FakeGuestModeStore
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
 import com.oncheck.app.testing.FakeRemoteDataSource
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -160,7 +162,98 @@ class SyncRepositoryImplTest {
             assertNotNull(repository.lastSyncAt())
         }
 
+    @Test
+    fun `keeping the local data turns the account expenses into visitor data`() =
+        runBlocking {
+            signIn()
+            val dao = database.expenseDao()
+            dao.insert(localExpense("alive", synced = true).copy(ownerId = USER_ID))
+            dao.insert(localExpense("trashed", synced = true).copy(ownerId = USER_ID, deletedAt = 5L))
+            dao.insert(localExpense("guest"))
+            database.expenseItemDao().insertAll(listOf(item("i-alive", "alive"), item("i-trashed", "trashed")))
+            preferences.setLastSyncAt(1_800_000_000_000L)
+            preferences.setSyncedCategoryIds(setOf(ExpenseCategory.ALIMENTACAO.id))
+            remote.seed(remoteExpense("alive", updatedAt = "2026-12-10T10:00:00Z"))
+            val callsBefore = remote.callCount
+
+            repository.keepLocalData()
+
+            val alive = checkNotNull(dao.findById("alive"))
+            assertNull(alive.ownerId)
+            assertEquals(SyncStatus.LOCAL, alive.syncStatus)
+            assertNull(dao.findById("trashed"))
+            assertEquals(SyncStatus.LOCAL, checkNotNull(dao.findById("guest")).syncStatus)
+            assertEquals(listOf("i-alive"), database.expenseItemDao().findByExpense("alive").map { it.id })
+            assertTrue(database.expenseItemDao().findByExpense("trashed").isEmpty())
+            assertNull(repository.lastSyncAt())
+            assertTrue(preferences.syncedCategoryIds().isEmpty())
+            assertEquals(callsBefore, remote.callCount)
+            assertEquals(listOf("alive"), remote.expenses.map { it.id })
+        }
+
+    @Test
+    fun `kept data only reaches a new account when the person syncs`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(localExpense("kept", synced = true).copy(ownerId = "outro-usuario"))
+            repository.keepLocalData()
+            auth.addAccount("b@example.test", "senha-boa", id = "user-2")
+            auth.signOut()
+            remote.visibleOwnerId = "user-2"
+
+            auth.signInWithEmail("b@example.test", "senha-boa")
+            assertTrue(remote.expenses.isEmpty())
+
+            repository.syncNow()
+
+            assertEquals("user-2", remote.expenses.single().ownerId)
+            assertEquals("user-2", checkNotNull(database.expenseDao().findById("kept")).ownerId)
+        }
+
+    @Test
+    fun `erasing the local data leaves the cloud untouched`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(localExpense("e1"))
+            repository.syncNow()
+            val remoteBefore = remote.expenses
+            val categoriesBefore = remote.categories
+            val callsBefore = remote.callCount
+
+            repository.clearLocalData()
+
+            assertNull(database.expenseDao().findById("e1"))
+            assertEquals(ExpenseCategory.DEFAULT_CATEGORIES.size, database.categoryDao().getAll().size)
+            assertNull(repository.lastSyncAt())
+            assertEquals(callsBefore, remote.callCount)
+            assertEquals(remoteBefore, remote.expenses)
+            assertEquals(categoriesBefore, remote.categories)
+
+            repository.syncNow()
+
+            assertEquals(
+                listOf("e1"),
+                database
+                    .expenseDao()
+                    .observeAll()
+                    .first()
+                    .map { it.id },
+            )
+        }
+
     private suspend fun signIn() = auth.signInWithEmail("a@example.test", "senha-boa")
+
+    private fun item(
+        id: String,
+        expenseId: String,
+    ) = ExpenseItemEntity(
+        id = id,
+        expenseId = expenseId,
+        name = "Pão",
+        quantity = "1",
+        unitPriceCents = 500,
+        position = 0,
+    )
 
     private fun localExpense(
         id: String,

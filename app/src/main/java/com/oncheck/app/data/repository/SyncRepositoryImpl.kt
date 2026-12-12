@@ -61,6 +61,17 @@ class SyncRepositoryImpl
                 preferences.clear()
             }
 
+        override suspend fun keepLocalData() =
+            withContext(Dispatchers.IO) {
+                database.withTransaction {
+                    expenseDao.deleteItemsOfDeletedAccountExpenses()
+                    expenseDao.deleteDeletedAccountExpenses()
+                    expenseDao.detachFromAccount()
+                }
+                // O que já foi sincronizado era da conta que saiu; a próxima começa do zero.
+                preferences.clear()
+            }
+
         override fun lastSyncAt(): Long? = preferences.lastSyncAt()
 
         private suspend fun markCategoriesDeleted(

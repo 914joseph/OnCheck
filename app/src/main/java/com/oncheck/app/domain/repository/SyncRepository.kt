@@ -7,8 +7,18 @@ interface SyncRepository {
      */
     suspend fun syncNow()
 
-    /** Apaga os dados locais depois que a pessoa confirma a saída da conta. */
+    /**
+     * Apaga as despesas, categorias, fotos e preferências de sincronização deste aparelho. Só chamar
+     * depois que a pessoa confirma; a nuvem não é tocada.
+     */
     suspend fun clearLocalData()
+
+    /**
+     * Mantém as despesas e categorias no aparelho como dados de visitante: deixam de pertencer à
+     * conta e só vão para uma conta (a mesma ou outra) quando a pessoa tocar em sincronizar. A
+     * nuvem não é tocada.
+     */
+    suspend fun keepLocalData()
 
     fun lastSyncAt(): Long?
 }

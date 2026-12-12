@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,7 +46,7 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
+    var signOutStep by rememberSaveable { mutableStateOf(SignOutStep.NONE) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_profile)) }) },
@@ -76,35 +77,94 @@ fun ProfileScreen(
                         state = state,
                         session = session,
                         onSync = viewModel::syncNow,
-                        onSignOut = { showSignOutDialog = true },
+                        onSignOut = { signOutStep = SignOutStep.CHOOSE },
                     )
             }
             Feedback(state)
         }
     }
 
-    if (showSignOutDialog) {
-        AlertDialog(
-            onDismissRequest = { showSignOutDialog = false },
-            title = { Text(stringResource(R.string.profile_sign_out_title)) },
-            text = { Text(stringResource(R.string.profile_sign_out_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showSignOutDialog = false
-                        viewModel.signOut()
-                    },
-                ) {
-                    Text(stringResource(R.string.profile_sign_out_confirm))
+    when (signOutStep) {
+        SignOutStep.NONE -> Unit
+        SignOutStep.CHOOSE ->
+            SignOutChoiceDialog(
+                onKeep = {
+                    signOutStep = SignOutStep.NONE
+                    viewModel.signOut(keepData = true)
+                },
+                onErase = { signOutStep = SignOutStep.CONFIRM_ERASE },
+                onCancel = { signOutStep = SignOutStep.NONE },
+            )
+        SignOutStep.CONFIRM_ERASE ->
+            EraseConfirmationDialog(
+                onConfirm = {
+                    signOutStep = SignOutStep.NONE
+                    viewModel.signOut(keepData = false)
+                },
+                onCancel = { signOutStep = SignOutStep.NONE },
+            )
+    }
+}
+
+/** Passos do diálogo de saída: nada é alterado antes do último botão de cada caminho. */
+private enum class SignOutStep {
+    NONE,
+    CHOOSE,
+    CONFIRM_ERASE,
+}
+
+@Composable
+private fun SignOutChoiceDialog(
+    onKeep: () -> Unit,
+    onErase: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.profile_sign_out_title)) },
+        text = { Text(stringResource(R.string.profile_sign_out_message)) },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = onKeep) {
+                    Text(stringResource(R.string.profile_sign_out_keep))
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSignOutDialog = false }) {
+                TextButton(
+                    onClick = onErase,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text(stringResource(R.string.profile_sign_out_erase))
+                }
+                TextButton(onClick = onCancel) {
                     Text(stringResource(R.string.profile_cancel))
                 }
-            },
-        )
-    }
+            }
+        },
+    )
+}
+
+@Composable
+private fun EraseConfirmationDialog(
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.profile_erase_title)) },
+        text = { Text(stringResource(R.string.profile_erase_message)) },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(R.string.profile_erase_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.profile_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -179,7 +239,7 @@ private fun SignedInContent(
     }
     OutlinedButton(
         onClick = onSignOut,
-        enabled = !state.isSubmitting,
+        enabled = !state.isSubmitting && !state.isSyncing,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(stringResource(R.string.profile_sign_out))

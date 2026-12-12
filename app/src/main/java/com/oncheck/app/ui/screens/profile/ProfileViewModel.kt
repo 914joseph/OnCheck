@@ -77,18 +77,29 @@ class ProfileViewModel
             }
         }
 
-        fun signOut() {
-            if (operation.value.isSubmitting) return
+        /**
+         * Sai da conta e volta ao modo visitante. [keepData] decide o destino das despesas e
+         * categorias deste aparelho; a tela só chama isto depois da confirmação da pessoa.
+         */
+        fun signOut(keepData: Boolean) {
+            if (operation.value.isSubmitting || operation.value.isSyncing) return
             viewModelScope.launch {
                 operation.update { it.copy(isSubmitting = true, messageRes = null, errorRes = null) }
                 try {
+                    // Os dados primeiro: se o app morrer no meio, a pessoa continua logada, nunca
+                    // deslogada com dados que mandou apagar.
+                    if (keepData) syncRepository.keepLocalData() else syncRepository.clearLocalData()
                     authRepository.signOut()
-                    syncRepository.clearLocalData()
                     operation.update {
                         it.copy(
                             isSubmitting = false,
                             lastSyncAt = null,
-                            messageRes = R.string.profile_message_signed_out,
+                            messageRes =
+                                if (keepData) {
+                                    R.string.profile_message_signed_out_kept
+                                } else {
+                                    R.string.profile_message_signed_out_erased
+                                },
                         )
                     }
                 } catch (e: CancellationException) {

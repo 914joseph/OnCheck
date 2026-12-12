@@ -92,4 +92,21 @@ interface ExpenseDao {
         ids: List<String>,
         ownerId: String,
     )
+
+    /**
+     * Despesas excluídas que pertenciam a uma conta: seriam enviadas como linhas excluídas para a
+     * próxima conta que sincronizasse neste aparelho.
+     */
+    @Query(
+        "DELETE FROM expense_items WHERE expenseId IN " +
+            "(SELECT id FROM expenses WHERE ownerId IS NOT NULL AND deletedAt IS NOT NULL)",
+    )
+    suspend fun deleteItemsOfDeletedAccountExpenses()
+
+    @Query("DELETE FROM expenses WHERE ownerId IS NOT NULL AND deletedAt IS NOT NULL")
+    suspend fun deleteDeletedAccountExpenses()
+
+    /** As despesas que sobraram deixam de ser da conta e passam a ser dados de visitante. */
+    @Query("UPDATE expenses SET ownerId = NULL, syncStatus = 'LOCAL' WHERE ownerId IS NOT NULL")
+    suspend fun detachFromAccount()
 }
