@@ -24,7 +24,11 @@ class SessionManagerImpl
                     RemoteAuthStatus.Initializing -> Session.Loading
                     RemoteAuthStatus.NotAuthenticated -> if (guestChosen) Session.Guest else Session.Undecided
                     is RemoteAuthStatus.Authenticated ->
-                        Session.Authenticated(userId = status.user.id, email = status.user.email)
+                        Session.Authenticated(
+                            userId = status.user.id,
+                            email = status.user.email,
+                            emailVerified = status.user.emailVerified,
+                        )
                 }
             }.distinctUntilChanged()
 

@@ -16,6 +16,11 @@ interface AuthRepository {
         password: String,
     )
 
+    suspend fun resendConfirmationEmail(email: String)
+
+    /** Renova a sessão agora para ler do servidor o estado novo da conta, como o e-mail verificado. */
+    suspend fun refreshSession()
+
     suspend fun signOut()
 
     fun currentUserId(): String?

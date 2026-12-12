@@ -5,6 +5,7 @@ import com.oncheck.app.domain.remote.RemoteAuthStatus
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteUser
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -23,12 +24,30 @@ class FakeRemoteAuthDataSource(
     var signOutCount: Int = 0
         private set
 
+    /** Quantos e-mails de confirmação o servidor aceitou enviar. */
+    var resendCount: Int = 0
+        private set
+
+    var lastResentEmail: String? = null
+        private set
+
+    /** Tempo virtual que cada chamada de entrar, cadastrar e reenviar leva, para testar toques repetidos. */
+    var latencyMs: Long = 0
+
+    /** Sem [verified], o servidor recusa o login com [RemoteError.EMAIL_NOT_CONFIRMED]. */
     fun addAccount(
         email: String,
         password: String,
         id: String = "user-${accounts.size + 1}",
+        verified: Boolean = true,
     ) {
-        accounts[email.normalized()] = Account(id, email.normalized(), password)
+        accounts[email.normalized()] = Account(id, email.normalized(), password, verified)
+    }
+
+    /** O clique no link do e-mail: a sessão aberta só vê a mudança depois de [refreshSession]. */
+    fun confirmEmail(email: String) {
+        val key = email.normalized()
+        accounts[key]?.let { accounts[key] = it.copy(verified = true) }
     }
 
     fun setStatus(status: RemoteAuthStatus) {
@@ -42,11 +61,13 @@ class FakeRemoteAuthDataSource(
         password: String,
     ) {
         beforeCall()
+        delay(latencyMs)
         val account = accounts[email.normalized()]
         if (account == null || account.password != password) {
             throw RemoteException(RemoteError.INVALID_CREDENTIALS)
         }
-        state.value = RemoteAuthStatus.Authenticated(RemoteUser(account.id, account.email))
+        if (!account.verified) throw RemoteException(RemoteError.EMAIL_NOT_CONFIRMED)
+        state.value = RemoteAuthStatus.Authenticated(RemoteUser(account.id, account.email, account.verified))
     }
 
     override suspend fun signUpWithEmail(
@@ -54,15 +75,28 @@ class FakeRemoteAuthDataSource(
         password: String,
     ) {
         beforeCall()
+        delay(latencyMs)
         if (accounts.containsKey(email.normalized())) throw RemoteException(RemoteError.EMAIL_ALREADY_USED)
         if (password.length < MIN_PASSWORD_LENGTH) throw RemoteException(RemoteError.WEAK_PASSWORD)
-        addAccount(email, password)
+        addAccount(email, password, verified = !requireEmailConfirmation)
         if (!requireEmailConfirmation) signInWithEmail(email, password)
+    }
+
+    /** Responde igual exista a conta ou não, como o servidor real. */
+    override suspend fun resendConfirmationEmail(email: String) {
+        beforeCall()
+        delay(latencyMs)
+        resendCount++
+        lastResentEmail = email
     }
 
     override suspend fun refreshSession() {
         beforeCall()
-        if (currentUser() == null) throw RemoteException(RemoteError.SESSION_EXPIRED)
+        val user = currentUser() ?: throw RemoteException(RemoteError.SESSION_EXPIRED)
+        val account = accounts.values.firstOrNull { it.id == user.id }
+        if (account != null) {
+            state.value = RemoteAuthStatus.Authenticated(RemoteUser(account.id, account.email, account.verified))
+        }
     }
 
     override suspend fun signOut() {
@@ -76,6 +110,7 @@ class FakeRemoteAuthDataSource(
         val id: String,
         val email: String,
         val password: String,
+        val verified: Boolean,
     )
 
     private companion object {

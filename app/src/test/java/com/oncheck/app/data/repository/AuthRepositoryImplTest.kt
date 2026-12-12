@@ -2,8 +2,10 @@ package com.oncheck.app.data.repository
 
 import com.oncheck.app.data.remote.SessionManagerImpl
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.remote.RemoteAuthStatus
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
+import com.oncheck.app.domain.remote.RemoteUser
 import com.oncheck.app.testing.FakeGuestModeStore
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
 import kotlinx.coroutines.flow.first
@@ -44,6 +46,42 @@ class AuthRepositoryImplTest {
 
             assertNull(repository.currentUserId())
             assertEquals(Session.Guest, repository.session.first())
+        }
+
+    @Test
+    fun `the e-mail is normalized before sign in, sign up and resend`() =
+        runTest {
+            repository.signIn("  A@Example.TEST ", "senha-boa")
+            assertEquals(Session.Authenticated("u1", "a@example.test"), repository.session.first())
+            repository.signOut()
+
+            repository.signUp("  Novo@Example.TEST ", "senha-boa")
+            assertEquals(Session.Authenticated("user-2", "novo@example.test"), repository.session.first())
+
+            repository.resendConfirmationEmail("  Novo@Example.TEST ")
+            assertEquals("novo@example.test", auth.lastResentEmail)
+            assertEquals(1, auth.resendCount)
+        }
+
+    @Test
+    fun `resending the confirmation fails offline with the network error`() =
+        runTest {
+            auth.offline = true
+
+            assertFailsWith(RemoteError.NETWORK) { repository.resendConfirmationEmail("a@example.test") }
+        }
+
+    @Test
+    fun `refreshing the session reads the verification state again`() =
+        runTest {
+            auth.addAccount("b@example.test", "senha-boa", id = "u2", verified = false)
+            auth.setStatus(RemoteAuthStatus.Authenticated(RemoteUser("u2", "b@example.test", emailVerified = false)))
+            assertEquals(false, (repository.session.first() as Session.Authenticated).emailVerified)
+
+            auth.confirmEmail("b@example.test")
+            repository.refreshSession()
+
+            assertEquals(true, (repository.session.first() as Session.Authenticated).emailVerified)
         }
 
     @Test

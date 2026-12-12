@@ -37,6 +37,19 @@ class SessionManagerImplTest {
         }
 
     @Test
+    fun `the e-mail verification state comes from the server user`() =
+        runTest {
+            val auth = FakeRemoteAuthDataSource(initialStatus = RemoteAuthStatus.Initializing)
+            val manager = SessionManagerImpl(auth, FakeGuestModeStore(chosen = true))
+
+            auth.setStatus(RemoteAuthStatus.Authenticated(RemoteUser("u1", "a@example.test", emailVerified = false)))
+            assertEquals(Session.Authenticated("u1", "a@example.test", emailVerified = false), manager.session.first())
+
+            auth.setStatus(RemoteAuthStatus.Authenticated(RemoteUser("u1", "a@example.test", emailVerified = true)))
+            assertEquals(Session.Authenticated("u1", "a@example.test", emailVerified = true), manager.session.first())
+        }
+
+    @Test
     fun `no session and no guest choice is undecided`() =
         runTest {
             val manager = SessionManagerImpl(FakeRemoteAuthDataSource(), FakeGuestModeStore(chosen = false))
