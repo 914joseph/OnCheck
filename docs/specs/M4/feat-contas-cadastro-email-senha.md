@@ -75,8 +75,9 @@ Não redecida estas escolhas.
   `FAIR` (3 ou 4), `GOOD` (todos os 5, menos de 12 caracteres) e `STRONG` (todos os 5, a partir de
   12). Toda senha que cumpre a política é pelo menos `GOOD`: o medidor nunca chama de fraca uma
   senha que o app aceita.
-- **Quando o erro aparece:** o campo mostra erro depois de ter sido editado ou de ter perdido o foco
-  (`touched`), nunca no primeiro desenho da tela, e o erro some assim que o valor fica válido. O
+- **Quando o erro aparece:** no cadastro, o campo mostra erro depois de perder o foco (`touched`) ou
+  quando a pessoa tenta enviar, nunca no primeiro desenho da tela nem a cada letra, e o erro some assim
+  que o valor fica válido. No login os erros só aparecem depois de uma tentativa de entrar. O
   botão de cadastro fica desabilitado enquanto qualquer campo está inválido; o `ViewModel` valida de
   novo em `signUp()` (o teclado "Concluir" chama a mesma função).
 - **A senha não é guardada:** vive só no `StateFlow` do `ViewModel` (memória), nunca em
@@ -89,8 +90,9 @@ Não redecida estas escolhas.
   (padrão `true`, para não quebrar quem constrói esses tipos). O reenvio é
   `RemoteAuthDataSource.resendConfirmationEmail(email)` (`auth.resendEmail(OtpType.Email.SIGNUP, email)`),
   exposto por `AuthRepository`. O `SessionManager` só carrega o estado, pelo `Session`. Reenviar
-  tem uma **espera de 60 s** no cliente (o provedor também recusa envios em menos de 60 s) e, se o
-  servidor responder `RATE_LIMITED`, a tela mostra a mensagem de limite. O botão "Já confirmei" renova
+  tem uma **espera de 60 s** no cliente (o provedor também recusa envios em menos de 60 s), que
+  começa depois de um envio aceito ou de uma recusa por limite (`RATE_LIMITED`, que mostra a
+  mensagem própria de limite). Falha de rede ou do servidor não força espera. O botão "Já confirmei" renova
   a sessão (`SessionManager.refresh()`) para o Perfil ler o estado novo.
 - **Decisão do provedor de e-mail (M4.16):** manter **Confirm email desligado** no projeto de
   avaliação e deixar SMTP próprio como caminho para uma produção real. Os motivos e as consequências
@@ -328,7 +330,8 @@ M4.13 e M4.14, e o commit dela fecha a issue; o ponto de verificação roda tudo
     `resendConfirmationEmail`), `data/remote/SupabaseAuthDataSource.kt`,
     `domain/model/Session.kt` (`emailVerified`), `data/remote/SessionManagerImpl.kt`,
     `domain/repository/AuthRepository.kt` e `data/repository/AuthRepositoryImpl.kt`;
-  - criar `ui/common/ResendCooldown.kt`;
+  - criar `ui/common/ConfirmationResender.kt` (com o `ResendCooldown`) e
+    `ui/common/ResendConfirmationUi.kt` (botão e feedback);
   - alterar `ProfileViewModel`, `ProfileScreen`, `SignUpViewModel`, `SignUpScreen`,
     `SignInViewModel`, `SignInScreen`; `strings.xml`;
   - alterar `testing/FakeRemoteAuthDataSource.kt`;
@@ -338,12 +341,13 @@ M4.13 e M4.14, e o commit dela fecha a issue; o ponto de verificação roda tudo
   1. `RemoteUser(id, email, emailVerified = true)`. No Supabase, `emailVerified =
      user.emailConfirmedAt != null`. `SessionManagerImpl` repassa para `Session.Authenticated`.
   2. `ResendCooldown(scope, seconds = 60)`: `remaining: StateFlow<Int>` e `start()` que conta de
-     60 a 0 por `delay(1_000)`. Os `ViewModel` usam um por tela.
-  3. `resendConfirmation()` nos três `ViewModel`: ignora se `isResending` ou se há espera; chama
+     60 a 0 por `delay(1_000)`.
+  3. `ConfirmationResender(scope, authRepository)` concentra a regra do reenvio e é usado pelos três
+     `ViewModel`: ignora o pedido se já há envio em andamento ou espera; chama
      `authRepository.resendConfirmationEmail(email)`; sucesso: mensagem
-     `auth_message_confirmation_resent` ("Enviamos um novo e-mail de confirmação. Confira também o
-     spam.") e inicia a espera; erro: `toAccountMessageRes()` (o `RATE_LIMITED` vira a mensagem de
-     limite) e também inicia a espera. A mensagem não diz se o e-mail existe.
+     `auth_message_confirmation_resent` e inicia a espera; `RATE_LIMITED`: `auth_error_resend_limit` e
+     inicia a espera; outro erro: `toAccountMessageRes()`, sem espera. A mensagem não diz se o e-mail
+     existe.
   4. `ProfileScreen` (conta logada): uma linha de estado, "E-mail verificado" ou "E-mail não
      verificado", e, se não verificado, o texto explicando, os botões "Reenviar e-mail de
      confirmação" (desabilitado durante a espera, com os segundos restantes) e "Já confirmei"
@@ -365,11 +369,13 @@ M4.13 e M4.14, e o commit dela fecha a issue; o ponto de verificação roda tudo
   | `AuthRepositoryImplTest` | `resendConfirmationEmail` | o servidor recebe o e-mail normalizado uma vez |
   | `ProfileViewModelTest` | reenviar com sucesso | mensagem de reenvio e espera de 60 s |
   | `ProfileViewModelTest` | reenviar duas vezes seguidas | 1 chamada ao servidor |
-  | `ProfileViewModelTest` | servidor com limite | `profile_error_rate_limit` e espera iniciada |
+  | `ProfileViewModelTest` | servidor com limite | `auth_error_resend_limit` e espera iniciada |
+  | `ProfileViewModelTest` | falha de rede ao reenviar | `profile_error_network`, sem espera |
   | `ProfileViewModelTest` | "Já confirmei" depois que o servidor confirma | sessão com `emailVerified = true` |
   | `ProfileViewModelTest` | usuário não verificado | sync e sair continuam funcionando |
   | `SignUpViewModelTest` | reenviar no painel de confirmação | igual ao Perfil |
-  | `ResendCooldownTest` | `start()` e 60 s virtuais | `remaining` vai de 60 a 0; novo `start()` reinicia |
+  | `ConfirmationResenderTest` | `start()` e 60 s virtuais | `remaining` vai de 60 a 0; novo `start()` reinicia |
+  | `ConfirmationResenderTest` | reenvio durante a espera | 0 chamadas ao servidor |
 
 - **Verificação:** `./gradlew :app:testDebugUnitTest`, `:app:assembleDebug`, `ktlintCheck`. No
   emulador com **Confirm email desligado** (estado atual do projeto): o Perfil mostra "E-mail

@@ -137,7 +137,10 @@ avaliação.
    [`supabase/README.md`](supabase/README.md).
 9. Para o cadastro abrir sessão na demonstração, desligue **Confirm email** em
    **Authentication > Providers > Email** no painel do Supabase. Com a confirmação ligada, o
-   usuário é criado, mas precisa confirmar o e-mail antes de entrar.
+   usuário é criado, mas precisa confirmar o e-mail antes de entrar; o app mostra a tela "Confirme
+   seu e-mail" com reenvio. O provedor embutido envia só 2 e-mails por hora: para ligar a
+   confirmação, configure um SMTP próprio. A decisão e os motivos estão em
+   [`docs/adr/0004-confirmacao-de-email.md`](docs/adr/0004-confirmacao-de-email.md).
 
 Também é possível compilar e executar os testes unitários pelo terminal:
 
