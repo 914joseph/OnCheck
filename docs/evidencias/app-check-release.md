@@ -43,6 +43,17 @@ O Play Integrity emite o atestado, mas o Firebase o recusa na troca, então a ch
 nunca acontece. É o mesmo código de erro que o build de debug dá quando o token de debug não está
 registrado.
 
+Log do release 0.2.3 no emulador, em 2026-12-12 às 13:42, com internet ligada e com o nonce
+removido. `b52` e `w40` são nomes de classe encurtados pelo R8:
+
+```text
+PlayCore: IntegrityService : requestIntegrityToken(IntegrityTokenRequest{nonce=<removido>, cloudProjectNumber=308201183599, network=null})
+Finsky  : requestIntegrityToken() finished for com.oncheck.app.
+b52     : Error obtaining AppCheck token
+b52     : w40: Error returned from API. code: 403 body: App attestation failed.
+GeminiReceiptAnalyzer: Análise por IA falhou: ServerException (DESCONHECIDO)
+```
+
 ## O que só a pessoa consegue fazer
 
 Os nomes de menu abaixo são os da documentação do Firebase de 2026-10-13.
@@ -90,6 +101,34 @@ quando eles forem feitos.
 | Emulador ou aparelho sem GMS exibe erro compreensível e permite preencher manualmente. | ✅ Em emulador | Com texto legível, a revisão abre com os campos lidos no aparelho e o aviso de que a IA não analisou; sem texto legível, aparece "Não foi possível ler a nota automaticamente" e "Preencher manualmente" abre o formulário. Capturas locais `capturas/fix-scanner-fallback-local/90-*`, `91-*` (release 0.2.2) e `13-*`, `14-*`, `18-*`, `19-*` (build de debug). Aparelho sem GMS não foi testado. |
 | O SHA-256 registrado é o mesmo do certificado do APK, conferido com `apksigner verify --print-certs`. | ⏳ Pendente | O certificado do APK está na tabela acima; o registro no App Check é o passo 2. |
 | A evidência está versionada, sem dados pessoais, token ou recibo real. | ✅ | Este arquivo: só a digital do certificado público e o identificador do projeto. |
+
+## Release 0.2.3
+
+| Item | Valor |
+|---|---|
+| Commit | `638eb36`, no branch `fix/scanner-fallback-local` |
+| versionName / versionCode | `0.2.3` / `203` |
+| SHA-256 do APK | `f89ea5a716ad9865f7c4a8f8373bb4bb2a5fa7081273721e9f23316bdeb2c27e` |
+| Assinatura | esquema v2, certificado da tabela acima, conferido com `apksigner verify --print-certs` |
+| Build | `./gradlew :app:assembleRelease -Poncheck.versionName=0.2.3 -Poncheck.versionCode=203` |
+
+É um build de teste do branch, não uma GitHub Release: a tag só sai da `main`, depois do merge. Ele
+traz a leitura local quando a IA falha e as logos da versão 2.
+
+Conferido em um emulador temporário (API 37, sem conta Google), em 2026-12-12:
+
+| Caso | Resultado | Captura local em `capturas/fix-scanner-fallback-local/` |
+|---|---|---|
+| Instala e abre | ✅ | `41-release-0.2.3-splash-claro.png`, `42-release-0.2.3-home.png` |
+| Ícone do lançador | ✅ símbolo novo | `43-release-0.2.3-icone-infos-claro.png` |
+| IA recusada com internet, recibo legível | ✅ revisão com os campos lidos no aparelho e o aviso | `44-*`, `45-*` |
+| Despesa salva a partir da leitura local | ✅ | `46-*` |
+| Foto sem texto | ✅ mensagem, "Tentar novamente" e "Preencher manualmente" | `47-*`, `48-*` |
+| Modo avião, recibo legível | ✅ leitura local com o aviso | `49-*` |
+| Leitura com IA | ⏳ recusada no emulador, como esperado | — |
+
+Não testados nesse APK: celular real, API 26 e 27, e tema escuro do ícone e da splash, conferidos só
+no build de debug.
 
 ## Preencher depois da prova em aparelho real
 
