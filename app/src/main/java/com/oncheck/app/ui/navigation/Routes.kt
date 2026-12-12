@@ -32,3 +32,9 @@ data class ExpenseDetailRoute(
 data class ExpenseEditRoute(
     val id: String,
 )
+
+@Serializable
+object WelcomeRoute
+
+@Serializable
+object SignInRoute

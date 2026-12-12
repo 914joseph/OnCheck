@@ -29,10 +29,25 @@
     <string name="profile_sync_last">Última sincronização: %1$s</string>
     <string name="profile_sign_out">Sair</string>
     <string name="profile_sign_out_title">Sair da conta?</string>
-    <string name="profile_sign_out_message">As despesas e categorias deste aparelho serão apagadas. O que já foi sincronizado continua na sua conta.</string>
-    <string name="profile_sign_out_confirm">Sair e apagar</string>
+    <string name="profile_sign_out_message">Você volta ao modo visitante e o que já foi sincronizado continua na sua conta. O que fazer com as despesas e categorias deste aparelho?</string>
+    <string name="profile_sign_out_keep">Sair e manter os dados</string>
+    <string name="profile_sign_out_erase">Sair e apagar os dados</string>
+    <string name="profile_erase_title">Apagar os dados deste aparelho?</string>
+    <string name="profile_erase_message">As despesas, categorias e fotos de recibos deste aparelho serão apagadas e isso não pode ser desfeito. O que ainda não foi sincronizado será perdido. Sua conta na nuvem não é alterada.</string>
+    <string name="profile_erase_confirm">Apagar e sair</string>
     <string name="profile_cancel">Cancelar</string>
     <string name="profile_local_only">Modo visitante: os dados ficam neste aparelho.</string>
+    <string name="profile_guest_badge">Modo visitante</string>
+    <string name="profile_guest_description">Você está usando o OnCheck sem conta. Suas despesas e categorias ficam só neste aparelho e nada é enviado para a nuvem.</string>
+    <string name="profile_guest_sign_in">Entrar ou criar conta</string>
+    <string name="signin_title">Entrar ou criar conta</string>
+    <string name="welcome_title">Bem-vindo ao OnCheck</string>
+    <string name="welcome_description">Registre suas despesas a partir de fotos de recibos. Entre para guardá-las na nuvem ou use o app sem conta.</string>
+    <string name="welcome_sign_in">Entrar</string>
+    <string name="welcome_sign_up">Criar conta</string>
+    <string name="welcome_continue_as_guest">Continuar como visitante</string>
+    <string name="welcome_guest_note">Como visitante, os dados ficam só neste aparelho. Você pode entrar numa conta depois, pelo Perfil.</string>
+    <string name="welcome_error_guest">Não foi possível continuar. Tente de novo.</string>
     <string name="profile_cloud_note">A sincronização envia categorias e despesas. Itens da nota e foto do recibo continuam só neste aparelho.</string>
     <string name="profile_error_email">Informe um e-mail válido.</string>
     <string name="profile_error_password">A senha precisa ter pelo menos 6 caracteres.</string>
@@ -50,7 +65,8 @@
     <string name="profile_message_signed_up">Conta criada e sessão iniciada.</string>
     <string name="profile_message_confirm_email">Conta criada. Confirme o e-mail para entrar.</string>
     <string name="profile_message_synced">Sincronização concluída.</string>
-    <string name="profile_message_signed_out">Você saiu. Os dados locais foram apagados.</string>
+    <string name="profile_message_signed_out_kept">Você saiu. Os dados continuam neste aparelho.</string>
+    <string name="profile_message_signed_out_erased">Você saiu. Os dados locais foram apagados.</string>
 
     <string name="home_month_total">Total do mês</string>
     <string name="home_month_header">%1$s de %2$s</string>

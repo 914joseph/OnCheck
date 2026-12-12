@@ -35,5 +35,34 @@ class ArchitectureTest {
         assertTrue("Fakes pertencem a src/test: $offenders", offenders.isEmpty())
     }
 
+    @Test
+    fun `local storage never depends on the cloud or on the account`() {
+        val cloud = Regex("""oncheck\.app\.(data|domain)\.remote|SessionManager|AuthRepository|SyncRepository""")
+        val offenders =
+            mainSources
+                .filter {
+                    val path = it.invariantPath()
+                    path.contains("/com/oncheck/app/data/local/") ||
+                        path.endsWith("/data/repository/ExpenseRepositoryImpl.kt")
+                }.filter { cloud.containsMatchIn(it.readText()) }
+                .map { it.invariantPath() }
+
+        assertTrue("O modo visitante grava só no Room, sem tocar a nuvem: $offenders", offenders.isEmpty())
+    }
+
+    @Test
+    fun `only the account screens depend on the session`() {
+        val accountScreens = listOf("/screens/profile/", "/screens/signin/", "/screens/welcome/")
+        val session = Regex("""SessionManager|AuthRepository|SyncRepository|domain\.model\.Session""")
+        val offenders =
+            mainSources
+                .filter { it.invariantPath().contains("/com/oncheck/app/ui/screens/") }
+                .filterNot { file -> accountScreens.any { file.invariantPath().contains(it) } }
+                .filter { session.containsMatchIn(it.readText()) }
+                .map { it.invariantPath() }
+
+        assertTrue("Nenhuma tela do fluxo local pode exigir conta: $offenders", offenders.isEmpty())
+    }
+
     private fun File.invariantPath() = path.replace('\\', '/')
 }

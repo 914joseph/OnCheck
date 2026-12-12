@@ -9,9 +9,12 @@ interface SessionManager {
 
     fun currentUserId(): String?
 
+    /** Grava a escolha de usar o app como visitante. Não faz nenhuma chamada remota. */
+    suspend fun continueAsGuest()
+
     /** Renova o token agora. Falhas chegam como `RemoteException`. */
     suspend fun refresh()
 
-    /** Encerra a sessão. A sessão local é limpa mesmo sem rede. */
+    /** Encerra a sessão e deixa o app em modo visitante. A sessão local é limpa mesmo sem rede. */
     suspend fun signOut()
 }

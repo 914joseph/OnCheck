@@ -8,18 +8,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -32,9 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,9 +41,12 @@ import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
+fun ProfileScreen(
+    onSignIn: () -> Unit,
+    viewModel: ProfileViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
+    var signOutStep by rememberSaveable { mutableStateOf(SignOutStep.NONE) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_profile)) }) },
@@ -69,98 +68,128 @@ fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
                     ) {
                         CircularProgressIndicator()
                     }
-                Session.Guest -> SignedOutContent(state, viewModel)
+                // Undecided só existe antes do Bem-vindo; se aparecer aqui, a pessoa já está usando o app.
+                Session.Undecided,
+                Session.Guest,
+                -> GuestContent(onSignIn = onSignIn)
                 is Session.Authenticated ->
                     SignedInContent(
                         state = state,
                         session = session,
                         onSync = viewModel::syncNow,
-                        onSignOut = { showSignOutDialog = true },
+                        onSignOut = { signOutStep = SignOutStep.CHOOSE },
                     )
             }
             Feedback(state)
         }
     }
 
-    if (showSignOutDialog) {
-        AlertDialog(
-            onDismissRequest = { showSignOutDialog = false },
-            title = { Text(stringResource(R.string.profile_sign_out_title)) },
-            text = { Text(stringResource(R.string.profile_sign_out_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showSignOutDialog = false
-                        viewModel.signOut()
-                    },
-                ) {
-                    Text(stringResource(R.string.profile_sign_out_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSignOutDialog = false }) {
-                    Text(stringResource(R.string.profile_cancel))
-                }
-            },
-        )
+    when (signOutStep) {
+        SignOutStep.NONE -> Unit
+        SignOutStep.CHOOSE ->
+            SignOutChoiceDialog(
+                onKeep = {
+                    signOutStep = SignOutStep.NONE
+                    viewModel.signOut(keepData = true)
+                },
+                onErase = { signOutStep = SignOutStep.CONFIRM_ERASE },
+                onCancel = { signOutStep = SignOutStep.NONE },
+            )
+        SignOutStep.CONFIRM_ERASE ->
+            EraseConfirmationDialog(
+                onConfirm = {
+                    signOutStep = SignOutStep.NONE
+                    viewModel.signOut(keepData = false)
+                },
+                onCancel = { signOutStep = SignOutStep.NONE },
+            )
     }
 }
 
+/** Passos do diálogo de saída: nada é alterado antes do último botão de cada caminho. */
+private enum class SignOutStep {
+    NONE,
+    CHOOSE,
+    CONFIRM_ERASE,
+}
+
 @Composable
-private fun SignedOutContent(
-    state: ProfileUiState,
-    viewModel: ProfileViewModel,
+private fun SignOutChoiceDialog(
+    onKeep: () -> Unit,
+    onErase: () -> Unit,
+    onCancel: () -> Unit,
 ) {
-    Text(
-        text = stringResource(R.string.profile_sign_in_title),
-        style = MaterialTheme.typography.headlineSmall,
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.profile_sign_out_title)) },
+        text = { Text(stringResource(R.string.profile_sign_out_message)) },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = onKeep) {
+                    Text(stringResource(R.string.profile_sign_out_keep))
+                }
+                TextButton(
+                    onClick = onErase,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text(stringResource(R.string.profile_sign_out_erase))
+                }
+                TextButton(onClick = onCancel) {
+                    Text(stringResource(R.string.profile_cancel))
+                }
+            }
+        },
     )
+}
+
+@Composable
+private fun EraseConfirmationDialog(
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.profile_erase_title)) },
+        text = { Text(stringResource(R.string.profile_erase_message)) },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(R.string.profile_erase_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.profile_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun GuestContent(onSignIn: () -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Text(
+            text = stringResource(R.string.profile_guest_badge),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+    }
     Text(
-        text = stringResource(R.string.profile_sign_in_description),
+        text = stringResource(R.string.profile_guest_description),
         style = MaterialTheme.typography.bodyMedium,
     )
-    OutlinedTextField(
-        value = state.email,
-        onValueChange = viewModel::onEmailChange,
-        label = { Text(stringResource(R.string.profile_email)) },
-        singleLine = true,
-        enabled = !state.isSubmitting,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    OutlinedTextField(
-        value = state.password,
-        onValueChange = viewModel::onPasswordChange,
-        label = { Text(stringResource(R.string.profile_password)) },
-        singleLine = true,
-        enabled = !state.isSubmitting,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { viewModel.signIn() }),
-        modifier = Modifier.fillMaxWidth(),
-    )
     Button(
-        onClick = viewModel::signIn,
-        enabled = !state.isSubmitting,
+        onClick = onSignIn,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        if (state.isSubmitting) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-        } else {
-            Text(stringResource(R.string.profile_sign_in))
-        }
+        Text(stringResource(R.string.profile_guest_sign_in))
     }
-    OutlinedButton(
-        onClick = viewModel::signUp,
-        enabled = !state.isSubmitting,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(stringResource(R.string.profile_sign_up))
-    }
-    Text(
-        text = stringResource(R.string.profile_local_only),
-        style = MaterialTheme.typography.bodySmall,
-    )
 }
 
 @Composable
@@ -206,7 +235,7 @@ private fun SignedInContent(
     }
     OutlinedButton(
         onClick = onSignOut,
-        enabled = !state.isSubmitting,
+        enabled = !state.isSubmitting && !state.isSyncing,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(stringResource(R.string.profile_sign_out))

@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -23,6 +24,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.ExtractedReceiptData
+import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
 import com.oncheck.app.ui.screens.family.FamilyScreen
 import com.oncheck.app.ui.screens.history.HistoryScreen
@@ -31,14 +33,34 @@ import com.oncheck.app.ui.screens.profile.ProfileScreen
 import com.oncheck.app.ui.screens.review.ExpenseEditScreen
 import com.oncheck.app.ui.screens.review.ReviewExpenseScreen
 import com.oncheck.app.ui.screens.scanner.ScannerScreen
+import com.oncheck.app.ui.screens.signin.SignInScreen
+import com.oncheck.app.ui.screens.welcome.WelcomeScreen
 
 private const val RECEIPT_DATA_KEY = "extracted_receipt"
 private const val DELETED_EXPENSE_ID_KEY = "deleted_expense_id"
 
 @Composable
-fun OnCheckNavGraph() {
+fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
+    val start by appStartViewModel.start.collectAsStateWithLifecycle()
+    // A splash cobre a tela enquanto a sessão carrega; o NavHost só nasce com a primeira tela decidida.
+    val appStart = (start as? UiState.Success)?.data ?: return
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = MainRoute) {
+    NavHost(
+        navController = navController,
+        startDestination = if (appStart == AppStart.Welcome) WelcomeRoute else MainRoute,
+    ) {
+        composable<WelcomeRoute> {
+            WelcomeScreen(
+                onSignIn = { navController.navigate(SignInRoute) },
+                onGuestReady = { navController.enterMain() },
+            )
+        }
+        composable<SignInRoute> {
+            SignInScreen(
+                onBack = { navController.popBackStack() },
+                onSignedIn = { navController.enterMain() },
+            )
+        }
         composable<MainRoute> { backStackEntry ->
             val deletedExpenseId by
                 backStackEntry.savedStateHandle
@@ -48,6 +70,7 @@ fun OnCheckNavGraph() {
                 onScan = { navController.navigate(ScannerRoute) },
                 onAddManually = { navController.navigate(ReviewRoute) },
                 onHistory = { navController.navigate(HistoryRoute) },
+                onSignIn = { navController.navigate(SignInRoute) },
                 onExpenseClick = { id -> navController.navigate(ExpenseDetailRoute(id)) },
                 deletedExpenseId = deletedExpenseId,
                 onUndoConsumed = { backStackEntry.savedStateHandle[DELETED_EXPENSE_ID_KEY] = null },
@@ -114,12 +137,26 @@ fun OnCheckNavGraph() {
     }
 }
 
+/**
+ * Entra no app depois do Bem-vindo ou de um login. Se a Home já está na pilha (login aberto pelo
+ * Perfil), só volta para ela; senão abre a Home e tira o Bem-vindo da pilha, para o voltar do
+ * sistema não retornar a ele.
+ */
+private fun NavController.enterMain() {
+    if (popBackStack<MainRoute>(inclusive = false)) return
+    navigate(MainRoute) {
+        popUpTo<WelcomeRoute> { inclusive = true }
+        launchSingleTop = true
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainScreen(
     onScan: () -> Unit,
     onAddManually: () -> Unit,
     onHistory: () -> Unit,
+    onSignIn: () -> Unit,
     onExpenseClick: (String) -> Unit,
     deletedExpenseId: String?,
     onUndoConsumed: () -> Unit,
@@ -174,7 +211,7 @@ private fun MainScreen(
                 )
             }
             composable<FamilyRoute> { FamilyScreen() }
-            composable<ProfileRoute> { ProfileScreen() }
+            composable<ProfileRoute> { ProfileScreen(onSignIn = onSignIn) }
         }
     }
 }

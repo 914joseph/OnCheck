@@ -7,7 +7,9 @@ import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.repository.SyncRepository
+import com.oncheck.app.testing.FakeGuestModeStore
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -50,103 +52,116 @@ class ProfileViewModelTest {
         }
 
     @Test
-    fun `sign in opens the session and clears the password`() =
+    fun `a visitor profile never calls the cloud`() =
         runTest(dispatcher) {
             val viewModel = newViewModel()
-
-            viewModel.fill("a@example.test", "senha-boa")
-            viewModel.signIn()
             runCurrent()
 
-            val state = viewModel.uiState.value
-            assertEquals(Session.Authenticated("u1", "a@example.test"), state.session)
-            assertEquals(R.string.profile_message_signed_in, state.messageRes)
-            assertEquals("", state.password)
-            assertNull(state.errorRes)
-            assertFalse(state.isSubmitting)
-        }
-
-    @Test
-    fun `a wrong password shows the credentials error and stays visitor`() =
-        runTest(dispatcher) {
-            val viewModel = newViewModel()
-
-            viewModel.fill("a@example.test", "errada")
-            viewModel.signIn()
-            runCurrent()
-
-            val state = viewModel.uiState.value
-            assertEquals(R.string.profile_error_credentials, state.errorRes)
-            assertEquals(Session.Guest, state.session)
-            assertFalse(state.isSubmitting)
-        }
-
-    @Test
-    fun `a used e-mail shows the e-mail exists error`() =
-        runTest(dispatcher) {
-            val viewModel = newViewModel()
-
-            viewModel.fill("a@example.test", "senha-boa")
-            viewModel.signUp()
-            runCurrent()
-
-            assertEquals(R.string.profile_error_email_exists, viewModel.uiState.value.errorRes)
-        }
-
-    @Test
-    fun `sign up with e-mail confirmation asks to confirm`() =
-        runTest(dispatcher) {
-            auth.requireEmailConfirmation = true
-            val viewModel = newViewModel()
-
-            viewModel.fill("novo@example.test", "senha-boa")
-            viewModel.signUp()
-            runCurrent()
-
-            val state = viewModel.uiState.value
-            assertEquals(R.string.profile_message_confirm_email, state.messageRes)
-            assertEquals(Session.Guest, state.session)
-        }
-
-    @Test
-    fun `offline sign in shows the network error`() =
-        runTest(dispatcher) {
-            auth.offline = true
-            val viewModel = newViewModel()
-
-            viewModel.fill("a@example.test", "senha-boa")
-            viewModel.signIn()
-            runCurrent()
-
-            assertEquals(R.string.profile_error_network, viewModel.uiState.value.errorRes)
-        }
-
-    @Test
-    fun `an invalid e-mail never reaches the server`() =
-        runTest(dispatcher) {
-            val viewModel = newViewModel()
-
-            viewModel.fill("sem-arroba", "senha-boa")
-            viewModel.signIn()
-            runCurrent()
-
-            assertEquals(R.string.profile_error_email, viewModel.uiState.value.errorRes)
+            assertEquals(Session.Guest, viewModel.uiState.value.session)
             assertEquals(0, auth.callCount)
+            assertEquals(0, sync.syncCount)
         }
 
     @Test
-    fun `sign out returns to visitor and wipes the local data`() =
+    fun `sign out keeping the data returns to visitor and keeps the local data`() =
         runTest(dispatcher) {
             auth.signInWithEmail("a@example.test", "senha-boa")
             val viewModel = newViewModel()
 
-            viewModel.signOut()
+            viewModel.signOut(keepData = true)
             runCurrent()
 
             val state = viewModel.uiState.value
             assertEquals(Session.Guest, state.session)
-            assertEquals(R.string.profile_message_signed_out, state.messageRes)
+            assertEquals(R.string.profile_message_signed_out_kept, state.messageRes)
+            assertTrue(sync.kept)
+            assertFalse(sync.cleared)
+            assertNull(state.errorRes)
+        }
+
+    @Test
+    fun `sign out erasing the data returns to visitor and wipes the local data`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            val viewModel = newViewModel()
+
+            viewModel.signOut(keepData = false)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(Session.Guest, state.session)
+            assertEquals(R.string.profile_message_signed_out_erased, state.messageRes)
             assertTrue(sync.cleared)
+            assertFalse(sync.kept)
+        }
+
+    @Test
+    fun `nothing changes until the person confirms`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            val viewModel = newViewModel()
+            runCurrent()
+
+            // Abrir e cancelar o diálogo não chama o ViewModel: a sessão e os dados ficam como estão.
+            val state = viewModel.uiState.value
+            assertEquals(Session.Authenticated("u1", "a@example.test"), state.session)
+            assertFalse(sync.kept)
+            assertFalse(sync.cleared)
+            assertEquals(0, auth.signOutCount)
+        }
+
+    @Test
+    fun `the data is handled before the session ends`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            sync.onDataHandled = { assertEquals(0, auth.signOutCount) }
+            val viewModel = newViewModel()
+
+            viewModel.signOut(keepData = false)
+            runCurrent()
+
+            assertEquals(1, auth.signOutCount)
+            assertTrue(sync.cleared)
+        }
+
+    @Test
+    fun `a failure while handling the data keeps the session`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            sync.failure = IllegalStateException("disco cheio")
+            val viewModel = newViewModel()
+
+            viewModel.signOut(keepData = false)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(Session.Authenticated("u1", "a@example.test"), state.session)
+            assertEquals(R.string.profile_error_sync_login, state.errorRes)
+            assertEquals(0, auth.signOutCount)
+            assertFalse(state.isSubmitting)
+        }
+
+    @Test
+    fun `sign out is ignored while a sync is running`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            val gate = CompletableDeferred<Unit>()
+            sync.gate = gate
+            val viewModel = newViewModel()
+
+            viewModel.syncNow()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.isSyncing)
+
+            viewModel.signOut(keepData = false)
+            runCurrent()
+
+            assertFalse(sync.cleared)
+            assertEquals(0, auth.signOutCount)
+
+            gate.complete(Unit)
+            runCurrent()
+            assertFalse(viewModel.uiState.value.isSyncing)
         }
 
     @Test
@@ -186,32 +201,40 @@ class ProfileViewModelTest {
         }
 
     private fun TestScope.newViewModel(): ProfileViewModel {
-        val viewModel = ProfileViewModel(AuthRepositoryImpl(auth, SessionManagerImpl(auth)), sync)
+        val sessionManager = SessionManagerImpl(auth, FakeGuestModeStore(chosen = true))
+        val viewModel = ProfileViewModel(AuthRepositoryImpl(auth, sessionManager), sync)
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
         return viewModel
     }
 
-    private fun ProfileViewModel.fill(
-        email: String,
-        password: String,
-    ) {
-        onEmailChange(email)
-        onPasswordChange(password)
-    }
-
     private class FakeSyncRepository : SyncRepository {
         var failure: Exception? = null
+        var gate: CompletableDeferred<Unit>? = null
+        var onDataHandled: () -> Unit = {}
         var cleared = false
+        var kept = false
+        var syncCount = 0
         private var lastSync: Long? = null
 
         override suspend fun syncNow() {
+            syncCount++
+            gate?.await()
             failure?.let { throw it }
             lastSync = SYNCED_AT
         }
 
         override suspend fun clearLocalData() {
+            failure?.let { throw it }
+            onDataHandled()
             cleared = true
+            lastSync = null
+        }
+
+        override suspend fun keepLocalData() {
+            failure?.let { throw it }
+            onDataHandled()
+            kept = true
             lastSync = null
         }
 

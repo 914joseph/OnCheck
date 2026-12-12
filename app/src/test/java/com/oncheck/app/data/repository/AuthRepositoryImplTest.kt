@@ -4,6 +4,7 @@ import com.oncheck.app.data.remote.SessionManagerImpl
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
+import com.oncheck.app.testing.FakeGuestModeStore
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -14,7 +15,7 @@ import org.junit.Test
 
 class AuthRepositoryImplTest {
     private val auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa", id = "u1") }
-    private val repository = AuthRepositoryImpl(auth, SessionManagerImpl(auth))
+    private val repository = AuthRepositoryImpl(auth, SessionManagerImpl(auth, FakeGuestModeStore(chosen = true)))
 
     @Test
     fun `sign in opens the session`() =

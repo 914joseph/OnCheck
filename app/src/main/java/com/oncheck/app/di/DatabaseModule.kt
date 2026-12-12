@@ -7,12 +7,14 @@ import com.oncheck.app.data.local.CategoryDao
 import com.oncheck.app.data.local.ContentResolverCsvWriter
 import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ExpenseItemDao
+import com.oncheck.app.data.local.GuestModePreferences
 import com.oncheck.app.data.repository.AuthRepositoryImpl
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
 import com.oncheck.app.data.repository.SyncRepositoryImpl
 import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.domain.repository.GuestModeStore
 import com.oncheck.app.domain.repository.SyncRepository
 import dagger.Binds
 import dagger.Module
@@ -40,6 +42,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindSyncRepository(implementation: SyncRepositoryImpl): SyncRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindGuestModeStore(implementation: GuestModePreferences): GuestModeStore
 }
 
 @Module
