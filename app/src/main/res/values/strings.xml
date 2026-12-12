@@ -94,6 +94,8 @@
     <string name="profile_error_email_exists">Este e-mail já está cadastrado.</string>
     <string name="profile_error_weak_password">O servidor recusou a senha por ser fraca. Escolha outra, mais difícil de adivinhar.</string>
     <string name="profile_error_email_not_confirmed">Confirme o e-mail antes de entrar.</string>
+    <string name="profile_error_email_rejected">O servidor não aceitou este e-mail. Confira o endereço.</string>
+    <string name="profile_error_email_not_authorized">O servidor não pode enviar o e-mail de confirmação para este endereço.</string>
     <string name="profile_error_rate_limit">Muitas tentativas. Aguarde um pouco e tente de novo.</string>
     <string name="profile_error_signup_disabled">O cadastro está desabilitado no servidor.</string>
     <string name="profile_error_network">Sem conexão. Verifique a internet e tente de novo.</string>

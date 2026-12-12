@@ -8,6 +8,8 @@ enum class RemoteError(
     EMAIL_ALREADY_USED("Este e-mail já está cadastrado."),
     WEAK_PASSWORD("A senha é muito fraca. Use uma senha mais forte."),
     EMAIL_NOT_CONFIRMED("Confirme seu e-mail antes de entrar."),
+    INVALID_EMAIL("O servidor não aceitou este e-mail. Confira o endereço."),
+    EMAIL_NOT_AUTHORIZED("O servidor não pode enviar e-mail para este endereço."),
     RATE_LIMITED("Muitas tentativas. Aguarde um pouco e tente de novo."),
     SIGNUP_DISABLED("O cadastro de novas contas está desativado no momento."),
     SESSION_EXPIRED("Sua sessão expirou. Entre novamente."),
