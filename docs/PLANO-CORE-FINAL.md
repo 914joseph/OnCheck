@@ -128,6 +128,11 @@ npx --yes supabase@3.5.0 db push
 npx --yes supabase@3.5.0 migration list
 ```
 
+**Status em 12/12/2026:** schema aplicado, **Confirm email** desligado e cadastro, login, sync,
+RLS e saída testados no APK 0.2.0 no emulador. O workflow de keep-alive ainda não tem os secrets
+`SUPABASE_URL`/`SUPABASE_ANON_KEY`; o projeto não deve ficar sem uso por mais de uma semana
+durante a avaliação.
+
 - O `link` pede a senha do banco. Ela não deve ser colada no chat nem no repositório.
 - No painel do Supabase, em **Authentication > Providers > Email**, desligar **Confirm email**
   para a demo. Sem isso, o cadastro cria o usuário mas não abre sessão.
