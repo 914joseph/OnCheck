@@ -235,8 +235,9 @@ Uma issue por tarefa, nesta ordem. Ao fim de cada uma, rode a verificação dela
   ViewModel, cobrindo sucesso, erro e offline.
 - **Arquivos:** criar em `app/src/test/java/com/oncheck/app/testing/`: `FakeRemote.kt` (base com
   `offline` e `failNextWith`), `FakeRemoteAuthDataSource.kt`, `FakeRemoteDataSource.kt`,
-  `FakeRemoteStorageDataSource.kt`; testes `FakeRemoteDataSourcesTest.kt`,
-  `AuthRepositoryImplTest.kt`, `SyncRepositoryImplTest.kt`, `ProfileViewModelTest.kt`.
+  `FakeRemoteStorageDataSource.kt`; testes `testing/FakeRemoteDataSourcesTest.kt`,
+  `data/remote/SessionManagerImplTest.kt`, `data/repository/AuthRepositoryImplTest.kt`,
+  `data/repository/SyncRepositoryImplTest.kt` e `ui/screens/profile/ProfileViewModelTest.kt`.
 - **Como:**
   1. A base `FakeRemote` guarda `offline: Boolean` (toda chamada lança
      `RemoteException(NETWORK)`) e `failNextWith(error)` (só a próxima chamada falha) e registra o

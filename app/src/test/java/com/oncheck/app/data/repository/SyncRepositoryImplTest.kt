@@ -1,0 +1,211 @@
+package com.oncheck.app.data.repository
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.oncheck.app.data.local.AppDatabase
+import com.oncheck.app.data.local.ExpenseEntity
+import com.oncheck.app.data.local.ReceiptPhotoStore
+import com.oncheck.app.data.local.SyncPreferences
+import com.oncheck.app.data.local.SyncStatus
+import com.oncheck.app.data.remote.SessionManagerImpl
+import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.remote.RemoteCategory
+import com.oncheck.app.domain.remote.RemoteError
+import com.oncheck.app.domain.remote.RemoteException
+import com.oncheck.app.domain.remote.RemoteExpense
+import com.oncheck.app.testing.FakeRemoteAuthDataSource
+import com.oncheck.app.testing.FakeRemoteDataSource
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class SyncRepositoryImplTest {
+    private lateinit var database: AppDatabase
+    private lateinit var preferences: SyncPreferences
+    private lateinit var remote: FakeRemoteDataSource
+    private lateinit var auth: FakeRemoteAuthDataSource
+    private lateinit var repository: SyncRepositoryImpl
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        database =
+            Room
+                .inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+                .addCallback(AppDatabase.CALLBACK)
+                .allowMainThreadQueries()
+                .build()
+        preferences = SyncPreferences(context)
+        remote = FakeRemoteDataSource(visibleOwnerId = USER_ID)
+        auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa", id = USER_ID) }
+        repository =
+            SyncRepositoryImpl(
+                remote = remote,
+                sessionManager = SessionManagerImpl(auth),
+                database = database,
+                expenseDao = database.expenseDao(),
+                categoryDao = database.categoryDao(),
+                preferences = preferences,
+                receiptPhotoStore = ReceiptPhotoStore(context),
+            )
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun `sync pushes the pending expense and the categories`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(localExpense("e1"))
+
+            repository.syncNow()
+
+            assertEquals(listOf("e1"), remote.expenses.map { it.id })
+            assertEquals(USER_ID, remote.expenses.single().ownerId)
+            assertTrue(remote.categories.any { it.id == ExpenseCategory.ALIMENTACAO.id })
+            val local = checkNotNull(database.expenseDao().findById("e1"))
+            assertEquals(SyncStatus.SYNCED, local.syncStatus)
+            assertEquals(USER_ID, local.ownerId)
+            assertNotNull(repository.lastSyncAt())
+        }
+
+    @Test
+    fun `sync brings the remote expense and category to the device`() =
+        runBlocking {
+            signIn()
+            remote.seed(RemoteCategory(ownerId = USER_ID, id = "custom:pets", label = "Pets"))
+            remote.seed(remoteExpense("remote-1", updatedAt = "2026-12-10T10:00:00Z"))
+
+            repository.syncNow()
+
+            val local = checkNotNull(database.expenseDao().findById("remote-1"))
+            assertEquals("Padaria", local.merchantName)
+            assertEquals(SyncStatus.SYNCED, local.syncStatus)
+            assertTrue(database.categoryDao().getAll().any { it.id == "custom:pets" })
+        }
+
+    @Test
+    fun `the remote row only wins when it is newer than the local one`() =
+        runBlocking {
+            signIn()
+            val newer = 1_800_000_000_000L
+            database.expenseDao().insert(localExpense("e1", merchant = "Local", updatedAt = newer, synced = true))
+            remote.seed(remoteExpense("e1", merchant = "Remoto antigo", updatedAt = "2026-01-01T00:00:00Z"))
+
+            repository.syncNow()
+            assertEquals("Local", checkNotNull(database.expenseDao().findById("e1")).merchantName)
+
+            remote.seed(remoteExpense("e1", merchant = "Remoto novo", updatedAt = "2030-01-01T00:00:00Z"))
+            repository.syncNow()
+            assertEquals("Remoto novo", checkNotNull(database.expenseDao().findById("e1")).merchantName)
+        }
+
+    @Test
+    fun `sync without a session fails before touching the server`() =
+        runBlocking {
+            database.expenseDao().insert(localExpense("e1"))
+
+            try {
+                repository.syncNow()
+                fail("esperava IllegalStateException")
+            } catch (e: IllegalStateException) {
+                assertEquals("Entre na sua conta para sincronizar.", e.message)
+            }
+
+            assertEquals(0, remote.callCount)
+            assertNull(repository.lastSyncAt())
+        }
+
+    @Test
+    fun `offline sync fails and keeps the expense pending`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(localExpense("e1"))
+            remote.offline = true
+
+            assertFailsWith(RemoteError.NETWORK) { repository.syncNow() }
+
+            assertEquals(SyncStatus.LOCAL, checkNotNull(database.expenseDao().findById("e1")).syncStatus)
+            assertNull(repository.lastSyncAt())
+            assertTrue(remote.expenses.isEmpty())
+        }
+
+    @Test
+    fun `a server error fails the sync and a retry succeeds`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(localExpense("e1"))
+            remote.failNextWith(RemoteError.SERVER_UNAVAILABLE)
+
+            assertFailsWith(RemoteError.SERVER_UNAVAILABLE) { repository.syncNow() }
+            assertEquals(SyncStatus.LOCAL, checkNotNull(database.expenseDao().findById("e1")).syncStatus)
+
+            repository.syncNow()
+
+            assertEquals(SyncStatus.SYNCED, checkNotNull(database.expenseDao().findById("e1")).syncStatus)
+            assertNotNull(repository.lastSyncAt())
+        }
+
+    private suspend fun signIn() = auth.signInWithEmail("a@example.test", "senha-boa")
+
+    private fun localExpense(
+        id: String,
+        merchant: String = "Mercado",
+        updatedAt: Long = 1_700_000_000_000L,
+        synced: Boolean = false,
+    ) = ExpenseEntity(
+        id = id,
+        merchantName = merchant,
+        amountCents = 1_000,
+        date = 1_700_000_000_000L,
+        categoryId = ExpenseCategory.ALIMENTACAO.id,
+        notes = null,
+        createdAt = updatedAt,
+        updatedAt = updatedAt,
+        syncStatus = if (synced) SyncStatus.SYNCED else SyncStatus.LOCAL,
+    )
+
+    private fun remoteExpense(
+        id: String,
+        merchant: String = "Padaria",
+        updatedAt: String,
+    ) = RemoteExpense(
+        id = id,
+        ownerId = USER_ID,
+        merchantName = merchant,
+        amountCents = 500,
+        date = "2026-12-01T12:00:00Z",
+        categoryId = ExpenseCategory.ALIMENTACAO.id,
+        createdAt = "2026-12-01T12:00:00Z",
+        updatedAt = updatedAt,
+    )
+
+    private suspend fun assertFailsWith(
+        expected: RemoteError,
+        block: suspend () -> Unit,
+    ) {
+        try {
+            block()
+            fail("esperava RemoteException($expected)")
+        } catch (e: RemoteException) {
+            assertEquals(expected, e.error)
+        }
+    }
+
+    private companion object {
+        const val USER_ID = "user-1"
+    }
+}

@@ -1,0 +1,214 @@
+package com.oncheck.app.testing
+
+import com.oncheck.app.domain.remote.RemoteAuthStatus
+import com.oncheck.app.domain.remote.RemoteCategory
+import com.oncheck.app.domain.remote.RemoteCategoryWrite
+import com.oncheck.app.domain.remote.RemoteError
+import com.oncheck.app.domain.remote.RemoteException
+import com.oncheck.app.domain.remote.RemoteExpenseWrite
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+/** Garante que os fakes se comportam como o contrato das interfaces diz: sucesso, erro e offline. */
+class FakeRemoteDataSourcesTest {
+    // ---- auth ----
+
+    @Test
+    fun `auth fake signs in with the right password`() =
+        runBlocking {
+            val auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa", id = "u1") }
+
+            auth.signInWithEmail("A@example.test ", "senha-boa")
+
+            assertEquals("u1", auth.currentUser()?.id)
+            assertTrue(auth.status.first() is RemoteAuthStatus.Authenticated)
+        }
+
+    @Test
+    fun `auth fake rejects a wrong password and an unknown account`() =
+        runBlocking {
+            val auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa") }
+
+            assertFailsWith(RemoteError.INVALID_CREDENTIALS) { auth.signInWithEmail("a@example.test", "errada") }
+            assertFailsWith(RemoteError.INVALID_CREDENTIALS) { auth.signInWithEmail("x@example.test", "senha-boa") }
+            assertNull(auth.currentUser())
+        }
+
+    @Test
+    fun `auth fake sign up covers duplicate, weak password and e-mail confirmation`() =
+        runBlocking {
+            val auth = FakeRemoteAuthDataSource()
+
+            auth.signUpWithEmail("novo@example.test", "senha-boa")
+            assertNotNull(auth.currentUser())
+
+            assertFailsWith(RemoteError.EMAIL_ALREADY_USED) { auth.signUpWithEmail("novo@example.test", "senha-boa") }
+            assertFailsWith(RemoteError.WEAK_PASSWORD) { auth.signUpWithEmail("outro@example.test", "123") }
+
+            val withConfirmation = FakeRemoteAuthDataSource(requireEmailConfirmation = true)
+            withConfirmation.signUpWithEmail("c@example.test", "senha-boa")
+            assertNull(withConfirmation.currentUser())
+        }
+
+    @Test
+    fun `auth fake refresh needs a session`() =
+        runBlocking {
+            val auth = FakeRemoteAuthDataSource()
+            assertFailsWith(RemoteError.SESSION_EXPIRED) { auth.refreshSession() }
+
+            auth.addAccount("a@example.test", "senha-boa")
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            auth.refreshSession()
+        }
+
+    @Test
+    fun `auth fake offline fails every call except sign out, which always clears the session`() =
+        runBlocking {
+            val auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa") }
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            auth.offline = true
+
+            assertFailsWith(RemoteError.NETWORK) { auth.signInWithEmail("a@example.test", "senha-boa") }
+            assertFailsWith(RemoteError.NETWORK) { auth.signUpWithEmail("b@example.test", "senha-boa") }
+            assertFailsWith(RemoteError.NETWORK) { auth.refreshSession() }
+            auth.signOut()
+
+            assertNull(auth.currentUser())
+            assertEquals(1, auth.signOutCount)
+        }
+
+    @Test
+    fun `auth fake injected failure happens once`() =
+        runBlocking {
+            val auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa") }
+            auth.failNextWith(RemoteError.RATE_LIMITED)
+
+            assertFailsWith(RemoteError.RATE_LIMITED) { auth.signInWithEmail("a@example.test", "senha-boa") }
+            auth.signInWithEmail("a@example.test", "senha-boa")
+
+            assertNotNull(auth.currentUser())
+        }
+
+    // ---- dados ----
+
+    @Test
+    fun `data fake stores and returns categories and expenses`() =
+        runBlocking {
+            val remote = FakeRemoteDataSource()
+
+            remote.upsertCategories(listOf(RemoteCategoryWrite("u1", "ALIMENTACAO", "Alimentação", true)))
+            remote.upsertExpenses(listOf(expenseWrite("e1", "u1")))
+            remote.upsertExpenses(listOf(expenseWrite("e1", "u1").copy(merchantName = "Mercado novo")))
+
+            assertEquals(listOf("ALIMENTACAO"), remote.fetchCategories().map { it.id })
+            assertEquals(listOf("Mercado novo"), remote.fetchExpenses().map { it.merchantName })
+        }
+
+    @Test
+    fun `data fake marks a category as deleted`() =
+        runBlocking {
+            val remote = FakeRemoteDataSource()
+            remote.upsertCategories(listOf(RemoteCategoryWrite("u1", "custom:1", "Pets", false)))
+
+            remote.markCategoryDeleted("u1", "custom:1", "2026-12-12T10:00:00Z")
+
+            assertEquals("2026-12-12T10:00:00Z", remote.fetchCategories().single().deletedAt)
+        }
+
+    @Test
+    fun `data fake hides the rows of other owners like the RLS does`() =
+        runBlocking {
+            val remote = FakeRemoteDataSource(visibleOwnerId = "u1")
+            remote.seed(RemoteCategory(ownerId = "u1", id = "A", label = "A"))
+            remote.seed(RemoteCategory(ownerId = "u2", id = "B", label = "B"))
+
+            assertEquals(listOf("A"), remote.fetchCategories().map { it.id })
+        }
+
+    @Test
+    fun `data fake server error and offline`() =
+        runBlocking {
+            val remote = FakeRemoteDataSource()
+
+            remote.failNextWith(RemoteError.SERVER_UNAVAILABLE)
+            assertFailsWith(RemoteError.SERVER_UNAVAILABLE) { remote.fetchExpenses() }
+            assertTrue(remote.fetchExpenses().isEmpty())
+
+            remote.offline = true
+            assertFailsWith(RemoteError.NETWORK) { remote.fetchCategories() }
+            assertFailsWith(RemoteError.NETWORK) { remote.upsertExpenses(listOf(expenseWrite("e1", "u1"))) }
+            assertTrue(remote.expenses.isEmpty())
+        }
+
+    // ---- storage ----
+
+    @Test
+    fun `storage fake uploads, downloads and deletes`() =
+        runBlocking {
+            val storage = FakeRemoteStorageDataSource()
+
+            storage.upload("receipts", "u1/a.jpg", byteArrayOf(1, 2, 3))
+
+            assertArrayEquals(byteArrayOf(1, 2, 3), storage.download("receipts", "u1/a.jpg"))
+            storage.delete("receipts", listOf("u1/a.jpg"))
+            assertTrue(storage.storedPaths.isEmpty())
+        }
+
+    @Test
+    fun `storage fake rejects an overwrite without upsert and a missing download`() =
+        runBlocking {
+            val storage = FakeRemoteStorageDataSource()
+            storage.upload("receipts", "u1/a.jpg", byteArrayOf(1))
+
+            assertFailsWith(RemoteError.CONFLICT) { storage.upload("receipts", "u1/a.jpg", byteArrayOf(2)) }
+            storage.upload("receipts", "u1/a.jpg", byteArrayOf(2), upsert = true)
+            assertArrayEquals(byteArrayOf(2), storage.download("receipts", "u1/a.jpg"))
+            assertFailsWith(RemoteError.NOT_FOUND) { storage.download("receipts", "u1/outra.jpg") }
+        }
+
+    @Test
+    fun `storage fake offline and server error`() =
+        runBlocking {
+            val storage = FakeRemoteStorageDataSource()
+
+            storage.failNextWith(RemoteError.PERMISSION_DENIED)
+            assertFailsWith(RemoteError.PERMISSION_DENIED) { storage.upload("receipts", "u2/a.jpg", byteArrayOf(1)) }
+
+            storage.offline = true
+            assertFailsWith(RemoteError.NETWORK) { storage.download("receipts", "u1/a.jpg") }
+            assertFailsWith(RemoteError.NETWORK) { storage.delete("receipts", listOf("u1/a.jpg")) }
+            assertEquals(3, storage.callCount)
+        }
+
+    private fun expenseWrite(
+        id: String,
+        ownerId: String,
+    ) = RemoteExpenseWrite(
+        id = id,
+        ownerId = ownerId,
+        merchantName = "Mercado",
+        amountCents = 1_000,
+        date = "2026-12-01T12:00:00Z",
+        categoryId = "ALIMENTACAO",
+        source = "MANUAL",
+    )
+
+    private suspend fun assertFailsWith(
+        expected: RemoteError,
+        block: suspend () -> Unit,
+    ) {
+        try {
+            block()
+            fail("esperava RemoteException($expected)")
+        } catch (e: RemoteException) {
+            assertEquals(expected, e.error)
+        }
+    }
+}

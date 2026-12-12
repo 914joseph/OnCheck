@@ -1,0 +1,48 @@
+package com.oncheck.app.testing
+
+import com.oncheck.app.domain.remote.RemoteError
+import com.oncheck.app.domain.remote.RemoteException
+import com.oncheck.app.domain.remote.RemoteStorageDataSource
+
+/** Buckets em memória. */
+class FakeRemoteStorageDataSource :
+    FakeRemote(),
+    RemoteStorageDataSource {
+    private val files = linkedMapOf<String, ByteArray>()
+
+    /** Caminhos guardados, no formato `bucket/caminho`. */
+    val storedPaths: List<String> get() = files.keys.toList()
+
+    override suspend fun upload(
+        bucket: String,
+        path: String,
+        data: ByteArray,
+        upsert: Boolean,
+    ) {
+        beforeCall()
+        val key = key(bucket, path)
+        if (files.containsKey(key) && !upsert) throw RemoteException(RemoteError.CONFLICT)
+        files[key] = data.copyOf()
+    }
+
+    override suspend fun download(
+        bucket: String,
+        path: String,
+    ): ByteArray {
+        beforeCall()
+        return files[key(bucket, path)]?.copyOf() ?: throw RemoteException(RemoteError.NOT_FOUND)
+    }
+
+    override suspend fun delete(
+        bucket: String,
+        paths: List<String>,
+    ) {
+        beforeCall()
+        paths.forEach { files.remove(key(bucket, it)) }
+    }
+
+    private fun key(
+        bucket: String,
+        path: String,
+    ) = "$bucket/$path"
+}
