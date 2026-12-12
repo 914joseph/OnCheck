@@ -1,0 +1,58 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # A cada 3 dias, às 03:00 UTC (meia-noite em Brasília).
+    - cron: '0 3 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Conferir secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Configure os secrets SUPABASE_URL e SUPABASE_ANON_KEY."
+            exit 1
+          fi
+
+      - name: Ping Supabase API
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          health=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" \
+            --max-time 30 \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/auth/v1/health")
+          echo "Auth health: HTTP $health"
+
+          # A consulta chega ao PostgREST e ao Postgres mesmo sem permissão; 401/403 é
+          # a resposta esperada para o papel anônimo e conta como atividade do projeto.
+          rest=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" \
+            --max-time 30 \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/profiles?select=id&limit=1")
+          echo "PostgREST: HTTP $rest"
+
+          if [ "$health" -ne 200 ]; then
+            echo "::error::Supabase Auth respondeu HTTP $health."
+            exit 1
+          fi
+
+          case "$rest" in
+            200|401|403) ;;
+            *)
+              echo "::error::Supabase REST respondeu HTTP $rest."
+              exit 1
+              ;;
+          esac
