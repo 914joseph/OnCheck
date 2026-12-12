@@ -174,7 +174,7 @@
     <string name="review_item_invalid_unit_price">Informe um valor unitário maior que zero.</string>
     <string name="review_confirm">Confirmar e salvar</string>
     <string name="review_check_field">Confira este campo</string>
-    <string name="review_offline_banner">Sem internet: os campos foram lidos da foto. Confira antes de salvar.</string>
+    <string name="review_local_fallback_banner">A IA não conseguiu analisar. Os campos foram lidos da foto; confira antes de salvar.</string>
     <string name="review_show_recognized_text">Ver texto reconhecido</string>
     <string name="review_hide_recognized_text">Ocultar texto reconhecido</string>
     <string name="review_receipt_image_description">Foto do recibo</string>
@@ -207,7 +207,7 @@
     <string name="scanner_mode_image_and_text">Modo: imagem + texto</string>
     <string name="scanner_mode_image_only">Modo: somente imagem</string>
     <string name="scanner_mode_text_only">Modo: somente texto</string>
-    <string name="scanner_offline_analysis_failed">Sem internet, e não foi possível ler a nota. Conecte-se ou preencha manualmente.</string>
+    <string name="scanner_local_analysis_failed">Não foi possível ler a nota automaticamente. Tente outra foto ou preencha os dados manualmente.</string>
     <string name="scanner_fill_manually">Preencher manualmente</string>
     <string name="scanner_select_image">Selecionar imagem</string>
     <string name="scanner_open_camera">Abrir câmera</string>

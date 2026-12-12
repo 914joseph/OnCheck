@@ -107,16 +107,18 @@ em `GeminiReceiptAnalyzer`. `ReceiptAnalysisCoordinator` só cai no parser offli
   `docs/evidencias/app-check-release.md` com data, aparelho, versão e prints (sem dados
   pessoais).
 - **Como, a pessoa, antes do ZCode:**
-  1. Tenha uma conta de desenvolvedor no Google Play Console e crie o app com o pacote
-     `com.oncheck.app`, mesmo sem publicar.
+  1. Tenha uma conta de desenvolvedor verificada no Google Play Console (a verificação de
+     identidade pode levar dias) e crie o app com o pacote `com.oncheck.app`, mesmo sem publicar.
   2. Em **Release > App integrity > Play Integrity API**, vincule o projeto do Google Cloud que
      é o mesmo do Firebase.
   3. No Firebase, em **Security > App Check > Apps**, registre o app Android com o SHA-256 do
      certificado de release.
-  4. Nas configurações avançadas do app, marque distribuição exclusiva fora da Play Store,
-     `PLAY_RECOGNIZED` não exigido, `LICENSED` não exigido e integridade do aparelho no nível
-     Device integrity.
-  5. Confirme que o Firebase AI Logic está com App Check **Enforced**.
+  4. Nas configurações avançadas do app, na mesma aba, deixe `PLAY_RECOGNIZED` não exigido,
+     `LICENSED` não exigido e integridade do aparelho no nível Device integrity. É a combinação
+     que a documentação recomenda para distribuição exclusiva fora da Play Store; não existe um
+     botão com esse nome.
+  5. Em **Security > App Check > APIs**, confirme que o Firebase AI Logic está com App Check
+     **Enforced**. A imposição é automática desde 2026-11-02.
 - **Como, o ZCode:**
   1. Gere um APK de release assinado com o keystore de release, sem publicar.
   2. Instale em pelo menos dois celulares Android reais com Google Play Services, usando

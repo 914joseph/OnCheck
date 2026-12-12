@@ -20,6 +20,14 @@ class ReceiptValidatorTest {
     }
 
     @Test
+    fun `keeps high confidence when OCR writes a space after the decimal comma`() {
+        val result = validate(ocr = recognized("TOTAL R$ 20, 97", "A", "B", "C"))
+
+        assertEquals(emptyList<ExtractionWarning>(), result.warnings)
+        assertEquals(FieldConfidence.ALTA, result.confidence.amount)
+    }
+
+    @Test
     fun `lowers amount confidence when amount is absent from OCR`() {
         val result = validate(ocr = recognized("TOTAL R$ 25,00", "A", "B", "C"))
 

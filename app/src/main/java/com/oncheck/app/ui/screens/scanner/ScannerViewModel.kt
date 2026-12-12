@@ -12,8 +12,7 @@ import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.model.ReceiptError
 import com.oncheck.app.domain.receipt.AnalysisStep
-import com.oncheck.app.domain.receipt.ExtractionMode
-import com.oncheck.app.domain.receipt.OfflineReceiptAnalysisException
+import com.oncheck.app.domain.receipt.LocalReceiptAnalysisException
 import com.oncheck.app.domain.receipt.ReceiptAnalysisCoordinator
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.ui.common.UiState
@@ -61,12 +60,7 @@ class ScannerViewModel
             val extractionMode = debugExtractionMode.current
             viewModelScope.launch {
                 _uiState.value = UiState.Loading
-                _analysisStep.value =
-                    if (extractionMode == ExtractionMode.IMAGE_ONLY) {
-                        AnalysisStep.INTERPRETING
-                    } else {
-                        AnalysisStep.READING_TEXT
-                    }
+                _analysisStep.value = AnalysisStep.READING_TEXT
                 try {
                     val categories =
                         repository
@@ -110,8 +104,8 @@ class ScannerViewModel
         }
 
         private fun Throwable.toReceiptErrorMessage(): String =
-            if (this is OfflineReceiptAnalysisException) {
-                context.getString(R.string.scanner_offline_analysis_failed)
+            if (this is LocalReceiptAnalysisException) {
+                context.getString(R.string.scanner_local_analysis_failed)
             } else {
                 context.getString(
                     when (toReceiptError()) {

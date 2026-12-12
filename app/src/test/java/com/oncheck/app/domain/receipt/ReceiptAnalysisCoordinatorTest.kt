@@ -11,6 +11,7 @@ import com.oncheck.app.domain.model.ReceiptError
 import com.oncheck.app.domain.repository.ReceiptAnalyzer
 import com.oncheck.app.domain.repository.ReceiptTextRecognizer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -47,9 +48,10 @@ class ReceiptAnalysisCoordinatorTest {
         }
 
     @Test
-    fun `defaults to image-only mode`() =
+    fun `defaults to image-only mode and keeps the recognized text`() =
         runTest {
-            val recognizer = FakeRecognizer(recognized("TOTAL R$ 20,97", "A", "B", "C"))
+            val recognized = recognized("TOTAL R$ 20,97", "A", "B", "C")
+            val recognizer = FakeRecognizer(recognized)
             val analyzer = FakeReceiptAnalyzer(Result.success(receipt()))
             val steps = mutableListOf<AnalysisStep>()
 
@@ -57,10 +59,62 @@ class ReceiptAnalysisCoordinatorTest {
                 coordinator(analyzer, recognizer)
                     .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, onStep = steps::add)
 
-            assertEquals(0, recognizer.calls)
-            assertEquals(listOf(AnalysisStep.INTERPRETING), steps)
+            assertEquals(1, recognizer.calls)
+            assertEquals(listOf(AnalysisStep.READING_TEXT, AnalysisStep.INTERPRETING), steps)
             assertEquals(ExtractionMode.IMAGE_ONLY, analyzer.mode)
-            assertEquals(listOf(ExtractionWarning.OCR_UNAVAILABLE), success(result).warnings)
+            assertNull(analyzer.ocrText)
+            assertEquals(recognized.text, success(result).rawText)
+            assertEquals(emptyList<ExtractionWarning>(), success(result).warnings)
+        }
+
+    @Test
+    fun `validates model data against OCR in the default mode`() =
+        runTest {
+            val recognizer = FakeRecognizer(recognized("MERCADO BOM DIA", "RUA DAS FLORES 123", "12/08/2026"))
+
+            val result =
+                coordinator(FakeReceiptAnalyzer(Result.success(receipt())), recognizer)
+                    .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
+
+            assertEquals(listOf(ExtractionWarning.AMOUNT_NOT_IN_TEXT), success(result).warnings)
+        }
+
+    @Test
+    fun `calls the model before OCR finishes in image-only mode`() =
+        runTest {
+            val recognizer = delayedRecognizer()
+            var ocrFinishedWhenModelRan: Boolean? = null
+            val analyzer =
+                FakeReceiptAnalyzer(Result.success(receipt())) {
+                    ocrFinishedWhenModelRan = recognizer.finished
+                }
+
+            val result =
+                coordinator(analyzer, recognizer).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
+
+            assertEquals(false, ocrFinishedWhenModelRan)
+            assertTrue(result.isSuccess)
+            assertEquals(1, recognizer.calls)
+        }
+
+    @Test
+    fun `waits for OCR when the mode sends text`() =
+        runTest {
+            for (mode in listOf(ExtractionMode.IMAGE_AND_TEXT, ExtractionMode.TEXT_ONLY)) {
+                val recognized = recognized("MERCADO", "TOTAL R$ 20,97", "12/08/2026")
+                val recognizer = delayedRecognizer(recognized)
+                var ocrFinishedWhenModelRan: Boolean? = null
+                val analyzer =
+                    FakeReceiptAnalyzer(Result.success(receipt())) {
+                        ocrFinishedWhenModelRan = recognizer.finished
+                    }
+
+                coordinator(analyzer, recognizer)
+                    .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, mode = mode)
+
+                assertEquals("$mode", true, ocrFinishedWhenModelRan)
+                assertEquals("$mode", recognized.text, analyzer.ocrText)
+            }
         }
 
     @Test
@@ -69,14 +123,30 @@ class ReceiptAnalysisCoordinatorTest {
             val analyzer = FakeReceiptAnalyzer(Result.success(receipt()))
             val result =
                 coordinator(analyzer, FakeRecognizer(null))
-                    .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, mode = ExtractionMode.IMAGE_AND_TEXT)
+                    .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
 
             assertEquals(listOf(ExtractionWarning.OCR_UNAVAILABLE), success(result).warnings)
             assertNull(analyzer.ocrText)
         }
 
     @Test
-    fun `falls back to offline parser on network failure`() =
+    fun `continues with model when OCR fails`() =
+        runTest {
+            val recognizer =
+                object : ReceiptTextRecognizer {
+                    override suspend fun recognize(bitmap: Bitmap): RecognizedReceiptText =
+                        throw IllegalStateException("ML Kit indisponível")
+                }
+
+            val result =
+                coordinator(FakeReceiptAnalyzer(Result.success(receipt())), recognizer)
+                    .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
+
+            assertEquals(listOf(ExtractionWarning.OCR_UNAVAILABLE), success(result).warnings)
+        }
+
+    @Test
+    fun `falls back to local parser on network failure`() =
         runTest {
             val analyzer = FakeReceiptAnalyzer(Result.failure(IOException("offline")))
             val recognized =
@@ -87,44 +157,87 @@ class ReceiptAnalysisCoordinatorTest {
                 )
             val result =
                 coordinator(analyzer, FakeRecognizer(recognized))
-                    .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, mode = ExtractionMode.IMAGE_AND_TEXT)
+                    .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
 
-            val offline = success(result)
-            assertEquals("MERCADO BOM DIA", offline.merchantName)
-            assertEquals(2097L, offline.amountCents)
+            val local = success(result)
+            assertEquals("MERCADO BOM DIA", local.merchantName)
+            assertEquals(2097L, local.amountCents)
             assertEquals(
-                listOf(ExtractionWarning.OFFLINE_MODE),
-                offline.warnings,
+                listOf(ExtractionWarning.LOCAL_FALLBACK),
+                local.warnings,
             )
-            assertEquals(ReceiptConfidence(MEDIA, MEDIA, MEDIA, MEDIA), offline.confidence)
+            assertEquals(ReceiptConfidence(MEDIA, MEDIA, MEDIA, MEDIA), local.confidence)
+            assertEquals(recognized.text, local.rawText)
         }
 
     @Test
-    fun `falls back when typed connection error is returned`() =
+    fun `falls back to local parser on any model failure`() =
+        runTest {
+            val analyzer = FakeReceiptAnalyzer(Result.failure(IllegalStateException("app check failed")))
+            val result =
+                coordinator(
+                    analyzer,
+                    FakeRecognizer(recognized("MERCADO", "TOTAL 20,97", "12/08/2026")),
+                ).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
+
+            assertTrue(success(result).warnings.contains(ExtractionWarning.LOCAL_FALLBACK))
+        }
+
+    @Test
+    fun `falls back when typed content error is returned`() =
         runTest {
             val analyzer =
                 FakeReceiptAnalyzer(
-                    Result.failure(ReceiptAnalysisFailure(ReceiptError.SEM_CONEXAO)),
+                    Result.failure(ReceiptAnalysisFailure(ReceiptError.CONTEUDO_BLOQUEADO)),
                 )
             val result =
                 coordinator(
                     analyzer,
                     FakeRecognizer(recognized("MERCADO", "TOTAL 20,97", "12/08/2026")),
-                ).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, mode = ExtractionMode.IMAGE_AND_TEXT)
+                ).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
 
-            assertTrue(success(result).warnings.contains(ExtractionWarning.OFFLINE_MODE))
+            assertTrue(success(result).warnings.contains(ExtractionWarning.LOCAL_FALLBACK))
         }
 
     @Test
-    fun `returns manual entry failure when network is unavailable and OCR has no text`() =
+    fun `falls back locally in every mode`() =
+        runTest {
+            for (mode in ExtractionMode.entries) {
+                val analyzer = FakeReceiptAnalyzer(Result.failure(IllegalStateException("model unavailable")))
+
+                val result =
+                    coordinator(analyzer, FakeRecognizer(recognized("MERCADO", "TOTAL 20,97", "12/08/2026")))
+                        .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, mode = mode)
+
+                val local = success(result)
+                assertEquals("$mode", "MERCADO", local.merchantName)
+                assertEquals("$mode", 2097L, local.amountCents)
+                assertEquals("$mode", listOf(ExtractionWarning.LOCAL_FALLBACK), local.warnings)
+            }
+        }
+
+    @Test
+    fun `returns local entry failure when model fails and OCR has no text`() =
         runTest {
             val result =
                 coordinator(
-                    FakeReceiptAnalyzer(Result.failure(IOException("offline"))),
+                    FakeReceiptAnalyzer(Result.failure(IllegalStateException("model unavailable"))),
                     FakeRecognizer(null),
-                ).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, mode = ExtractionMode.IMAGE_AND_TEXT)
+                ).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
 
-            assertTrue(result.exceptionOrNull() is OfflineReceiptAnalysisException)
+            assertTrue(result.exceptionOrNull() is LocalReceiptAnalysisException)
+        }
+
+    @Test
+    fun `returns local entry failure when OCR has no amount`() =
+        runTest {
+            val result =
+                coordinator(
+                    FakeReceiptAnalyzer(Result.failure(IllegalStateException("model unavailable"))),
+                    FakeRecognizer(recognized("MERCADO BOM DIA", "RUA DAS FLORES", "12/08/2026")),
+                ).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
+
+            assertTrue(result.exceptionOrNull() is LocalReceiptAnalysisException)
         }
 
     @Test
@@ -140,23 +253,81 @@ class ReceiptAnalysisCoordinatorTest {
                 ).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, mode = ExtractionMode.IMAGE_AND_TEXT)
                 throw AssertionError("CancellationException should be propagated")
             } catch (exception: CancellationException) {
-                assertEquals(cancellation, exception)
+                assertTrue(exception.causedBy(cancellation))
             }
         }
 
     @Test
-    fun `does not run OCR in image-only mode`() =
+    fun `propagates cancellation from model`() =
         runTest {
-            val recognizer = FakeRecognizer(null)
-            val analyzer = FakeReceiptAnalyzer(Result.success(receipt()))
+            val cancellation = CancellationException("cancelled")
+            val analyzer =
+                object : ReceiptAnalyzer {
+                    override suspend fun analyzeReceipt(
+                        bitmap: Bitmap,
+                        categories: List<ExpenseCategory>,
+                        ocrText: String?,
+                        mode: ExtractionMode,
+                    ): Result<ExtractedReceiptData> = throw cancellation
+                }
 
-            coordinator(analyzer, recognizer)
-                .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES, ExtractionMode.IMAGE_ONLY)
-
-            assertEquals(0, recognizer.calls)
-            assertEquals(ExtractionMode.IMAGE_ONLY, analyzer.mode)
-            assertNull(analyzer.ocrText)
+            try {
+                coordinator(analyzer, delayedRecognizer())
+                    .analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
+                throw AssertionError("CancellationException should be propagated")
+            } catch (exception: CancellationException) {
+                assertTrue(exception.causedBy(cancellation))
+            }
         }
+
+    @Test
+    fun `cancels a pending model call when OCR is cancelled`() =
+        runTest {
+            val cancellation = CancellationException("cancelled")
+            var modelCallCancelled = false
+            val analyzer =
+                object : ReceiptAnalyzer {
+                    override suspend fun analyzeReceipt(
+                        bitmap: Bitmap,
+                        categories: List<ExpenseCategory>,
+                        ocrText: String?,
+                        mode: ExtractionMode,
+                    ): Result<ExtractedReceiptData> {
+                        try {
+                            delay(10_000)
+                        } catch (exception: CancellationException) {
+                            modelCallCancelled = true
+                            throw exception
+                        }
+                        return Result.success(receipt())
+                    }
+                }
+            val recognizer =
+                object : ReceiptTextRecognizer {
+                    override suspend fun recognize(bitmap: Bitmap): RecognizedReceiptText? {
+                        delay(1_000)
+                        throw cancellation
+                    }
+                }
+
+            try {
+                coordinator(analyzer, recognizer).analyze(bitmap(), ExpenseCategory.DEFAULT_CATEGORIES)
+                throw AssertionError("CancellationException should be propagated")
+            } catch (exception: CancellationException) {
+                assertTrue(exception.causedBy(cancellation))
+            }
+            assertTrue(modelCallCancelled)
+        }
+
+    /** O `await` de um `async` pode reentregar uma cópia da exceção, com a original na causa. */
+    private fun CancellationException.causedBy(expected: CancellationException): Boolean {
+        var current: Throwable? = this
+        while (current != null) {
+            if (current === expected) return true
+            current = current.cause?.takeUnless { it === current }
+        }
+        return false
+    }
 
     private fun coordinator(
         analyzer: ReceiptAnalyzer,
@@ -188,20 +359,30 @@ class ReceiptAnalysisCoordinatorTest {
 
     private fun recognized(vararg lines: String) = RecognizedReceiptText(lines.joinToString("\n"), lines.toList())
 
+    private fun delayedRecognizer(
+        result: RecognizedReceiptText? = recognized("MERCADO", "TOTAL R$ 20,97", "12/08/2026"),
+    ) = FakeRecognizer(result, delayMillis = 1_000)
+
     private class FakeRecognizer(
         private val result: RecognizedReceiptText?,
+        private val delayMillis: Long = 0L,
     ) : ReceiptTextRecognizer {
         var calls = 0
+            private set
+        var finished = false
             private set
 
         override suspend fun recognize(bitmap: Bitmap): RecognizedReceiptText? {
             calls++
+            delay(delayMillis)
+            finished = true
             return result
         }
     }
 
     private class FakeReceiptAnalyzer(
         private val result: Result<ExtractedReceiptData>,
+        private val onCall: () -> Unit = {},
     ) : ReceiptAnalyzer {
         var ocrText: String? = null
             private set
@@ -216,6 +397,7 @@ class ReceiptAnalysisCoordinatorTest {
         ): Result<ExtractedReceiptData> {
             this.ocrText = ocrText
             this.mode = mode
+            onCall()
             return result
         }
     }

@@ -74,7 +74,7 @@ fun ReviewExpenseScreen(
 
     val imagePath = initialReceipt?.imagePath
     val recognizedText = initialReceipt?.rawText
-    val offlineMode = initialReceipt?.warnings?.contains(ExtractionWarning.OFFLINE_MODE) == true
+    val localFallback = initialReceipt?.warnings?.contains(ExtractionWarning.LOCAL_FALLBACK) == true
 
     Scaffold(
         topBar = {
@@ -110,7 +110,7 @@ fun ReviewExpenseScreen(
                             .clickable { imageExpanded = true },
                 )
             }
-            if (offlineMode) {
+            if (localFallback) {
                 Card(
                     colors =
                         CardDefaults.cardColors(
@@ -119,7 +119,7 @@ fun ReviewExpenseScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        stringResource(R.string.review_offline_banner),
+                        stringResource(R.string.review_local_fallback_banner),
                         modifier = Modifier.padding(12.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )

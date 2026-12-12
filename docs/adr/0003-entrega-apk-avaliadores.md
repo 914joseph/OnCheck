@@ -95,6 +95,12 @@ As tarefas M8.11 a M8.13, M8.14 a M8.16 e M8.20 a M8.21 cobrem essa validação.
 Integrity não puder ser usado, reabrir esta decisão e avaliar o proxy no Supabase antes de
 publicar a release.
 
+**Execução em 2026-12-12:** a M8.12 foi antecipada, fora da ordem do roadmap, porque a leitura com
+IA é a feature principal e a entrega é no mesmo dia. O estado de cada critério, a digital do
+certificado de release e o que só a pessoa consegue fazer estão em
+[`evidencias/app-check-release.md`](../evidencias/app-check-release.md). Os itens 1 a 3 acima
+continuam pendentes da prova em celular real.
+
 ## Referências
 
 - Firebase App Check com Play Integrity, incluindo distribuição fora da Play Store:

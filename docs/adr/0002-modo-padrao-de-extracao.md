@@ -1,6 +1,6 @@
 # ADR 0002 — Modo padrão de extração de recibos
 
-- **Status:** Aceito
+- **Status:** Aceita; emendada em 2026-12-12 (ver "Revisão de 2026-12-12")
 - **Data:** 2026-12-02
 - **Spike de origem:** `spike/benchmark-extracao` (M2.15, M2.16, M2.17)
 - **Relatório:** [`docs/benchmarks/extracao-de-recibos.md`](../benchmarks/extracao-de-recibos.md)
@@ -48,6 +48,16 @@ Definir **`ExtractionMode.IMAGE_ONLY` (`só imagem`)** como modo padrão em `Rec
 ### Consequência técnica observada
 
 No código herdado de `feat/ia/pipeline-hibrido`, `ReceiptAnalysisCoordinator` pula o OCR por completo quando `mode == ExtractionMode.IMAGE_ONLY`, o que faz com que `ReceiptValidator` receba `ocr = null` e `createOfflineResult` não tenha texto ao perder conexão. Para não ampliar o escopo deste spike (restrito à troca da constante do modo padrão), o ajuste do coordenador para executar o OCR em paralelo na validação e/ou sob demanda no fallback offline deverá ser tratado em issue de acompanhamento dedicada.
+
+## Revisão de 2026-12-12
+
+A decisão de 2026-12-02 **continua valendo**: o modo padrão é `ExtractionMode.IMAGE_ONLY`. O que mudou, no branch `fix/scanner-fallback-local`, foi a consequência técnica descrita acima. O produto passou a exigir que a leitura local funcione sempre que a IA falhar, por qualquer motivo — sem internet, App Check, cota, tempo esgotado ou erro do modelo. Para isso, o `ReceiptAnalysisCoordinator`:
+
+- executa o OCR local em todos os modos. Em `IMAGE_ONLY` o texto não vai ao modelo, então o OCR roda em paralelo com a chamada remota e a leitura com IA não fica mais lenta; nos outros modos ele continua vindo antes, porque o prompt precisa do texto;
+- usa o texto para a validação cruzada e para o "texto reconhecido" da revisão também em `IMAGE_ONLY`;
+- em qualquer falha da IA, devolve os campos do `OfflineReceiptParser` com o aviso `ExtractionWarning.LOCAL_FALLBACK`. Se o parser não encontrar estabelecimento e valor, o app pede preenchimento manual.
+
+A medição de acurácia e latência desta ADR continua válida: a mudança é de robustez do fluxo, não uma nova alegação de acurácia, e não foi medida de novo. Em `IMAGE_AND_TEXT` o OCR agora também acontece quando o modelo falha, o que soma o tempo do OCR ao fallback nesse modo.
 
 ## O que faria esta decisão ser revista
 

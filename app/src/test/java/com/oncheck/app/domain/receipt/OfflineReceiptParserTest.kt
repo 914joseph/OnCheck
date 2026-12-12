@@ -60,6 +60,25 @@ class OfflineReceiptParserTest {
     fun `does not accept three decimal digits as cents`() {
         assertEquals(null, parse(listOf("MERCADO", "TOTAL 20,000")).amountCents)
         assertEquals(null, parse(listOf("MERCADO", "TOTAL 6,345")).amountCents)
+        assertEquals(null, parse(listOf("MERCADO", "TOTAL 20, 000")).amountCents)
+        assertEquals(null, parse(listOf("MERCADO", "TOTAL 6, 345")).amountCents)
+    }
+
+    @Test
+    fun `accepts the space after the decimal comma that OCR writes`() {
+        val lines =
+            listOf(
+                "PADARIA PAO QUENTE LTDA",
+                "ITEM QTD UNIT TOTAL",
+                "6 UN x R$ 1, 25 R$ 7,50",
+                "SUBTOTAL R$ 43, 50",
+                "TOTAL R$ 43, 50",
+            )
+        val result = parse(lines)
+
+        assertEquals("PADARIA PAO QUENTE LTDA", result.merchantName)
+        assertEquals(4350L, result.amountCents)
+        assertEquals(125L, "x R$ 1, 25".let { RECEIPT_AMOUNT_REGEX.find(it)!!.toReceiptAmountCents() })
     }
 
     @Test

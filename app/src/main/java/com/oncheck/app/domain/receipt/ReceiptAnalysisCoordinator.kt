@@ -5,13 +5,12 @@ import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.model.ExtractionWarning
 import com.oncheck.app.domain.model.FieldConfidence
-import com.oncheck.app.domain.model.ReceiptAnalysisFailure
 import com.oncheck.app.domain.model.ReceiptConfidence
-import com.oncheck.app.domain.model.ReceiptError
 import com.oncheck.app.domain.repository.ReceiptAnalyzer
 import com.oncheck.app.domain.repository.ReceiptTextRecognizer
 import kotlinx.coroutines.CancellationException
-import java.io.IOException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -26,60 +25,75 @@ class ReceiptAnalysisCoordinator(
         categories: List<ExpenseCategory>,
         mode: ExtractionMode = DEFAULT_EXTRACTION_MODE,
         onStep: (AnalysisStep) -> Unit = {},
-    ): Result<ExtractedReceiptData> {
-        val ocr =
-            if (mode == ExtractionMode.IMAGE_ONLY) {
-                null
-            } else {
-                onStep(AnalysisStep.READING_TEXT)
-                try {
-                    recognizer.recognize(bitmap)
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: Exception) {
-                    null
-                }
+    ): Result<ExtractedReceiptData> =
+        coroutineScope {
+            onStep(AnalysisStep.READING_TEXT)
+            val recognized = async { recognizeText(bitmap) }
+
+            // O modo só imagem não envia o texto ao modelo: a chamada remota começa enquanto o OCR roda.
+            val textForModel = if (mode == ExtractionMode.IMAGE_ONLY) null else recognized.await()?.text
+            val analysis = async { analyzeWithModel(bitmap, categories, textForModel, mode) }
+
+            val ocr = recognized.await()
+            onStep(AnalysisStep.INTERPRETING)
+
+            val result = analysis.await()
+            val failure = result.exceptionOrNull()
+            if (failure != null) {
+                if (failure is CancellationException) throw failure
+                return@coroutineScope createLocalResult(ocr, categories)
             }
 
-        onStep(AnalysisStep.INTERPRETING)
-        val analysis =
-            try {
-                modelAnalyzer.analyzeReceipt(bitmap, categories, ocr?.text, mode)
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                Result.failure(exception)
-            }
-
-        val failure = analysis.exceptionOrNull()
-        if (failure != null) {
-            if (failure is CancellationException) throw failure
-            if (!failure.isConnectionFailure()) return Result.failure(failure)
-            return createOfflineResult(ocr, categories)
+            Result.success(
+                ReceiptValidator
+                    .validate(
+                        result.getOrThrow(),
+                        ocr,
+                        today(),
+                        zone(),
+                    ).copy(rawText = ocr?.text),
+            )
         }
 
-        return Result.success(
-            ReceiptValidator
-                .validate(
-                    analysis.getOrThrow(),
-                    ocr,
-                    today(),
-                    zone(),
-                ).copy(rawText = ocr?.text),
-        )
-    }
+    private suspend fun recognizeText(bitmap: Bitmap): RecognizedReceiptText? =
+        try {
+            recognizer.recognize(bitmap)
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            null
+        }
 
-    private fun createOfflineResult(
+    private suspend fun analyzeWithModel(
+        bitmap: Bitmap,
+        categories: List<ExpenseCategory>,
+        ocrText: String?,
+        mode: ExtractionMode,
+    ): Result<ExtractedReceiptData> =
+        try {
+            modelAnalyzer.analyzeReceipt(
+                bitmap = bitmap,
+                categories = categories,
+                ocrText = ocrText,
+                mode = mode,
+            )
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            Result.failure(exception)
+        }
+
+    private fun createLocalResult(
         ocr: RecognizedReceiptText?,
         categories: List<ExpenseCategory>,
     ): Result<ExtractedReceiptData> {
-        if (ocr == null) return Result.failure(OfflineReceiptAnalysisException())
+        if (ocr == null) return Result.failure(LocalReceiptAnalysisException())
 
         val currentDate = today()
         val currentZone = zone()
         val parsed = OfflineReceiptParser.parse(ocr, currentDate)
-        val merchantName = parsed.merchantName ?: return Result.failure(OfflineReceiptAnalysisException())
-        val amountCents = parsed.amountCents ?: return Result.failure(OfflineReceiptAnalysisException())
+        val merchantName = parsed.merchantName ?: return Result.failure(LocalReceiptAnalysisException())
+        val amountCents = parsed.amountCents ?: return Result.failure(LocalReceiptAnalysisException())
         val category =
             categories.firstOrNull { it.id == parsed.category.id }
                 ?: categories.firstOrNull { it.id == ExpenseCategory.OUTROS.id }
@@ -99,23 +113,10 @@ class ReceiptAnalysisCoordinator(
                         date = FieldConfidence.MEDIA,
                         category = FieldConfidence.MEDIA,
                     ),
-                warnings = listOf(ExtractionWarning.OFFLINE_MODE),
+                warnings = listOf(ExtractionWarning.LOCAL_FALLBACK),
                 rawText = ocr.text,
             )
         return Result.success(ReceiptValidator.validate(data, ocr, currentDate, currentZone))
-    }
-
-    private fun Throwable.isConnectionFailure(): Boolean {
-        var current: Throwable? = this
-        while (current != null) {
-            if (current is IOException ||
-                (current is ReceiptAnalysisFailure && current.receiptError == ReceiptError.SEM_CONEXAO)
-            ) {
-                return true
-            }
-            current = current.cause?.takeUnless { it === current }
-        }
-        return false
     }
 
     companion object {
@@ -123,4 +124,4 @@ class ReceiptAnalysisCoordinator(
     }
 }
 
-class OfflineReceiptAnalysisException : Exception()
+class LocalReceiptAnalysisException : Exception()

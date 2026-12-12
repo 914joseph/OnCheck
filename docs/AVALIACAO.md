@@ -23,7 +23,7 @@ editar, excluir e organizar tudo por categorias.
 | Item | Requisito |
 |---|---|
 | Android | 8.0 (API 26) ou superior. O app é compilado para API 37 e tem `targetSdk` 36. |
-| Google Play Services | Necessário para a leitura com IA. O App Check usa Play Integrity; emuladores, aparelhos sem Play Services, com root ou custom ROM podem ser recusados. |
+| Google Play Services | Necessário para a leitura com IA. O App Check usa Play Integrity; emuladores, aparelhos sem Play Services, com root ou custom ROM podem ser recusados. Quando a IA é recusada ou falha, o app preenche a revisão com a leitura feita no próprio aparelho e pede para conferir. |
 | Câmera ou galeria | A câmera é opcional: dá para escolher uma foto da galeria. A permissão de câmera é pedida só ao abrir o scanner. |
 | Internet | Necessária para a IA e para a sincronização manual. Sem internet, o app continua abrindo e as despesas locais funcionam; o envio fica pendente até tocar em "Sincronizar agora". |
 | Localização | Opcional: a permissão aproximada é pedida só ao tocar em "Usar localização atual". O endereço vem do serviço de geocodificação do sistema, que precisa de internet. Com a permissão aproximada, o Android só aciona os provedores de posição para o app quando eles estão há mais de 10 minutos sem calcular uma; num emulador parado, repetir o teste antes disso mostra a mensagem de tempo esgotado. Espere, ou use "Buscar endereço". |
@@ -31,7 +31,8 @@ editar, excluir e organizar tudo por categorias.
 | Espaço livre | Suficiente para o APK e para as fotos de recibo que você testar. |
 
 **Não use um emulador para avaliar a IA.** O Play Integrity pode recusar emuladores e o
-resultado não representa um celular real. Emulador serve para conferir layout e fluxos sem IA.
+resultado não representa um celular real. Emulador serve para conferir layout e fluxos sem IA:
+nele, a leitura cai no modo local e os campos vêm do OCR do aparelho, com aviso.
 
 ## 3. Download e instalação
 
@@ -130,9 +131,9 @@ do caso (por exemplo, `AV-12`).
 | AV-12 | Confira estabelecimento, valor, data e categoria na revisão. | Os campos batem com o recibo; a categoria está entre as disponíveis. | ✅ |
 | AV-13 | Abra a foto da nota e o texto reconhecido na revisão. | A foto abre em tamanho maior; o texto do OCR pode ser expandido para conferência. | ✅ |
 | AV-14 | Salve a revisão. | A despesa aparece na lista, com a origem "escaneada" e a foto vinculada. | ✅ |
-| AV-15 | Desligue a internet e escaneie um recibo com texto legível. | O app avisa que está no modo offline e preenche o que o parser local conseguir; a revisão continua editável. | ✅ |
+| AV-15 | Desligue a internet e escaneie um recibo com texto legível. | A revisão abre com o aviso de que a IA não analisou e com estabelecimento, valor, data e categoria lidos no próprio aparelho; tudo continua editável. | ✅ |
 | AV-16 | Use um recibo em que a IA não encontre algum campo. | O campo fica vazio ou com baixa confiança destacada; o app não inventa um valor. | ✅ |
-| AV-17 | Tente escanear em um emulador ou aparelho sem Play Services. | A IA falha com mensagem compreensível; o cadastro manual continua disponível. | ✅ |
+| AV-17 | Escaneie um recibo num aparelho em que a IA seja recusada (emulador com o APK de release, aparelho sem Play Services) ou falhe. | Com texto legível, a revisão abre com os campos lidos no aparelho e o mesmo aviso do AV-15. Sem texto legível (uma foto sem texto, por exemplo), aparece "Não foi possível ler a nota automaticamente", com "Tentar novamente" e "Preencher manualmente"; nenhum campo é inventado. | ✅ |
 | AV-54 | Escaneie um recibo fictício com produtos e confira a seção Itens na revisão. | Os itens aparecem com nome, quantidade e valor unitário; é possível editar e remover antes de salvar; a soma é só referência e o total da nota continua o valor lido. | ✅ |
 | AV-55 | Use uma nota sem itens legíveis ou uma resposta da IA sem itens. | A seção mostra "Nenhum item adicionado."; os campos gerais lidos continuam preenchidos; nenhum item é inventado e a despesa pode ser salva. | ✅ |
 
@@ -221,8 +222,9 @@ aparelho local; não há sincronização automática; itens da nota e foto do re
 ## 6. Privacidade e dados
 
 - As despesas confirmadas ficam no banco local do aparelho (Room).
-- O OCR roda no aparelho com ML Kit. O texto reconhecido pode ser enviado ao Gemini junto com
-  a imagem do recibo para a extração.
+- O OCR roda no aparelho com ML Kit, inclusive quando a IA falha. O texto reconhecido pode ser
+  enviado ao Gemini junto com a imagem do recibo para a extração; se a IA não responder, os
+  campos são preenchidos só com a leitura local e um aviso pede conferência.
 - A chamada ao Gemini passa pelo Firebase AI Logic. A imagem ou o texto do recibo sai do
   aparelho e é processado pelo Google.
 - Quando você entra e toca em **Sincronizar agora**, o e-mail da conta, as categorias e as

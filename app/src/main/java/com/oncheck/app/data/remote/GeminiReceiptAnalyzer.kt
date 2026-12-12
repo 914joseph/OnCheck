@@ -1,6 +1,7 @@
 package com.oncheck.app.data.remote
 
 import android.graphics.Bitmap
+import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.ContentBlockedException
@@ -58,16 +59,24 @@ class GeminiReceiptAnalyzer : ReceiptAnalyzer {
                     )
             ) {
                 is ReceiptParseResult.Success -> Result.success(parsed.data)
-                is ReceiptParseResult.Failure ->
+                is ReceiptParseResult.Failure -> {
+                    Log.w(TAG, "Resposta da IA sem os campos da nota: ${parsed.message}")
                     Result.failure(ReceiptAnalysisException(ReceiptError.CONTEUDO_BLOQUEADO))
+                }
             }
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
+            Log.w(
+                TAG,
+                "Análise por IA falhou: ${exception.javaClass.simpleName} (${exception.toReceiptError()})",
+            )
             Result.failure(exception)
         }
 
     private companion object {
+        const val TAG = "GeminiReceiptAnalyzer"
+
         // Revise este modelo a cada fase de IA.
         const val MODEL_NAME = "gemini-3.5-flash-lite"
     }

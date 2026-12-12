@@ -17,7 +17,9 @@ Antes de criar a tag, confirme:
 - [ ] As features que entram na release estão cobertas por casos de teste em
       [`AVALIACAO.md`](AVALIACAO.md), com o estado atualizado.
 - [ ] O App Check de release está configurado com Play Integrity e o SHA-256 do certificado de
-      assinatura está registrado no Firebase (ver `feat/ia/app-check-producao`).
+      assinatura está registrado no Firebase (ver `feat/ia/app-check-producao`). O passo a passo, a
+      digital do certificado e o que já foi comprovado estão em
+      [`evidencias/app-check-release.md`](evidencias/app-check-release.md).
 - [ ] O backend de avaliação, se houver contas/família, está no ar, com RLS testado e dados de
       demonstração (ver `chore/backend-avaliacao`).
 - [ ] O guia do avaliador e as notas desta versão estão atualizados, e os links abrem.

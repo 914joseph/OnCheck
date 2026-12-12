@@ -196,7 +196,8 @@ internal fun MatchResult.toReceiptAmountCents(): Long? {
     }
 }
 
+// O OCR costuma separar os centavos com um espaço em fontes monoespaçadas ("R$ 43, 50").
 internal val RECEIPT_AMOUNT_REGEX =
-    Regex("""(?<![\d.,])(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*|\d+),(\d{2})(?!\d)""")
+    Regex("""(?<![\d.,])(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*|\d+),\s*(\d{2})(?!\d)""")
 
 private const val CENTS_PER_UNIT = 100L
