@@ -190,10 +190,6 @@ private fun GuestContent(onSignIn: () -> Unit) {
     ) {
         Text(stringResource(R.string.profile_guest_sign_in))
     }
-    Text(
-        text = stringResource(R.string.profile_local_only),
-        style = MaterialTheme.typography.bodySmall,
-    )
 }
 
 @Composable
