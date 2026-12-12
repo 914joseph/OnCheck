@@ -99,8 +99,8 @@ do caso (por exemplo, `AV-12`).
 
 | ID | Passos | Resultado esperado | Estado |
 |---|---|---|---|
-| AV-01 | Instale o APK em um celular limpo e abra o app. | O app abre sem pedir login; a tela inicial mostra o estado vazio e o botão de escanear. | ✅ |
-| AV-02 | Feche e abra o app de novo. | O app abre normalmente; nenhum dado é perdido. | ✅ |
+| AV-01 | Instale o APK em um celular limpo e abra o app. | A tela "Bem-vindo" oferece Entrar, Criar conta e Continuar como visitante. Tocar em **Continuar como visitante** abre a tela inicial vazia, com o botão de escanear, sem pedir login. O voltar do sistema sai do app em vez de voltar ao "Bem-vindo". | ⏳ |
+| AV-02 | Feche e abra o app de novo. | O app abre direto na tela inicial, sem mostrar o "Bem-vindo" outra vez; nenhum dado é perdido. | ⏳ |
 | AV-03 | Negue a permissão de câmera ao abrir o scanner. | Aparece uma mensagem clara; ainda é possível escolher uma foto da galeria e voltar. | ✅ |
 | AV-04 | Alterne entre as abas Despesas, Família e Perfil. | A navegação funciona; as abas ainda vazias mostram um estado informativo, sem travar. | ✅ |
 
@@ -160,23 +160,28 @@ do caso (por exemplo, `AV-12`).
 
 | ID | Passos | Resultado esperado | Estado |
 |---|---|---|---|
-| AV-26 | Abra o Perfil e crie uma conta com e-mail e senha. | A conta é criada e o Perfil mostra o e-mail; se a confirmação de e-mail estiver ligada no servidor, aparece o aviso para confirmar antes de entrar. | ✅ |
+| AV-26 | No Perfil de visitante, toque em **Entrar ou criar conta** (ou use "Criar conta" no "Bem-vindo") e crie uma conta com e-mail e senha. | A conta é criada e o Perfil mostra o e-mail; se a confirmação de e-mail estiver ligada no servidor, aparece o aviso para confirmar antes de entrar. | ⏳ |
 | AV-27 | Depois de entrar, feche e reabra o app. | A sessão continua e o Perfil mostra a conta, sem pedir login de novo. | ✅ |
 | AV-28 | Crie uma despesa logado e toque em **Sincronizar agora**. | A despesa e as categorias sobem para o Supabase; a mensagem de sucesso aparece e a despesa continua na lista. | ✅ |
 | AV-29 | Entre na mesma conta em outro aparelho (ou depois de limpar os dados) e sincronize. | As despesas e categorias sincronizadas aparecem; itens da nota e foto do recibo não são transferidos. | ✅ |
 | AV-30 | Edite uma despesa sem internet, volte a ficar online e toque em **Sincronizar agora**. | A alteração é enviada uma vez, sem duplicar a despesa; nada é perdido. | ✅ |
-| AV-31 | Saia da conta e confirme o aviso. | O app volta ao modo visitante e apaga as despesas e categorias locais; o que já estava sincronizado continua na conta. | ✅ |
+| AV-31 | Toque em **Sair** no Perfil e escolha **Sair e apagar os dados**; confirme o segundo aviso. | O app volta ao modo visitante e apaga as despesas e categorias locais; o que já estava sincronizado continua na conta e volta ao sincronizar. | ⏳ |
 | AV-64 | Entre com uma segunda conta e sincronize. | A segunda conta não vê as despesas nem as categorias da primeira; o RLS isola os dados. | ✅ |
 | AV-65 | Crie uma despesa como visitante, entre na conta e toque em **Sincronizar agora**. | A despesa local só sobe depois do toque; o login sozinho não envia dados. | ✅ |
+| AV-67 | No Perfil de visitante, confira o selo e toque em **Entrar ou criar conta**. | O Perfil mostra "Modo visitante" e o atalho abre a tela de entrar; voltar leva ao Perfil. Nada é enviado à nuvem enquanto você é visitante. | ⏳ |
+| AV-68 | Logado, toque em **Sair**, depois em **Cancelar**; repita escolhendo **Sair e apagar os dados** e cancelando na confirmação. | Cancelar em qualquer ponto não muda nada: você continua logado e as despesas continuam na lista. | ⏳ |
+| AV-69 | Logado com despesas, toque em **Sair** e escolha **Sair e manter os dados**. Entre de novo e sincronize. | O app vira visitante e as despesas continuam na lista; ao entrar de novo e sincronizar, elas não duplicam. | ⏳ |
 | AV-66 | Tente trocar a senha ou usar "Esqueci a senha". | Não disponível nesta release; o app não oferece esses fluxos nem login com Google. | — |
 
-Os casos AV-26 a AV-31, AV-64 e AV-65 foram executados no APK de release 0.2.0 no emulador,
+Os casos AV-26 a AV-30, AV-64 e AV-65 foram executados no APK de release 0.2.0 no emulador,
 com o **Confirm email** desligado no projeto Supabase. Foram usadas duas contas de teste e uma
 terceira conta criada pela API para conferir o RLS. Também foram verificados: despesa excluída e
 restaurada, categoria criada, sincronizada e excluída no aparelho (o `deleted_at` remoto impediu
 que ela voltasse) e edição feita sem internet, enviada no sync seguinte sem duplicar a despesa.
 Limitações conhecidas desta versão: a exclusão de categoria feita em outro aparelho não chega ao
 aparelho local; não há sincronização automática; itens da nota e foto do recibo não sobem.
+Os casos AV-01, AV-02, AV-26, AV-31 e AV-67 a AV-69 mudaram com o modo visitante formal e passaram no
+emulador em build de debug; falta repeti-los no APK de release.
 
 ### 5.7 Notificações
 
