@@ -177,7 +177,7 @@ Uma issue por tarefa, nesta ordem. Ao fim de cada uma, rode a verificação dela
   1. Em `Guest` (e em `Undecided`, que só existe até a pessoa escolher), o Perfil mostra o selo
      `profile_guest_badge` ("Modo visitante"), o texto `profile_guest_description` e o botão
      `profile_guest_sign_in` ("Entrar ou criar conta"), que chama `onSignIn` e abre `SignInRoute`.
-     Mantém o `profile_local_only`.
+     O `profile_local_only` fica só na tela de entrar.
   2. `ArchitectureTest`: `ExpenseRepositoryImpl.kt` e os arquivos de `data/local` não importam
      `domain.remote` nem `data.remote`: o armazenamento local não pode depender da nuvem.
   3. `SessionManagerImplTest`: com `Guest`, `continueAsGuest()` e `currentUserId()` não fazem
