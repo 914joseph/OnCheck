@@ -8,8 +8,12 @@ import com.oncheck.app.data.local.ContentResolverCsvWriter
 import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ExpenseItemDao
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
+import com.oncheck.app.data.repository.SupabaseAuthRepository
+import com.oncheck.app.data.repository.SupabaseSyncRepository
+import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.domain.repository.SyncRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -28,6 +32,14 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindCsvWriter(implementation: ContentResolverCsvWriter): CsvWriter
+
+    @Binds
+    @Singleton
+    abstract fun bindAuthRepository(implementation: SupabaseAuthRepository): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSyncRepository(implementation: SupabaseSyncRepository): SyncRepository
 }
 
 @Module

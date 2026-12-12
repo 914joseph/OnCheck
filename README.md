@@ -4,7 +4,8 @@
 
 Aplicativo Android nativo para acompanhar despesas pessoais e agilizar o registro
 de compras por meio da leitura de recibos com IA generativa. Os dados confirmados
-pelo usuário são armazenados localmente no Room.
+pelo usuário são armazenados localmente no Room; com uma conta, categorias e
+despesas também podem ser sincronizadas com o Supabase.
 
 ## Avaliação e distribuição
 
@@ -28,10 +29,10 @@ real. O roteiro de teste, os requisitos do aparelho e as limitações conhecidas
 |---|---|
 | Android | 8.0 (API 26) ou superior. |
 | Aparelho | Celular real com Google Play Services. Emulador, root ou custom ROM podem não passar no Play Integrity e não servem para testar a IA. |
-| Rede | Internet para a leitura com IA e, quando disponível, para a sincronização. O restante do app funciona offline. |
+| Rede | Internet para a leitura com IA e para a sincronização manual. O restante do app funciona offline. |
 | Instalação | Baixe o APK da release, permita a instalação da fonte e instale por cima da versão anterior. |
 
-O passo a passo, as contas de demonstração, os recibos fictícios e o roteiro por feature estão
+O passo a passo, como criar sua conta, os recibos fictícios e o roteiro por feature estão
 em [`docs/AVALIACAO.md`](docs/AVALIACAO.md). O processo de assinatura e publicação está em
 [`docs/RELEASE.md`](docs/RELEASE.md).
 
@@ -67,6 +68,23 @@ só usa algumas pode remover as outras.
 - A última categoria restante não pode ser excluída, para que nenhuma despesa
   fique sem categoria.
 
+## Conta e sincronização
+
+O app abre em **modo visitante**: tudo funciona sem conta e os dados ficam só no
+aparelho. No **Perfil**, é possível criar uma conta ou entrar com e-mail e senha.
+Depois de entrar, o botão **Sincronizar agora** envia as categorias e as despesas
+locais e aplica no aparelho o que estiver mais recente no servidor.
+
+- A sessão é restaurada quando o app é reaberto.
+- O conflito é resolvido pelo `updatedAt` mais recente.
+- Ao sair da conta, o app avisa e apaga as despesas e categorias locais; o que já
+  foi sincronizado continua na conta.
+- Itens da nota e foto do recibo continuam apenas no aparelho nesta versão.
+- Não há sincronização automática: é preciso tocar em **Sincronizar agora**.
+
+A sincronização usa o Supabase (Auth e PostgREST) e o RLS do projeto isola os dados
+de cada conta. O schema e as migrations estão em [`supabase/`](supabase/).
+
 ## Tecnologias
 
 - Kotlin 2.4.21, Android Gradle Plugin 9.5.3 e Jetpack Compose com Material 3.
@@ -75,6 +93,8 @@ só usa algumas pode remover as outras.
 - Hilt para injeção de dependências e Room para persistência local.
 - Firebase AI Logic para Android, usando a Gemini Developer API e `gemini-3.5-flash-lite`.
   O modelo é revisado a cada fase de IA, porque o Google retira modelos.
+- Supabase Auth e PostgREST com `supabase-kt` 3.9.0 e o engine Ktor OkHttp, para conta e
+  sincronização manual.
 - ML Kit Text Recognition, com o modelo latino embutido para ler recibos offline.
 - CameraX para suporte à captura de imagens e Coil para carregamento de imagens.
 - Jetpack Navigation Compose.
@@ -110,7 +130,14 @@ avaliação.
    Para publicar o app, configure um provedor de produção, como Play Integrity.
 7. Sincronize o Gradle e execute a configuração `app` em um emulador ou
    dispositivo Android.
-8. Para o ambiente de banco de dados remoto e sincronização, veja o guia de desenvolvimento do Supabase em [`supabase/README.md`](supabase/README.md).
+8. O app já aponta para o projeto Supabase de avaliação por `buildConfigField` em
+   `app/build.gradle.kts`. Para usar outro projeto, troque a URL e a **publishable key** lá.
+   Essa chave é pública e pode ir no APK; a senha do banco e a `service_role` nunca entram no
+   repositório, no APK nem em log. As migrations e o passo a passo do CLI estão em
+   [`supabase/README.md`](supabase/README.md).
+9. Para o cadastro abrir sessão na demonstração, desligue **Confirm email** em
+   **Authentication > Providers > Email** no painel do Supabase. Com a confirmação ligada, o
+   usuário é criado, mas precisa confirmar o e-mail antes de entrar.
 
 Também é possível compilar e executar os testes unitários pelo terminal:
 
@@ -127,8 +154,9 @@ publicação do repositório.
 
 A política de privacidade é publicada antes de cada release de avaliação e explica o que fica no
 aparelho, o que é enviado ao Google (imagem ou texto do recibo) e o que é enviado ao Supabase
-quando as contas estiverem disponíveis. O canal para reportar uma vulnerabilidade é descrito em
-`SECURITY.md`, publicado antes da abertura do repositório.
+quando a pessoa entra e sincroniza: o e-mail da conta, as categorias e as despesas. Itens da nota
+e foto do recibo continuam no aparelho nesta versão. O canal para reportar uma vulnerabilidade é
+descrito em `SECURITY.md`, publicado antes da abertura do repositório.
 
 ## Documentação
 

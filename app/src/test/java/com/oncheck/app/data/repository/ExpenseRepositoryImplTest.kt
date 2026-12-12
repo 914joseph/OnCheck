@@ -30,7 +30,7 @@ import java.time.ZoneId
 @RunWith(AndroidJUnit4::class)
 class ExpenseRepositoryImplTest {
     @Test
-    fun `edit preserves sync metadata and delete can be undone`() =
+    fun `edit preserves owner and creation metadata and marks the expense pending`() =
         runBlocking {
             val database = newDatabase()
             try {
@@ -72,7 +72,7 @@ class ExpenseRepositoryImplTest {
                 assertEquals("owner", updated.ownerId)
                 assertEquals(100, updated.createdAt)
                 assertTrue(updated.updatedAt >= 200)
-                assertEquals(SyncStatus.SYNCED, updated.syncStatus)
+                assertEquals(SyncStatus.PENDING, updated.syncStatus)
 
                 repository.deleteExpense(EXPENSE_ID)
                 val deletedAt = checkNotNull(dao.findById(EXPENSE_ID)?.deletedAt)
@@ -109,7 +109,7 @@ class ExpenseRepositoryImplTest {
                     assertTrue(deleted.updatedAt >= 200)
                     assertEquals("owner", deleted.ownerId)
                     assertEquals(100, deleted.createdAt)
-                    assertEquals(SyncStatus.SYNCED, deleted.syncStatus)
+                    assertEquals(SyncStatus.PENDING, deleted.syncStatus)
                 }
                 assertEquals(50L, dao.findById("already")?.deletedAt)
                 assertNull(dao.findById("untouched")?.deletedAt)
@@ -154,7 +154,7 @@ class ExpenseRepositoryImplTest {
                     assertNull(restored.deletedAt)
                     assertEquals("owner", restored.ownerId)
                     assertEquals(100, restored.createdAt)
-                    assertEquals(SyncStatus.SYNCED, restored.syncStatus)
+                    assertEquals(SyncStatus.PENDING, restored.syncStatus)
                 }
             } finally {
                 database.close()

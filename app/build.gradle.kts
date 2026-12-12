@@ -8,6 +8,17 @@ plugins {
     id("com.google.gms.google-services")
 }
 
+val onCheckVersionName = providers.gradleProperty("oncheck.versionName").orElse("1.0.0-dev")
+val onCheckVersionCode = providers.gradleProperty("oncheck.versionCode").orElse("1")
+
+val releaseKeystorePath = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull
+val releaseKeystorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD").orNull
+val hasReleaseSigning =
+    listOf(releaseKeystorePath, releaseKeystorePassword, releaseKeyAlias, releaseKeyPassword)
+        .all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.oncheck.app"
     compileSdk = 37
@@ -16,13 +27,48 @@ android {
         applicationId = "com.oncheck.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = onCheckVersionCode.get().toInt()
+        versionName = onCheckVersionName.get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Chave pública do cliente Supabase: pode ser distribuída no APK. Nunca coloque aqui a
+        // senha do banco nem a service_role key.
+        buildConfigField("String", "SUPABASE_URL", "\"https://grzyxcxwljulkysjdpez.supabase.co\"")
+        buildConfigField(
+            "String",
+            "SUPABASE_PUBLISHABLE_KEY",
+            "\"sb_publishable_64I0F0xK-UJJNqf5miloAQ_bTDuM0in\"",
+        )
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -38,6 +84,17 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val releaseRequested =
+        allTasks.any { task -> task.name == "assembleRelease" || task.name == "bundleRelease" }
+    if (releaseRequested && !hasReleaseSigning) {
+        throw GradleException(
+            "Assinatura de release ausente. Defina ANDROID_KEYSTORE_PATH, " +
+                "ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS e ANDROID_KEY_PASSWORD.",
+        )
     }
 }
 
@@ -92,4 +149,9 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-ai")
     implementation("com.google.firebase:firebase-appcheck-debug")
+
+    implementation(platform("io.github.jan-tennert.supabase:bom:3.9.0"))
+    implementation("io.github.jan-tennert.supabase:auth-kt")
+    implementation("io.github.jan-tennert.supabase:postgrest-kt")
+    implementation("io.ktor:ktor-client-okhttp:3.6.0")
 }

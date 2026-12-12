@@ -4,11 +4,12 @@ Este documento é para quem vai avaliar o OnCheck em um celular Android. Ele exp
 baixar e instalar o APK, o que é necessário no aparelho, como testar cada feature e como
 reportar um problema.
 
-> **Status em 03/12/2026:** o projeto está em desenvolvimento e ainda não tem uma release de
-> avaliação publicada. Enquanto não houver APK em
-> [Releases](https://github.com/914joseph/OnCheck/releases), o app só pode ser compilado a
-> partir do código. As linhas marcadas com ⏳ ainda não estão na `main`; a release de avaliação
-> só será publicada quando o roteiro abaixo estiver atualizado para o que foi entregue.
+> **Status em 12/12/2026:** o APK de release 0.2.0 está assinado e foi testado no emulador
+> `Medium_Phone_API_37.0`. A publicação em
+> [Releases](https://github.com/914joseph/OnCheck/releases) e o teste em celular real ainda
+> dependem da configuração dos segredos do workflow e de um aparelho com Google Play Services.
+> As linhas marcadas com ⏳ ainda não foram verificadas no APK; as marcadas com ✅ foram
+> executadas no APK de release ou já estão cobertas por teste automatizado.
 
 ## 1. O que é o OnCheck
 
@@ -24,9 +25,9 @@ editar, excluir e organizar tudo por categorias.
 | Android | 8.0 (API 26) ou superior. O app é compilado para API 37 e tem `targetSdk` 36. |
 | Google Play Services | Necessário para a leitura com IA. O App Check usa Play Integrity; emuladores, aparelhos sem Play Services, com root ou custom ROM podem ser recusados. |
 | Câmera ou galeria | A câmera é opcional: dá para escolher uma foto da galeria. A permissão de câmera é pedida só ao abrir o scanner. |
-| Internet | Necessária para a IA e, quando as contas forem entregues, para sincronizar. Sem internet, o app continua abrindo e as despesas locais funcionam. |
+| Internet | Necessária para a IA e para a sincronização manual. Sem internet, o app continua abrindo e as despesas locais funcionam; o envio fica pendente até tocar em "Sincronizar agora". |
 | Localização | Opcional: a permissão aproximada é pedida só ao tocar em "Usar localização atual". O endereço vem do serviço de geocodificação do sistema, que precisa de internet. Com a permissão aproximada, o Android só aciona os provedores de posição para o app quando eles estão há mais de 10 minutos sem calcular uma; num emulador parado, repetir o teste antes disso mostra a mensagem de tempo esgotado. Espere, ou use "Buscar endereço". |
-| Conta | Não é necessária para usar o app como visitante. Será necessária para as features de conta e família, quando entregues; pode ser e-mail/senha ou Google, conforme a release. |
+| Conta | Opcional. Nesta release, a conta é de e-mail e senha; não há Google Sign-In, recuperação de senha nem família. Sem entrar, o app funciona como visitante e os dados ficam só no aparelho. |
 | Espaço livre | Suficiente para o APK e para as fotos de recibo que você testar. |
 
 **Não use um emulador para avaliar a IA.** O Play Integrity pode recusar emuladores e o
@@ -47,15 +48,15 @@ resultado não representa um celular real. Emulador serve para conferir layout e
    dados locais quando o APK tem a mesma assinatura e um `versionCode` maior.
 6. Abra o app e siga o primeiro uso.
 
-> **Atenção:** desinstalar o app apaga as despesas locais. Se as contas estiverem disponíveis,
-> sincronize antes de desinstalar.
+> **Atenção:** desinstalar o app apaga as despesas locais. Se você tiver uma conta, sincronize
+> antes de desinstalar.
 
 ### Primeiro uso
 
 - **Continuar como visitante:** usa só o armazenamento local, sem conta. É o caminho mais
   rápido para testar o básico.
-- **Entrar ou criar conta:** necessário para sincronizar entre aparelhos e testar família,
-  quando essas features estiverem entregues.
+- **Entrar ou criar conta:** necessário para sincronizar entre aparelhos. A conta é de e-mail e
+  senha; não há login com Google nem família nesta release.
 - **Permissões:** a câmera é pedida no scanner. Negar a permissão não pode impedir o cadastro
   manual nem a escolha de uma foto da galeria. Notificações e localização só devem ser pedidas
   quando a feature correspondente for usada.
@@ -64,27 +65,34 @@ resultado não representa um celular real. Emulador serve para conferir layout e
 
 As notas da release trazem:
 
-- as contas de demonstração, quando o backend de avaliação estiver disponível;
 - o link para o pacote de recibos fictícios em `docs/assets/recibos-exemplo/`;
 - o valor esperado de cada recibo de exemplo, para conferir a extração;
 - as limitações conhecidas daquela versão.
 
-**Nunca use dados pessoais reais nos testes.** Use as contas de demonstração e os recibos
-fictícios. Se precisar criar uma conta, use um e-mail que você não use em outros serviços e
-não coloque dados sensíveis nas observações.
+Nesta release, a conta é criada no próprio app, com e-mail e senha. O projeto Supabase de
+avaliação precisa estar com **Confirm email** desligado; se estiver ligado, o cadastro cria o
+usuário mas não abre sessão. Não há conta de demonstração pronta: crie a sua com um e-mail que
+você não use em outros serviços.
 
-Para testar família com dois membros, o ideal é ter dois aparelhos ou duas contas. Com um
-aparelho só, é possível sair de uma conta e entrar na outra, mas as notificações e a
-sincronização em tempo real ficam limitadas.
+**Nunca use dados pessoais reais nos testes.** Use recibos fictícios e não coloque dados
+sensíveis nas observações.
+
+A sincronização é **manual**: toque em **Sincronizar agora** no Perfil. Ela envia categorias e
+despesas; itens da nota e foto do recibo continuam só no aparelho. Ao sair da conta, o app apaga
+as despesas e categorias locais depois da confirmação. O que já foi sincronizado continua na
+conta; o que nunca subiu é perdido. Para testar com duas contas, saia de uma, crie ou entre na
+outra e sincronize.
 
 ## 5. Roteiro de teste
 
-Legenda: ✅ fluxo presente na `main` em 05/12/2026 · ⏳ planejado no roadmap.
+Legenda: ✅ fluxo presente e verificado no APK de release (emulador, quando indicado) ·
+⏳ planejado no roadmap ou ainda não verificado · — não disponível nesta release.
 
-O ✅ indica que o fluxo existe no código, não que já foi aprovado no APK de release. A release
-de avaliação só é publicada depois que cada caso for executado no APK, em aparelho real, e o
-resultado registrado. Cada linha é um caso de teste. O resultado esperado é o que deve acontecer;
-se algo diferente acontecer, reporte com o ID do caso (por exemplo, `AV-12`).
+O ✅ indica que o fluxo existe no código e que o caso foi executado no APK de release no
+emulador, salvo indicação contrária. O teste em celular real com Google Play Services, incluindo
+a IA, ainda é obrigatório antes da publicação da release de avaliação. Cada linha é um caso de
+teste. O resultado esperado é o que deve acontecer; se algo diferente acontecer, reporte com o ID
+do caso (por exemplo, `AV-12`).
 
 ### 5.1 Instalação e primeiro uso
 
@@ -147,16 +155,27 @@ se algo diferente acontecer, reporte com o ID do caso (por exemplo, `AV-12`).
 | AV-62 | No Histórico, filtre por mês e por intervalo inclusivo (inclusive tentando data final antes da inicial) e alterne entre "Mais recentes" e "Maior valor". | Mês e intervalo respeitam os limites das datas; intervalo inválido exibe aviso e desabilita "Aplicar"; "Maior valor" exibe lista plana em ordem decrescente sem cabeçalhos de data. | ✅ |
 | AV-25 | Exporte a lista filtrada em CSV e abra no Excel em português. | O arquivo abre com acentos, separador `;` e valores corretos. | ✅ |
 
-### 5.6 Contas, sincronização e lixeira
+### 5.6 Contas e sincronização
 
 | ID | Passos | Resultado esperado | Estado |
 |---|---|---|---|
-| AV-26 | Crie uma conta com e-mail e senha. | A conta é criada, o Perfil mostra o e-mail e a sessão sobrevive a fechar o app. | ⏳ |
-| AV-27 | Saia da conta e entre como visitante. | O app continua utilizável; o Perfil mostra "Modo visitante". | ⏳ |
-| AV-28 | Entre na mesma conta em outro aparelho (ou depois de limpar os dados). | As despesas sincronizadas aparecem; o indicador de sync mostra o estado correto. | ⏳ |
-| AV-29 | Edite uma despesa offline e volte a ficar online. | A alteração é enviada quando há rede; nada é perdido nem duplicado. | ⏳ |
-| AV-30 | Exclua uma despesa e abra a Lixeira. | A despesa fica na lixeira; restaurar a devolve e excluir permanentemente pede confirmação. | ⏳ |
-| AV-31 | Altere a senha e use "Esqueci a senha". | Os fluxos funcionam com os estados de carregamento e erro previstos. | ⏳ |
+| AV-26 | Abra o Perfil e crie uma conta com e-mail e senha. | A conta é criada e o Perfil mostra o e-mail; se a confirmação de e-mail estiver ligada no servidor, aparece o aviso para confirmar antes de entrar. | ✅ |
+| AV-27 | Depois de entrar, feche e reabra o app. | A sessão continua e o Perfil mostra a conta, sem pedir login de novo. | ✅ |
+| AV-28 | Crie uma despesa logado e toque em **Sincronizar agora**. | A despesa e as categorias sobem para o Supabase; a mensagem de sucesso aparece e a despesa continua na lista. | ✅ |
+| AV-29 | Entre na mesma conta em outro aparelho (ou depois de limpar os dados) e sincronize. | As despesas e categorias sincronizadas aparecem; itens da nota e foto do recibo não são transferidos. | ✅ |
+| AV-30 | Edite uma despesa sem internet, volte a ficar online e toque em **Sincronizar agora**. | A alteração é enviada uma vez, sem duplicar a despesa; nada é perdido. | ✅ |
+| AV-31 | Saia da conta e confirme o aviso. | O app volta ao modo visitante e apaga as despesas e categorias locais; o que já estava sincronizado continua na conta. | ✅ |
+| AV-64 | Entre com uma segunda conta e sincronize. | A segunda conta não vê as despesas nem as categorias da primeira; o RLS isola os dados. | ✅ |
+| AV-65 | Crie uma despesa como visitante, entre na conta e toque em **Sincronizar agora**. | A despesa local só sobe depois do toque; o login sozinho não envia dados. | ✅ |
+| AV-66 | Tente trocar a senha ou usar "Esqueci a senha". | Não disponível nesta release; o app não oferece esses fluxos nem login com Google. | — |
+
+Os casos AV-26 a AV-31, AV-64 e AV-65 foram executados no APK de release 0.2.0 no emulador,
+com o **Confirm email** desligado no projeto Supabase. Foram usadas duas contas de teste e uma
+terceira conta criada pela API para conferir o RLS. Também foram verificados: despesa excluída e
+restaurada, categoria criada, sincronizada e excluída no aparelho (o `deleted_at` remoto impediu
+que ela voltasse) e edição feita sem internet, enviada no sync seguinte sem duplicar a despesa.
+Limitações conhecidas desta versão: a exclusão de categoria feita em outro aparelho não chega ao
+aparelho local; não há sincronização automática; itens da nota e foto do recibo não sobem.
 
 ### 5.7 Notificações
 
@@ -206,8 +225,9 @@ se algo diferente acontecer, reporte com o ID do caso (por exemplo, `AV-12`).
   a imagem do recibo para a extração.
 - A chamada ao Gemini passa pelo Firebase AI Logic. A imagem ou o texto do recibo sai do
   aparelho e é processado pelo Google.
-- Quando as contas forem entregues, os dados sincronizados ficam no Supabase; as fotos de
-  comprovantes da família ficam em um bucket privado.
+- Quando você entra e toca em **Sincronizar agora**, o e-mail da conta, as categorias e as
+  despesas (sem os itens da nota e sem a foto) ficam no Supabase. O RLS isola os dados de cada
+  conta. As fotos de comprovantes da família não existem nesta release.
 - A localização só é usada quando você pede "usar localização atual" e concede a permissão.
 - Para transformar a localização em endereço e para buscar um endereço digitado, o app envia as coordenadas ou o texto da busca ao serviço de geocodificação do sistema, que no Android é do Google.
 - O app não vende dados nem usa anúncios. Consulte a política de privacidade publicada antes da
@@ -249,5 +269,5 @@ custom ROM e se o erro apareceu com internet ou offline.
 - [ ] Busquei no Histórico por estabelecimento, observação e local, combinei categoria e período, alternei a ordenação e limpei os filtros pelos chips.
 - [ ] Exportei a lista filtrada do Histórico em CSV e abri o arquivo.
 - [ ] Testei o app sem internet.
-- [ ] Testei as features de conta e família, se estiverem na release.
+- [ ] Testei criar conta, entrar, sincronizar e sair, quando a release tiver conta.
 - [ ] Reportei cada problema com o ID do caso de teste e a versão.
