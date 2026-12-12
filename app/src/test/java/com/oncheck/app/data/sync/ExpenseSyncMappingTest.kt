@@ -2,8 +2,8 @@ package com.oncheck.app.data.sync
 
 import com.oncheck.app.data.local.ExpenseEntity
 import com.oncheck.app.data.local.SyncStatus
-import com.oncheck.app.data.remote.RemoteExpense
 import com.oncheck.app.domain.model.ExpenseSource
+import com.oncheck.app.domain.remote.RemoteExpense
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals

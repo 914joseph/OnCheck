@@ -143,7 +143,8 @@ Caminhos a partir de `app/src/main/java/com/oncheck/app/`:
 | Pacote | Conteúdo |
 |---|---|
 | `domain/model` | Modelos puros (`Expense`, `ExpenseCategory`) |
-| `domain/repository` | Interfaces (`ExpenseRepository`, `ReceiptAnalyzer`) |
+| `domain/repository` | Interfaces (`ExpenseRepository`, `ReceiptAnalyzer`, `SessionManager`) |
+| `domain/remote` | Interfaces do backend (`RemoteAuthDataSource`, `RemoteDataSource`, `RemoteStorageDataSource`), `RemoteException` e DTOs de fio. Sem SDK |
 | `data/local` | Room: entidades, DAOs, `AppDatabase`, migrations |
 | `data/remote` | Chamadas a serviços externos (IA) |
 | `data/repository` | Implementações dos repositórios |

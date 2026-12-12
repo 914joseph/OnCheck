@@ -7,9 +7,9 @@ import com.oncheck.app.data.local.CategoryDao
 import com.oncheck.app.data.local.ContentResolverCsvWriter
 import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ExpenseItemDao
+import com.oncheck.app.data.repository.AuthRepositoryImpl
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
-import com.oncheck.app.data.repository.SupabaseAuthRepository
-import com.oncheck.app.data.repository.SupabaseSyncRepository
+import com.oncheck.app.data.repository.SyncRepositoryImpl
 import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.ExpenseRepository
@@ -35,11 +35,11 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
-    abstract fun bindAuthRepository(implementation: SupabaseAuthRepository): AuthRepository
+    abstract fun bindAuthRepository(implementation: AuthRepositoryImpl): AuthRepository
 
     @Binds
     @Singleton
-    abstract fun bindSyncRepository(implementation: SupabaseSyncRepository): SyncRepository
+    abstract fun bindSyncRepository(implementation: SyncRepositoryImpl): SyncRepository
 }
 
 @Module

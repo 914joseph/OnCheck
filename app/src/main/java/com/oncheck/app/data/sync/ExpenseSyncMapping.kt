@@ -2,9 +2,9 @@ package com.oncheck.app.data.sync
 
 import com.oncheck.app.data.local.ExpenseEntity
 import com.oncheck.app.data.local.SyncStatus
-import com.oncheck.app.data.remote.RemoteExpense
-import com.oncheck.app.data.remote.RemoteExpenseWrite
 import com.oncheck.app.domain.model.ExpenseSource
+import com.oncheck.app.domain.remote.RemoteExpense
+import com.oncheck.app.domain.remote.RemoteExpenseWrite
 import java.time.Instant
 import java.time.OffsetDateTime
 
