@@ -129,16 +129,16 @@ npx --yes supabase@3.5.0 migration list
 ```
 
 **Status em 12/12/2026:** schema aplicado, **Confirm email** desligado e cadastro, login, sync,
-RLS e saída testados no APK 0.2.0 no emulador. O workflow de keep-alive ainda não tem os secrets
-`SUPABASE_URL`/`SUPABASE_ANON_KEY`; o projeto não deve ficar sem uso por mais de uma semana
-durante a avaliação.
+RLS e saída testados no APK 0.2.0 no emulador. Os secrets `SUPABASE_URL`/`SUPABASE_ANON_KEY`
+foram configurados e o workflow `.github/workflows/supabase-keep-alive.yml` pinga o projeto a
+cada 3 dias para evitar a pausa do plano gratuito.
 
 - O `link` pede a senha do banco. Ela não deve ser colada no chat nem no repositório.
 - No painel do Supabase, em **Authentication > Providers > Email**, desligar **Confirm email**
   para a demo. Sem isso, o cadastro cria o usuário mas não abre sessão.
 - Em **Authentication > URL Configuration**, manter a URL do app/`localhost` conforme o caso.
-- Configurar os secrets `SUPABASE_URL` e `SUPABASE_ANON_KEY` do workflow de keep-alive
-  (`.github/workflows/supabase-ping.yml`).
+- O workflow de keep-alive usa os secrets `SUPABASE_URL` e `SUPABASE_ANON_KEY`, já configurados
+  (`.github/workflows/supabase-keep-alive.yml`).
 
 ### 3.3 O que o app vai usar
 

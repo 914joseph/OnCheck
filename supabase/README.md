@@ -134,14 +134,18 @@ O workflow do GitHub Actions `.github/workflows/supabase-tests.yml` roda a cada 
 
 ---
 
-## Manutenção do Projeto Remoto (Keep-Alive Ping)
+## Manutenção do Projeto Remoto (Keep-Alive)
 
-Projetos Supabase no plano gratuito pausam automaticamente após 7 dias sem atividade no banco. Para evitar essa pausa:
-1. O workflow `.github/workflows/supabase-ping.yml` executa semanalmente (segundas-feiras).
-2. Ele faz uma requisição HTTP `GET` na REST API do PostgREST (`/rest/v1/profiles?select=id&limit=1`) utilizando a chave pública `anon`.
-3. É necessário configurar os secrets no repositório do GitHub (em **Settings > Secrets and variables > Actions**):
+Projetos Supabase no plano gratuito pausam automaticamente após 7 dias sem atividade. Para evitar
+essa pausa, o workflow `.github/workflows/supabase-keep-alive.yml` roda a cada 3 dias (03:00 UTC,
+meia-noite em Brasília) e também aceita disparo manual:
+
+1. Ele chama `GET /auth/v1/health` e exige HTTP 200.
+2. Ele consulta `profiles?select=id&limit=1` no PostgREST. A RLS responde 401/403 para o papel
+   anônimo; a consulta chega ao Postgres e conta como atividade do projeto.
+3. Configure os secrets no repositório do GitHub (em **Settings > Secrets and variables > Actions**):
    - `SUPABASE_URL`: A URL do projeto Supabase de avaliação (ex: `https://xxxx.supabase.co`).
-   - `SUPABASE_ANON_KEY`: A chave pública `anon` do projeto.
+   - `SUPABASE_ANON_KEY`: A chave pública `anon`/publishable do projeto.
 
 > [!CAUTION]
 > NUNCA coloque a chave `service_role` ou credenciais administrativas no repositório, em workflows ou no APK. Apenas a chave `anon` pública é permitida nos Secrets.
