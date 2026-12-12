@@ -50,6 +50,17 @@ class ProfileViewModelTest {
         }
 
     @Test
+    fun `a visitor profile never calls the cloud`() =
+        runTest(dispatcher) {
+            val viewModel = newViewModel()
+            runCurrent()
+
+            assertEquals(Session.Guest, viewModel.uiState.value.session)
+            assertEquals(0, auth.callCount)
+            assertEquals(0, sync.syncCount)
+        }
+
+    @Test
     fun `sign out returns to visitor and wipes the local data`() =
         runTest(dispatcher) {
             auth.signInWithEmail("a@example.test", "senha-boa")
@@ -113,7 +124,10 @@ class ProfileViewModelTest {
         var cleared = false
         private var lastSync: Long? = null
 
+        var syncCount = 0
+
         override suspend fun syncNow() {
+            syncCount++
             failure?.let { throw it }
             lastSync = SYNCED_AT
         }
