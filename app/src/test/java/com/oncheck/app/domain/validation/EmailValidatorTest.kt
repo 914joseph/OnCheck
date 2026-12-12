@@ -108,8 +108,13 @@ class EmailValidatorTest {
 
     @Test
     fun `characters outside the allowed set are invalid`() {
-        listOf("an(a)@exemplo.com", "ana<x>@exemplo.com", "ana,x@exemplo.com", "ana;x@exemplo.com", "ana\"x@exemplo.com")
-            .forEach { assertEquals(it, EmailError.INVALID, EmailValidator.validate(it)) }
+        listOf(
+            "an(a)@exemplo.com",
+            "ana<x>@exemplo.com",
+            "ana,x@exemplo.com",
+            "ana;x@exemplo.com",
+            "ana\"x@exemplo.com",
+        ).forEach { assertEquals(it, EmailError.INVALID, EmailValidator.validate(it)) }
     }
 
     @Test
