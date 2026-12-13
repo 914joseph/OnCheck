@@ -43,8 +43,8 @@ Este branch troca essa tela pelas definitivas e põe a regra de e-mail e senha e
 
 **Estado atual:** `SignInViewModel` guarda e-mail e senha, valida com `profile_error_email` e
 `profile_error_password` e expõe `signIn()` e `signUp()` na mesma tela. `Session.Authenticated`
-só tem `userId` e `email`; nada diz se o e-mail foi verificado. O Supabase está com **Confirm
-email** desligado no projeto de avaliação (README, passo 9).
+só tem `userId` e `email`; nada diz se o e-mail foi verificado. O Supabase estava com **Confirm
+email** desligado no projeto de avaliação (README, passo 9) quando a spec foi escrita.
 
 ## 3. Decisões já tomadas
 
@@ -94,10 +94,10 @@ Não redecida estas escolhas.
   começa depois de um envio aceito ou de uma recusa por limite (`RATE_LIMITED`, que mostra a
   mensagem própria de limite). Falha de rede ou do servidor não força espera. O botão "Já confirmei" renova
   a sessão (`SessionManager.refresh()`) para o Perfil ler o estado novo.
-- **Decisão do provedor de e-mail (M4.16):** manter **Confirm email desligado** no projeto de
-  avaliação e deixar SMTP próprio como caminho para uma produção real. Os motivos e as consequências
+- **Decisão do provedor de e-mail (M4.16):** o responsável ligou **Confirm email** no projeto de
+  avaliação; o SMTP próprio e a Site URL ficam como pendência do M8.17. Os motivos e as consequências
   estão em `docs/adr/0004-confirmacao-de-email.md`. O app suporta os dois estados; nada no código
-  depende da escolha. **Aguarda confirmação da pessoa** (ver seção 8).
+  depende da escolha.
 - **Sem migração de schema.** Nenhuma `@Entity` muda.
 
 ## 4. Tarefas
@@ -378,10 +378,10 @@ M4.13 e M4.14, e o commit dela fecha a issue; o ponto de verificação roda tudo
   | `ConfirmationResenderTest` | reenvio durante a espera | 0 chamadas ao servidor |
 
 - **Verificação:** `./gradlew :app:testDebugUnitTest`, `:app:assembleDebug`, `ktlintCheck`. No
-  emulador com **Confirm email desligado** (estado atual do projeto): o Perfil mostra "E-mail
-  verificado". O estado "não verificado" só se vê com a confirmação ligada ou com a conta
-  criada sem sessão; essa parte exige a pessoa mexer no painel do Supabase e fica como pendência
-  registrada no PR, sem inventar resultado.
+  emulador com **Confirm email ligado** (estado atual do projeto): o cadastro termina em "Confirme
+  seu e-mail", entrar antes de confirmar mostra o aviso e o reenvio, e entrar depois de confirmar
+  mostra "E-mail verificado" no Perfil. O estado "não verificado" do Perfil exige uma sessão aberta
+  antes da confirmação e fica coberto só por teste unitário; isso vai registrado no PR.
 - **Não fazer:** backend de avaliação e SMTP de produção (M8.17), redefinição de senha (M4.32),
   bloquear o app inteiro até verificar, mensagem que revele se o e-mail existe.
 - **Ponto de verificação:** `./gradlew :app:testDebugUnitTest` e só continue se passar.
@@ -446,9 +446,10 @@ docs(avaliacao): atualizar roteiro de cadastro e verificacao de e-mail   refs #1
 
 ## 8. Para a pessoa revisar
 
-- **Decisão da M4.16:** o ADR 0004 propõe manter a confirmação de e-mail desligada na avaliação (como
-  o README, o `PLANO-CORE-FINAL` e o AV-26 já assumem) e deixar SMTP próprio para produção. Se a escolha for
-  outra, só a documentação e o painel mudam; o código serve às duas.
+- **Decisão da M4.16:** a confirmação de e-mail está ligada no projeto (ADR 0004). Falta SMTP próprio
+  e a Site URL no painel; sem o SMTP, o limite do provedor embutido bloqueia cadastros por cerca de
+  uma hora. O código serve aos dois estados. O `PLANO-CORE-FINAL` ainda assume a confirmação
+  desligada e precisa ser alinhado por quem o mantém.
 - Em "Criar conta": o erro não pode aparecer antes de a pessoa mexer no campo, e o checklist tem
   de acompanhar cada letra.
 - Se o estado "não verificado" for conferido de verdade, é preciso ligar **Confirm email** no painel
