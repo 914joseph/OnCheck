@@ -142,7 +142,8 @@ avaliação.
    recusa cadastros e reenvios ao ultrapassá-lo; por isso o projeto usa um SMTP próprio
    (**Authentication > Emails > SMTP Settings**) e a **Site URL** e as **Redirect URLs** em
    **Authentication > URL Configuration** apontam para a página de confirmação
-   (`https://914joseph.github.io/OnCheck/confirmado`, ainda por publicar). A decisão e os motivos
+   (`https://914joseph.github.io/OnCheck/confirmado`, arquivo `docs/confirmado/index.html`; ative o
+   GitHub Pages em **Settings > Pages**, branch `main`, pasta `/docs`). A decisão e os motivos
    estão em
    [`docs/adr/0004-confirmacao-de-email.md`](docs/adr/0004-confirmacao-de-email.md).
 

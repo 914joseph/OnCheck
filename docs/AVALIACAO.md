@@ -193,7 +193,8 @@ e a entrada seguinte abriu a Home com "E-mail verificado" no Perfil (os e-mails 
 públicas do mailinator). AV-73: cadastrar de novo um e-mail confirmado mostrou "Confirme seu e-mail".
 AV-74: "Confirme o e-mail antes de entrar.", reenvio com "Enviamos um novo e-mail…" e contagem de 60 s;
 a mensagem de limite também foi vista, quando o provedor embutido ainda estava ativo. A página
-`/confirmado` do link ainda não existe (404). Todos precisam ser repetidos no APK de release.
+`/confirmado` do link está em `docs/confirmado/index.html` e só abre depois do merge e de ativar o
+GitHub Pages. Todos precisam ser repetidos no APK de release.
 
 ### 5.7 Notificações
 

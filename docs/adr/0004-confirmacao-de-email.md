@@ -27,9 +27,11 @@ reenvios foram recusados por cerca de uma hora, até o limite liberar.
    (cerca de 500 e-mails por dia) deve ser trocado por um provedor transacional com domínio próprio,
    no `chore/backend-avaliacao` (M8.17). A senha de app fica só no painel do Supabase.
 3. **Site URL e Redirect URLs** apontam para `https://914joseph.github.io/OnCheck/confirmado`
-   (2026-12-13). O link do e-mail confirma a conta e redireciona para essa página, que precisa existir
-   (GitHub Pages); enquanto não existir, a pessoa vê um 404 mas a conta fica confirmada, e basta
-   voltar ao app e tocar em **Entrar**.
+   (2026-12-13). O link do e-mail confirma a conta e redireciona para essa página, que é estática
+   (`docs/confirmado/index.html`, sem script) e diz para voltar ao app e tocar em **Entrar**. Ela só
+   é publicada com o GitHub Pages ativo em **Settings > Pages** (branch `main`, pasta `/docs`), o que
+   exige o merge e, enquanto o repositório for privado, um plano do GitHub que permita Pages
+   privado. Sem a publicação a pessoa vê um 404, mas a conta fica confirmada do mesmo jeito.
 4. **O app suporta os dois estados** e nada no código depende da escolha:
    - confirmação desligada: o cadastro abre a sessão e o Perfil mostra "E-mail verificado";
    - confirmação ligada: o cadastro termina na tela "Confirme seu e-mail", com reenvio; entrar antes
