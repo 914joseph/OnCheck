@@ -160,7 +160,7 @@ do caso (por exemplo, `AV-12`).
 
 | ID | Passos | Resultado esperado | Estado |
 |---|---|---|---|
-| AV-26 | No "Bem-vindo", toque em **Criar conta** (ou, no Perfil de visitante, em **Entrar ou criar conta** e depois em **Não tem conta? Criar conta**). Preencha e-mail, confirmação do e-mail e uma senha que cumpra o checklist. | A tela "Criar conta" abre; o botão só habilita com tudo válido. Com a confirmação de e-mail ligada no servidor (estado atual, ADR 0004), aparece a tela "Confirme seu e-mail" com o botão de reenvio; abra o link recebido, volte ao app, toque em **Ir para entrar** e entre: a Home abre e o Perfil mostra o e-mail e "E-mail verificado". Se o servidor mostrar "Muitas tentativas", o limite de e-mails do provedor foi atingido: aguarde cerca de uma hora. | ⏳ |
+| AV-26 | No "Bem-vindo", toque em **Criar conta** (ou, no Perfil de visitante, em **Entrar ou criar conta** e depois em **Não tem conta? Criar conta**). Preencha e-mail, confirmação do e-mail e uma senha que cumpra o checklist. | A tela "Criar conta" abre; o botão só habilita com tudo válido. Com a confirmação de e-mail ligada no servidor (estado atual, ADR 0004), aparece a tela "Confirme seu e-mail" com o botão de reenvio; abra o link recebido, volte ao app, toque em **Ir para entrar** e entre: a Home abre e o Perfil mostra o e-mail e "E-mail verificado". Se o app mostrar "Muitas tentativas" ou "O limite de e-mails foi atingido", aguarde alguns minutos e tente de novo. | ⏳ |
 | AV-27 | Depois de entrar, feche e reabra o app. | A sessão continua e o Perfil mostra a conta, sem pedir login de novo. | ✅ |
 | AV-28 | Crie uma despesa logado e toque em **Sincronizar agora**. | A despesa e as categorias sobem para o Supabase; a mensagem de sucesso aparece e a despesa continua na lista. | ✅ |
 | AV-29 | Entre na mesma conta em outro aparelho (ou depois de limpar os dados) e sincronize. | As despesas e categorias sincronizadas aparecem; itens da nota e foto do recibo não são transferidos. | ✅ |
@@ -187,12 +187,13 @@ Limitações conhecidas desta versão: a exclusão de categoria feita em outro a
 aparelho local; não há sincronização automática; itens da nota e foto do recibo não sobem.
 Os casos AV-01, AV-02, AV-26, AV-31 e AV-67 a AV-69 mudaram com o modo visitante formal e passaram no
 emulador em build de debug; falta repeti-los no APK de release.
-Os casos AV-70 a AV-72 passaram no emulador em build de debug. AV-26 passou nesse build até o fim: o
-cadastro mostrou "Confirme seu e-mail", o link do e-mail foi aberto e a entrada seguinte abriu a Home
-com "E-mail verificado" no Perfil (a aba de e-mail foi uma caixa pública do mailinator). AV-74 passou
-com o limite de e-mails já atingido: "Confirme o e-mail antes de entrar.", a mensagem de limite e a
-contagem de 60 s; o texto de sucesso do reenvio não foi visto porque o provedor recusou o envio.
-AV-73 ainda não foi executado, pelo mesmo limite. Todos precisam ser repetidos no APK de release.
+Os casos AV-26 e AV-70 a AV-74 passaram no emulador em build de debug, com a confirmação de e-mail
+ligada e SMTP próprio. AV-26: o cadastro mostrou "Confirme seu e-mail", o link do e-mail foi aberto
+e a entrada seguinte abriu a Home com "E-mail verificado" no Perfil (os e-mails foram para caixas
+públicas do mailinator). AV-73: cadastrar de novo um e-mail confirmado mostrou "Confirme seu e-mail".
+AV-74: "Confirme o e-mail antes de entrar.", reenvio com "Enviamos um novo e-mail…" e contagem de 60 s;
+a mensagem de limite também foi vista, quando o provedor embutido ainda estava ativo. A página
+`/confirmado` do link ainda não existe (404). Todos precisam ser repetidos no APK de release.
 
 ### 5.7 Notificações
 

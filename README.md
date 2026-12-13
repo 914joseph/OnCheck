@@ -139,9 +139,11 @@ avaliação.
    Providers > Email** no painel do Supabase. Ligada (estado atual do projeto), a conta só entra
    depois de clicar no link; o app mostra a tela "Confirme seu e-mail" com reenvio. Desligada, o
    cadastro já abre a sessão. O provedor de e-mail embutido tem limite baixo de envios por hora e
-   recusa cadastros e reenvios ao ultrapassá-lo; para a entrega, configure um SMTP próprio e a
-   **Site URL** em **Authentication > URL Configuration** (sem ela o link redireciona para
-   `localhost`). A decisão e os motivos estão em
+   recusa cadastros e reenvios ao ultrapassá-lo; por isso o projeto usa um SMTP próprio
+   (**Authentication > Emails > SMTP Settings**) e a **Site URL** e as **Redirect URLs** em
+   **Authentication > URL Configuration** apontam para a página de confirmação
+   (`https://914joseph.github.io/OnCheck/confirmado`, ainda por publicar). A decisão e os motivos
+   estão em
    [`docs/adr/0004-confirmacao-de-email.md`](docs/adr/0004-confirmacao-de-email.md).
 
 Também é possível compilar e executar os testes unitários pelo terminal:

@@ -20,14 +20,16 @@ reenvios foram recusados por cerca de uma hora, até o limite liberar.
 ## Decisão
 
 1. **Projeto de avaliação:** **Confirm email ligado.** A conta só entra depois de clicar no link.
-2. **Antes da release de avaliação:** configurar **SMTP próprio** em **Authentication > Emails >
-   SMTP Settings** (pendência do `chore/backend-avaliacao`, M8.17). Sem isso, a terceira pessoa
-   que tentar criar conta na mesma hora não recebe o e-mail e o fluxo trava. Se não houver SMTP até
-   a entrega, desligar **Confirm email** é a alternativa que mantém o roteiro de avaliação
-   executável.
-3. **Configurar a Site URL** em **Authentication > URL Configuration**. Hoje ela não está definida:
-   o link do e-mail confirma a conta, mas redireciona para `http://localhost:3000`, que não abre no
-   celular. A conta fica confirmada mesmo assim; a pessoa volta ao app e toca em **Entrar**.
+2. **SMTP próprio configurado** em **Authentication > Emails > SMTP Settings** (2026-12-13), com uma
+   conta Gmail e senha de app, remetente "OnCheck". Depois disso quatro cadastros seguidos foram
+   aceitos e o e-mail chegou com o nome do remetente certo. Sem o SMTP próprio, cadastros e reenvios
+   eram recusados por cerca de uma hora (`over_email_send_rate_limit`). Para a produção real, o Gmail
+   (cerca de 500 e-mails por dia) deve ser trocado por um provedor transacional com domínio próprio,
+   no `chore/backend-avaliacao` (M8.17). A senha de app fica só no painel do Supabase.
+3. **Site URL e Redirect URLs** apontam para `https://914joseph.github.io/OnCheck/confirmado`
+   (2026-12-13). O link do e-mail confirma a conta e redireciona para essa página, que precisa existir
+   (GitHub Pages); enquanto não existir, a pessoa vê um 404 mas a conta fica confirmada, e basta
+   voltar ao app e tocar em **Entrar**.
 4. **O app suporta os dois estados** e nada no código depende da escolha:
    - confirmação desligada: o cadastro abre a sessão e o Perfil mostra "E-mail verificado";
    - confirmação ligada: o cadastro termina na tela "Confirme seu e-mail", com reenvio; entrar antes
@@ -39,15 +41,15 @@ reenvios foram recusados por cerca de uma hora, até o limite liberar.
 6. **O app não revela quais e-mails existem.** O reenvio responde igual exista a conta ou não, e o
    Supabase, com a confirmação ligada, devolve sucesso também ao cadastrar um e-mail que já existe
    (proteção contra enumeração, conforme a documentação do Supabase): nesse caso a tela mostra
-   "Confirme seu e-mail" em vez de "e-mail já cadastrado". Esse comportamento não foi conferido no
-   aparelho, porque o limite de e-mails do provedor embutido impediu novos cadastros durante os
-   testes.
+   "Confirme seu e-mail" em vez de "e-mail já cadastrado". Conferido no emulador: cadastrar de novo
+   um e-mail já confirmado levou à tela "Confirme seu e-mail".
 
 ## Consequências
 
-- Com a confirmação ligada, cada avaliador precisa de uma caixa de e-mail que consiga abrir, e o
-  limite do provedor embutido pode bloquear o cadastro por até uma hora. O roteiro de avaliação
-  (`docs/AVALIACAO.md`, AV-26 e AV-73) descreve esse caminho e o que fazer quando o limite aparece.
+- Com a confirmação ligada, cada avaliador precisa de uma caixa de e-mail que consiga abrir. O
+  roteiro de avaliação (`docs/AVALIACAO.md`, AV-26 e AV-73) descreve esse caminho.
+- O envio depende da conta Gmail do responsável: se a senha de app for revogada ou o limite diário
+  do Gmail estourar, cadastros e reenvios passam a falhar com erro do servidor.
 - O erro "Este e-mail já está cadastrado." deve aparecer só com a confirmação desligada. Com ela
   ligada, o caso é tratado como o de um cadastro novo.
 - O estado "e-mail não verificado" no Perfil exige uma sessão aberta antes da confirmação, o que só
