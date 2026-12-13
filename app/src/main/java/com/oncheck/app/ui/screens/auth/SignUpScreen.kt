@@ -93,6 +93,7 @@ private fun SignUpForm(
     viewModel: SignUpViewModel,
     onGoToSignIn: () -> Unit,
 ) {
+    val fields by viewModel.formFields.collectAsStateWithLifecycle()
     Text(
         text = stringResource(R.string.auth_sign_up_heading),
         style = MaterialTheme.typography.headlineSmall,
@@ -102,7 +103,7 @@ private fun SignUpForm(
         style = MaterialTheme.typography.bodyMedium,
     )
     EmailField(
-        value = state.email,
+        value = fields.email,
         onValueChange = viewModel::onEmailChange,
         label = stringResource(R.string.profile_email),
         errorText = state.emailError?.let { stringResource(it.messageRes()) },
@@ -112,7 +113,7 @@ private fun SignUpForm(
         modifier = Modifier.fillMaxWidth(),
     )
     EmailField(
-        value = state.emailConfirmation,
+        value = fields.emailConfirmation,
         onValueChange = viewModel::onEmailConfirmationChange,
         label = stringResource(R.string.auth_email_confirmation_label),
         errorText = state.confirmationError?.let { stringResource(it.messageRes()) },
@@ -122,7 +123,7 @@ private fun SignUpForm(
         modifier = Modifier.fillMaxWidth(),
     )
     PasswordField(
-        value = state.password,
+        value = fields.password,
         onValueChange = viewModel::onPasswordChange,
         label = stringResource(R.string.profile_password),
         errorText = state.passwordError?.let { stringResource(it.messageRes()) },

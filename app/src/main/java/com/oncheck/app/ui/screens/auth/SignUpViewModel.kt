@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -59,6 +60,12 @@ class SignUpViewModel
         private val form = MutableStateFlow(FormState())
         private val operation = MutableStateFlow(OperationState())
         private val resender = ConfirmationResender(viewModelScope, authRepository)
+
+        /**
+         * O texto dos campos vem direto daqui, sem passar pelo `combine` do [uiState]: o campo de
+         * texto precisa do valor novo no mesmo quadro, senão digitar rápido embaralha as letras.
+         */
+        val formFields: StateFlow<FormState> = form.asStateFlow()
 
         val uiState: StateFlow<SignUpUiState> =
             combine(authRepository.session, form, operation, resender.state) { session, form, operation, resend ->
@@ -154,7 +161,7 @@ class SignUpViewModel
                 else -> null
             }
 
-        private data class FormState(
+        data class FormState(
             val email: String = "",
             val emailConfirmation: String = "",
             val password: String = "",

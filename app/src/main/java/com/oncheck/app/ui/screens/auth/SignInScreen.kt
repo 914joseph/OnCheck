@@ -92,6 +92,7 @@ private fun SignInForm(
     state: SignInUiState,
     viewModel: SignInViewModel,
 ) {
+    val fields by viewModel.formFields.collectAsStateWithLifecycle()
     Text(
         text = stringResource(R.string.profile_sign_in_title),
         style = MaterialTheme.typography.headlineSmall,
@@ -101,7 +102,7 @@ private fun SignInForm(
         style = MaterialTheme.typography.bodyMedium,
     )
     EmailField(
-        value = state.email,
+        value = fields.email,
         onValueChange = viewModel::onEmailChange,
         label = stringResource(R.string.profile_email),
         errorText = state.emailError?.let { stringResource(it.messageRes()) },
@@ -110,7 +111,7 @@ private fun SignInForm(
         modifier = Modifier.fillMaxWidth(),
     )
     PasswordField(
-        value = state.password,
+        value = fields.password,
         onValueChange = viewModel::onPasswordChange,
         label = stringResource(R.string.profile_password),
         errorText = state.passwordError?.let { stringResource(it.messageRes()) },
