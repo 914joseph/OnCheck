@@ -1,9 +1,14 @@
 package com.oncheck.app.ui.screens.profile
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.R
+import com.oncheck.app.data.remote.GoogleCredentialResult
+import com.oncheck.app.data.remote.GoogleIdTokenRequester
+import com.oncheck.app.domain.model.AuthProvider
+import com.oncheck.app.domain.model.GoogleAccountRules
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.SyncRepository
@@ -38,6 +43,7 @@ class ProfileViewModel
     constructor(
         private val authRepository: AuthRepository,
         private val syncRepository: SyncRepository,
+        private val googleSignIn: GoogleIdTokenRequester,
     ) : ViewModel() {
         private val operation =
             MutableStateFlow(OperationState(lastSyncAt = syncRepository.lastSyncAt()))
@@ -149,6 +155,73 @@ class ProfileViewModel
                 } catch (e: Exception) {
                     operation.update { it.copy(isCheckingEmail = false, errorRes = e.toAccountMessageRes()) }
                 }
+            }
+        }
+
+        /** Guarda a Activity da tela antes de abrir o seletor do Google. */
+        fun prepareGoogleSignIn(context: Context) {
+            googleSignIn.bind(context)
+        }
+
+        /** A reautenticação do vínculo é a pessoa escolher a conta Google de novo. */
+        fun linkGoogle() {
+            val session = uiState.value.session as? Session.Authenticated ?: return
+            if (AuthProvider.GOOGLE in session.providers) return
+            if (!tryStartAccountChange()) return
+            viewModelScope.launch {
+                try {
+                    when (val result = googleSignIn.request()) {
+                        GoogleCredentialResult.Cancelled -> Unit
+                        is GoogleCredentialResult.Token -> {
+                            authRepository.linkGoogle(result.idToken, result.rawNonce)
+                            operation.update { it.copy(messageRes = R.string.profile_message_google_linked) }
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    operation.update { it.copy(errorRes = e.toAccountMessageRes()) }
+                } finally {
+                    operation.update { it.copy(isSubmitting = false) }
+                }
+            }
+        }
+
+        /**
+         * Pede a senha de novo e só então desvincula. Senha vazia nem sai da tela;
+         * conta só com Google nem chega ao servidor.
+         */
+        fun unlinkGoogle(password: String) {
+            if (password.isEmpty()) return
+            val session = uiState.value.session as? Session.Authenticated ?: return
+            if (!GoogleAccountRules.canUnlink(session.providers)) {
+                operation.update {
+                    it.copy(messageRes = null, errorRes = R.string.profile_error_google_only_login)
+                }
+                return
+            }
+            if (!tryStartAccountChange()) return
+            viewModelScope.launch {
+                try {
+                    authRepository.unlinkGoogle(password)
+                    operation.update { it.copy(messageRes = R.string.profile_message_google_unlinked) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    operation.update { it.copy(errorRes = e.toAccountMessageRes()) }
+                } finally {
+                    operation.update { it.copy(isSubmitting = false) }
+                }
+            }
+        }
+
+        /** Reserva vínculo ou desvínculo: um toque duplo não chama o servidor duas vezes. */
+        private fun tryStartAccountChange(): Boolean {
+            while (true) {
+                val current = operation.value
+                if (current.isSubmitting || current.isSyncing || current.isCheckingEmail) return false
+                val next = current.copy(isSubmitting = true, messageRes = null, errorRes = null)
+                if (operation.compareAndSet(current, next)) return true
             }
         }
 
