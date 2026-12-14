@@ -1,14 +1,17 @@
 package com.oncheck.app.ui.screens.profile
 
 import com.oncheck.app.R
+import com.oncheck.app.data.remote.GoogleCredentialResult
 import com.oncheck.app.data.remote.SessionManagerImpl
 import com.oncheck.app.data.repository.AuthRepositoryImpl
+import com.oncheck.app.domain.model.AuthProvider
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.remote.RemoteAuthStatus
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteUser
 import com.oncheck.app.domain.repository.SyncRepository
+import com.oncheck.app.testing.FakeGoogleIdTokenRequester
 import com.oncheck.app.testing.FakeGuestModeStore
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
 import kotlinx.coroutines.CompletableDeferred
@@ -34,6 +37,7 @@ import org.junit.Test
 class ProfileViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa", id = "u1") }
+    private val google = FakeGoogleIdTokenRequester()
     private val sync = FakeSyncRepository()
 
     @Before
@@ -395,6 +399,87 @@ class ProfileViewModelTest {
             assertTrue(sync.kept)
         }
 
+    @Test
+    fun `linking google shows it on the session and cancelling does not`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            val viewModel = newViewModel()
+
+            google.next = GoogleCredentialResult.Cancelled
+            viewModel.linkGoogle()
+            runCurrent()
+            val cancelled = viewModel.uiState.value
+            assertNull(cancelled.errorRes)
+            assertNull(cancelled.messageRes)
+            assertFalse(AuthProvider.GOOGLE in (cancelled.session as Session.Authenticated).providers)
+            assertEquals(1, google.requestCount)
+
+            google.next = GoogleCredentialResult.Token(idToken = "google-token", rawNonce = "nonce-raw")
+            viewModel.linkGoogle()
+            runCurrent()
+
+            val linked = viewModel.uiState.value.session as Session.Authenticated
+            assertEquals(setOf(AuthProvider.EMAIL, AuthProvider.GOOGLE), linked.providers)
+            assertEquals(R.string.profile_message_google_linked, viewModel.uiState.value.messageRes)
+            assertFalse(viewModel.uiState.value.isSubmitting)
+        }
+
+    @Test
+    fun `a wrong password does not unlink google and the right one does`() =
+        runTest(dispatcher) {
+            auth.addGoogleAccount(
+                idToken = "google-token",
+                email = "a@example.test",
+                id = "u1",
+                password = "senha-boa",
+            )
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            val viewModel = newViewModel()
+
+            viewModel.unlinkGoogle("errada")
+            runCurrent()
+            val stillLinked = viewModel.uiState.value
+            assertEquals(R.string.profile_error_credentials, stillLinked.errorRes)
+            assertTrue(AuthProvider.GOOGLE in (stillLinked.session as Session.Authenticated).providers)
+
+            viewModel.unlinkGoogle("senha-boa")
+            runCurrent()
+            val unlinked = viewModel.uiState.value.session as Session.Authenticated
+            assertFalse(AuthProvider.GOOGLE in unlinked.providers)
+            assertEquals(R.string.profile_message_google_unlinked, viewModel.uiState.value.messageRes)
+        }
+
+    @Test
+    fun `a google only account cannot be unlinked`() =
+        runTest(dispatcher) {
+            auth.addGoogleAccount(idToken = "google-token", email = "g@example.test", id = "g1")
+            auth.signInWithGoogle("google-token", "nonce-raw")
+            val calls = auth.callCount
+            val viewModel = newViewModel()
+
+            viewModel.unlinkGoogle("qualquer")
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(R.string.profile_error_google_only_login, state.errorRes)
+            assertEquals(setOf(AuthProvider.GOOGLE), (state.session as Session.Authenticated).providers)
+            assertEquals(calls, auth.callCount)
+        }
+
+    @Test
+    fun `an empty password does not reach the server`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            val viewModel = newViewModel()
+            val calls = auth.callCount
+
+            viewModel.unlinkGoogle("")
+            runCurrent()
+
+            assertEquals(calls, auth.callCount)
+            assertNull(viewModel.uiState.value.errorRes)
+        }
+
     private fun signInUnverified() {
         auth.setStatus(RemoteAuthStatus.Authenticated(RemoteUser("u9", "b@example.test", emailVerified = false)))
         auth.addAccount("b@example.test", "senha-boa", id = "u9", verified = false)
@@ -402,7 +487,7 @@ class ProfileViewModelTest {
 
     private fun TestScope.newViewModel(): ProfileViewModel {
         val sessionManager = SessionManagerImpl(auth, FakeGuestModeStore(chosen = true))
-        val viewModel = ProfileViewModel(AuthRepositoryImpl(auth, sessionManager), sync)
+        val viewModel = ProfileViewModel(AuthRepositoryImpl(auth, sessionManager), sync, google)
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
         return viewModel

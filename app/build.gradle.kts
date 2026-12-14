@@ -19,6 +19,15 @@ val hasReleaseSigning =
     listOf(releaseKeystorePath, releaseKeystorePassword, releaseKeyAlias, releaseKeyPassword)
         .all { !it.isNullOrBlank() }
 
+// ID público do cliente OAuth Web. O segredo fica no provedor Google do Supabase, nunca aqui.
+val googleWebClientId =
+    providers
+        .gradleProperty("GOOGLE_WEB_CLIENT_ID")
+        .orElse("")
+        .get()
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+
 android {
     namespace = "com.oncheck.app"
     compileSdk = 37
@@ -39,6 +48,8 @@ android {
             "SUPABASE_PUBLISHABLE_KEY",
             "\"sb_publishable_64I0F0xK-UJJNqf5miloAQ_bTDuM0in\"",
         )
+        // Sem a propriedade GOOGLE_WEB_CLIENT_ID, o botão avisa que o login não está configurado.
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     signingConfigs {
@@ -156,4 +167,9 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:postgrest-kt")
     implementation("io.github.jan-tennert.supabase:storage-kt")
     implementation("io.ktor:ktor-client-okhttp:3.6.0")
+
+    // Versões provadas no spike de contas (ADR 0001). O play-services-auth é o provedor do seletor.
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
 }

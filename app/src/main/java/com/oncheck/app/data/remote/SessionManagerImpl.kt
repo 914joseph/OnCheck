@@ -28,6 +28,8 @@ class SessionManagerImpl
                             userId = status.user.id,
                             email = status.user.email,
                             emailVerified = status.user.emailVerified,
+                            providers = status.user.providers,
+                            googleIdentityId = status.user.googleIdentityId,
                         )
                 }
             }.distinctUntilChanged()

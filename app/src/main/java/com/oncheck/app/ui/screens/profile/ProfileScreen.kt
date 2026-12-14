@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,14 +35,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
+import com.oncheck.app.domain.model.AuthProvider
+import com.oncheck.app.domain.model.GoogleAccountRules
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.ui.common.ResendConfirmationButton
 import com.oncheck.app.ui.common.ResendFeedback
+import com.oncheck.app.ui.screens.auth.PasswordField
 import java.text.DateFormat
 import java.util.Date
 
@@ -53,6 +58,12 @@ fun ProfileScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var signOutStep by rememberSaveable { mutableStateOf(SignOutStep.NONE) }
+    var unlinkGoogleOpen by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    LaunchedEffect(state.messageRes) {
+        if (state.messageRes == R.string.profile_message_google_unlinked) unlinkGoogleOpen = false
+    }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_profile)) }) },
@@ -85,6 +96,14 @@ fun ProfileScreen(
                         onSync = viewModel::syncNow,
                         onResendConfirmation = viewModel::resendConfirmation,
                         onRecheckEmail = viewModel::recheckEmailVerification,
+                        onLinkGoogle = {
+                            viewModel.prepareGoogleSignIn(context)
+                            viewModel.linkGoogle()
+                        },
+                        onUnlinkGoogle = {
+                            viewModel.dismissError()
+                            unlinkGoogleOpen = true
+                        },
                         onSignOut = { signOutStep = SignOutStep.CHOOSE },
                     )
             }
@@ -111,6 +130,18 @@ fun ProfileScreen(
                 },
                 onCancel = { signOutStep = SignOutStep.NONE },
             )
+    }
+
+    if (unlinkGoogleOpen) {
+        UnlinkGoogleDialog(
+            isSubmitting = state.isSubmitting,
+            errorRes = state.errorRes,
+            onConfirm = viewModel::unlinkGoogle,
+            onCancel = {
+                unlinkGoogleOpen = false
+                viewModel.dismissError()
+            },
+        )
     }
 }
 
@@ -207,6 +238,8 @@ private fun SignedInContent(
     onSync: () -> Unit,
     onResendConfirmation: () -> Unit,
     onRecheckEmail: () -> Unit,
+    onLinkGoogle: () -> Unit,
+    onUnlinkGoogle: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     Text(
@@ -218,6 +251,12 @@ private fun SignedInContent(
         session = session,
         onResend = onResendConfirmation,
         onRecheck = onRecheckEmail,
+    )
+    GoogleAccountCard(
+        session = session,
+        isSubmitting = state.isSubmitting || state.isSyncing,
+        onLink = onLinkGoogle,
+        onUnlink = onUnlinkGoogle,
     )
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -312,6 +351,105 @@ private fun EmailVerificationStatus(
             }
         }
     }
+}
+
+@Composable
+private fun GoogleAccountCard(
+    session: Session.Authenticated,
+    isSubmitting: Boolean,
+    onLink: () -> Unit,
+    onUnlink: () -> Unit,
+) {
+    val linked = AuthProvider.GOOGLE in session.providers
+    val canUnlink = GoogleAccountRules.canUnlink(session.providers)
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.profile_google_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text =
+                    stringResource(
+                        if (linked) R.string.profile_google_linked else R.string.profile_google_not_linked,
+                    ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            when {
+                !linked ->
+                    OutlinedButton(
+                        onClick = onLink,
+                        enabled = !isSubmitting,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.profile_google_link))
+                    }
+                canUnlink ->
+                    OutlinedButton(
+                        onClick = onUnlink,
+                        enabled = !isSubmitting,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.profile_google_unlink))
+                    }
+                else ->
+                    Text(
+                        text = stringResource(R.string.profile_google_only_method),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnlinkGoogleDialog(
+    isSubmitting: Boolean,
+    @androidx.annotation.StringRes errorRes: Int?,
+    onConfirm: (String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { if (!isSubmitting) onCancel() },
+        title = { Text(stringResource(R.string.profile_google_unlink_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.profile_google_unlink_message))
+                PasswordField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = stringResource(R.string.profile_password),
+                    errorText = null,
+                    enabled = !isSubmitting,
+                    onDone = { if (password.isNotEmpty() && !isSubmitting) onConfirm(password) },
+                )
+                errorRes?.let { error ->
+                    Text(
+                        text = stringResource(error),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(password) },
+                enabled = password.isNotEmpty() && !isSubmitting,
+            ) {
+                Text(stringResource(R.string.profile_google_unlink_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel, enabled = !isSubmitting) {
+                Text(stringResource(R.string.profile_cancel))
+            }
+        },
+    )
 }
 
 @Composable

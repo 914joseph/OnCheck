@@ -1,6 +1,9 @@
 package com.oncheck.app.di
 
 import com.oncheck.app.BuildConfig
+import com.oncheck.app.data.remote.CredentialManagerGoogleIdTokenRequester
+import com.oncheck.app.data.remote.GoogleIdTokenRequester
+import com.oncheck.app.data.remote.GoogleWebClientId
 import com.oncheck.app.data.remote.SessionManagerImpl
 import com.oncheck.app.data.remote.SupabaseAuthDataSource
 import com.oncheck.app.data.remote.SupabaseConfig
@@ -36,6 +39,11 @@ abstract class RemoteModule {
     @Singleton
     abstract fun bindSessionManager(implementation: SessionManagerImpl): SessionManager
 
+    @Binds
+    abstract fun bindGoogleIdTokenRequester(
+        implementation: CredentialManagerGoogleIdTokenRequester,
+    ): GoogleIdTokenRequester
+
     companion object {
         /** A chave é a publicável do projeto (pública por desenho); nunca a `service_role`. */
         @Provides
@@ -45,5 +53,10 @@ abstract class RemoteModule {
                 url = BuildConfig.SUPABASE_URL,
                 publishableKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY,
             )
+
+        /** ID público do cliente OAuth Web. O segredo fica só no provedor Google do Supabase. */
+        @Provides
+        @Singleton
+        fun provideGoogleWebClientId(): GoogleWebClientId = GoogleWebClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
     }
 }

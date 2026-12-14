@@ -146,6 +146,16 @@ avaliação.
    GitHub Pages em **Settings > Pages**, branch `main`, pasta `/docs`). A decisão e os motivos
    estão em
    [`docs/adr/0004-confirmacao-de-email.md`](docs/adr/0004-confirmacao-de-email.md).
+10. Login com Google usa o Credential Manager e entrega o ID token ao Supabase. São dois clientes
+    OAuth no Google Cloud: um **Web** (o ID entra no app; o segredo fica só em **Authentication >
+    Providers > Google** no Supabase) e um **Android** com o pacote `com.oncheck.app` e o SHA-1 de
+    debug e o de release (o de debug sai de `.\gradlew.bat :app:signingReport`, variante `debug`).
+    A redirect autorizada do cliente Web é a URL do projeto com sufixo `/auth/v1/callback`. No
+    provedor Google, deixe **Skip nonce check** desligado e ligue **Manual linking**, senão o
+    Perfil não consegue vincular. No `gradle.properties` da máquina, defina
+    `GOOGLE_WEB_CLIENT_ID` com o ID do cliente Web. Sem essa propriedade o botão avisa que o
+    login não está configurado. O emulador precisa de Google Play e de RAM suficiente: com pouca
+    memória o seletor estoura o tempo e parece que não há conta.
 
 Também é possível compilar e executar os testes unitários pelo terminal:
 
@@ -162,7 +172,8 @@ publicação do repositório.
 
 A política de privacidade é publicada antes de cada release de avaliação e explica o que fica no
 aparelho, o que é enviado ao Google (imagem ou texto do recibo) e o que é enviado ao Supabase
-quando a pessoa entra e sincroniza: o e-mail da conta, as categorias e as despesas. Itens da nota
+quando a pessoa entra e sincroniza: o e-mail da conta, as categorias e as despesas. Entrar com
+Google envia o ID token dessa conta ao Supabase, que lê dele o e-mail. Itens da nota
 e foto do recibo continuam no aparelho nesta versão. O canal para reportar uma vulnerabilidade é
 descrito em `SECURITY.md`, publicado antes da abertura do repositório.
 

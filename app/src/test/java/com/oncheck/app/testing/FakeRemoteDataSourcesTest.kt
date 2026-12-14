@@ -1,5 +1,6 @@
 package com.oncheck.app.testing
 
+import com.oncheck.app.domain.model.AuthProvider
 import com.oncheck.app.domain.remote.RemoteAuthStatus
 import com.oncheck.app.domain.remote.RemoteCategory
 import com.oncheck.app.domain.remote.RemoteCategoryWrite
@@ -104,6 +105,9 @@ class FakeRemoteDataSourcesTest {
             assertFailsWith(RemoteError.NETWORK) { auth.signInWithEmail("a@example.test", "senha-boa") }
             assertFailsWith(RemoteError.NETWORK) { auth.signUpWithEmail("b@example.test", "senha-boa") }
             assertFailsWith(RemoteError.NETWORK) { auth.refreshSession() }
+            assertFailsWith(RemoteError.NETWORK) { auth.signInWithGoogle("tok", "nonce") }
+            assertFailsWith(RemoteError.NETWORK) { auth.linkGoogle("tok", "nonce") }
+            assertFailsWith(RemoteError.NETWORK) { auth.unlinkGoogle("google-u1") }
             auth.signOut()
 
             assertNull(auth.currentUser())
@@ -120,6 +124,20 @@ class FakeRemoteDataSourcesTest {
             auth.signInWithEmail("a@example.test", "senha-boa")
 
             assertNotNull(auth.currentUser())
+        }
+
+    @Test
+    fun `auth fake links google and refuses to unlink the only way in`() =
+        runBlocking {
+            val auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa", id = "u1") }
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            auth.linkGoogle("tok", "nonce")
+            assertEquals(setOf(AuthProvider.EMAIL, AuthProvider.GOOGLE), auth.currentUser()?.providers)
+
+            auth.addGoogleAccount(idToken = "so-google", email = "g@example.test", id = "g1")
+            auth.signInWithGoogle("so-google", "nonce")
+            assertFailsWith(RemoteError.CANNOT_UNLINK_ONLY_LOGIN) { auth.unlinkGoogle("google-g1") }
+            assertEquals(setOf(AuthProvider.GOOGLE), auth.currentUser()?.providers)
         }
 
     // ---- dados ----
