@@ -27,7 +27,7 @@ editar, excluir e organizar tudo por categorias.
 | Câmera ou galeria | A câmera é opcional: dá para escolher uma foto da galeria. A permissão de câmera é pedida só ao abrir o scanner. |
 | Internet | Necessária para a IA e para a sincronização manual. Sem internet, o app continua abrindo e as despesas locais funcionam; o envio fica pendente até tocar em "Sincronizar agora". |
 | Localização | Opcional: a permissão aproximada é pedida só ao tocar em "Usar localização atual". O endereço vem do serviço de geocodificação do sistema, que precisa de internet. Com a permissão aproximada, o Android só aciona os provedores de posição para o app quando eles estão há mais de 10 minutos sem calcular uma; num emulador parado, repetir o teste antes disso mostra a mensagem de tempo esgotado. Espere, ou use "Buscar endereço". |
-| Conta | Opcional. Nesta release, a conta é de e-mail e senha; não há Google Sign-In, recuperação de senha nem família. Sem entrar, o app funciona como visitante e os dados ficam só no aparelho. |
+| Conta | Opcional. Dá para entrar com e-mail e senha ou com Google. Ainda não há recuperação de senha nem família. Sem entrar, o app funciona como visitante e os dados ficam só no aparelho. O login com Google precisa de uma conta Google no aparelho e do provedor configurado no projeto. |
 | Espaço livre | Suficiente para o APK e para as fotos de recibo que você testar. |
 
 **Não use um emulador para avaliar a IA.** O Play Integrity pode recusar emuladores e o
@@ -56,8 +56,8 @@ nele, a leitura cai no modo local e os campos vêm do OCR do aparelho, com aviso
 
 - **Continuar como visitante:** usa só o armazenamento local, sem conta. É o caminho mais
   rápido para testar o básico.
-- **Entrar ou criar conta:** necessário para sincronizar entre aparelhos. A conta é de e-mail e
-  senha; não há login com Google nem família nesta release.
+- **Entrar ou criar conta:** necessário para sincronizar entre aparelhos. Dá para entrar com
+  e-mail e senha ou, na tela Entrar, com Google. Não há família nesta release.
 - **Permissões:** a câmera é pedida no scanner. Negar a permissão não pode impedir o cadastro
   manual nem a escolha de uma foto da galeria. Notificações e localização só devem ser pedidas
   quando a feature correspondente for usada.
@@ -176,7 +176,13 @@ do caso (por exemplo, `AV-12`).
 | AV-72 | Em "Entrar", toque em **Entrar** com os campos vazios; depois digite um e-mail que não existe com qualquer senha; depois ative o modo avião e toque em **Entrar**. | Os campos vazios mostram "Informe seu e-mail." e "Informe sua senha."; o e-mail inexistente mostra "E-mail ou senha incorretos."; sem rede aparece "Sem conexão…"; o botão mostra o indicador enquanto envia e não dispara duas vezes. | ⏳ |
 | AV-73 | Em "Criar conta", use um e-mail que já tem conta. | Com a confirmação de e-mail ligada, o Supabase não revela que o e-mail existe: o app mostra "Confirme seu e-mail" como num cadastro novo. Com a confirmação desligada, aparece "Este e-mail já está cadastrado.". Em ambos os casos o app continua como visitante. | ⏳ |
 | AV-74 | Em "Entrar", use uma conta criada mas ainda não confirmada e toque em **Entrar**; depois toque em **Reenviar e-mail de confirmação**. | Aparece "Confirme o e-mail antes de entrar." com o botão de reenvio. O reenvio mostra "Enviamos um novo e-mail…" e o botão passa a contar "Reenviar em 60 s", sem aceitar novo toque; se o provedor tiver atingido o limite, aparece "O limite de e-mails foi atingido…" e a contagem também começa. | ⏳ |
-| AV-66 | Tente trocar a senha ou usar "Esqueci a senha". | Não disponível nesta release; o app não oferece esses fluxos nem login com Google. | — |
+| AV-66 | Tente trocar a senha ou usar "Esqueci a senha". | Não disponível nesta release; o app não oferece esses fluxos. | — |
+| AV-75 | Em **Entrar**, toque em **Entrar com Google** e escolha uma conta. | O seletor de contas abre. Ao escolher, a Home abre. No Perfil, o cartão Google diz que está vinculado. | ✅ |
+| AV-76 | Em **Entrar**, toque em **Entrar com Google** e feche o seletor. | O formulário continua na tela, sem mensagem de erro. | ✅ |
+| AV-77 | Entre com e-mail e senha. No Perfil, toque em **Vincular Google** e escolha a conta. | O cartão passa a dizer que o Google está vinculado. | ✅ |
+| AV-78 | Entre só com Google e abra o Perfil. | O cartão explica que não dá para desvincular, porque seria a única forma de entrar. Não há botão de desvincular. | ✅ |
+| AV-79 | Numa conta com e-mail e Google, toque em **Desvincular Google**. Cancele. Repita, digite a senha errada e depois a certa. | Cancelar não muda nada. A senha errada mostra "E-mail ou senha incorretos." e o Google continua vinculado. A senha certa desvincula, e a conta ainda entra com e-mail e senha. | ✅ |
+| AV-80 | Ative o modo avião e toque em **Entrar com Google** (com o seletor já concluído, se ele abrir). | A mensagem é em português, o app não fecha e o formulário continua na tela. | ✅ |
 
 Os casos AV-26 a AV-30, AV-64 e AV-65 foram executados no APK de release 0.2.0 no emulador,
 com o **Confirm email** desligado no projeto Supabase. Foram usadas duas contas de teste e uma
@@ -195,6 +201,17 @@ AV-74: "Confirme o e-mail antes de entrar.", reenvio com "Enviamos um novo e-mai
 a mensagem de limite também foi vista, quando o provedor embutido ainda estava ativo. A página
 `/confirmado` do link está em `docs/confirmado/index.html` e só abre depois do merge e de ativar o
 GitHub Pages. Todos precisam ser repetidos no APK de release.
+Os casos AV-75, AV-76 e AV-78 passaram no emulador em build de debug, com o SHA-1 de debug
+cadastrado num cliente OAuth Android. AV-75: o seletor abriu, a Home abriu e o Perfil mostrou o
+Google vinculado. AV-76: fechar o seletor manteve o formulário, sem mensagem de erro do Google.
+AV-78: a conta só com Google explica que desvincular não está disponível e não mostra o botão.
+AV-80: no modo avião o seletor abre, a conta é escolhida e o formulário mostra "Sem conexão.
+Verifique a internet e tente de novo." sem fechar o app. AV-77: uma conta de e-mail entrou, vinculou
+o Google e o cartão passou a dizer que está vinculado. AV-79: cancelar o diálogo não mudou nada; a
+senha errada mostrou "E-mail ou senha incorretos." e manteve o vínculo; a senha certa desvinculou e
+a mesma conta entrou de novo com e-mail e senha. O SHA-1 de release ainda precisa de outro cliente
+Android. Sem o `GOOGLE_WEB_CLIENT_ID` no build, **Entrar com Google** mostra que o login não está
+configurado.
 
 ### 5.7 Notificações
 
