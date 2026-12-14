@@ -52,7 +52,7 @@ class ArchitectureTest {
 
     @Test
     fun `only the account screens depend on the session`() {
-        val accountScreens = listOf("/screens/profile/", "/screens/signin/", "/screens/welcome/")
+        val accountScreens = listOf("/screens/profile/", "/screens/auth/", "/screens/welcome/")
         val session = Regex("""SessionManager|AuthRepository|SyncRepository|domain\.model\.Session""")
         val offenders =
             mainSources
@@ -62,6 +62,18 @@ class ArchitectureTest {
                 .map { it.invariantPath() }
 
         assertTrue("Nenhuma tela do fluxo local pode exigir conta: $offenders", offenders.isEmpty())
+    }
+
+    @Test
+    fun `the validators are pure kotlin without android or the cloud`() {
+        val forbidden =
+            Regex("""import (android|androidx|dagger|javax\.inject|io\.github\.jan\.supabase)\b|\bR\.string""")
+        val validators =
+            mainSources.filter { it.invariantPath().contains("/com/oncheck/app/domain/validation/") }
+
+        assertTrue("não achei os validadores em domain/validation", validators.isNotEmpty())
+        val offenders = validators.filter { forbidden.containsMatchIn(it.readText()) }.map { it.invariantPath() }
+        assertTrue("domain/validation não pode depender de Android nem da nuvem: $offenders", offenders.isEmpty())
     }
 
     private fun File.invariantPath() = path.replace('\\', '/')

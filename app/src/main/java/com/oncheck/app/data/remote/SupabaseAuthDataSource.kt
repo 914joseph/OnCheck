@@ -3,9 +3,11 @@ package com.oncheck.app.data.remote
 import com.oncheck.app.domain.remote.RemoteAuthDataSource
 import com.oncheck.app.domain.remote.RemoteAuthStatus
 import com.oncheck.app.domain.remote.RemoteUser
+import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.auth.user.UserInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -35,7 +37,7 @@ class SupabaseAuthDataSource
                                 if (user == null) {
                                     RemoteAuthStatus.NotAuthenticated
                                 } else {
-                                    RemoteAuthStatus.Authenticated(RemoteUser(user.id, user.email.orEmpty()))
+                                    RemoteAuthStatus.Authenticated(user.toRemoteUser())
                                 }
                             }
                             is SessionStatus.NotAuthenticated,
@@ -46,8 +48,7 @@ class SupabaseAuthDataSource
                 )
             }.distinctUntilChanged()
 
-        override fun currentUser(): RemoteUser? =
-            auth.currentUserOrNull()?.let { RemoteUser(it.id, it.email.orEmpty()) }
+        override fun currentUser(): RemoteUser? = auth.currentUserOrNull()?.toRemoteUser()
 
         override suspend fun signInWithEmail(
             email: String,
@@ -70,6 +71,9 @@ class SupabaseAuthDataSource
             Unit
         }
 
+        override suspend fun resendConfirmationEmail(email: String) =
+            remoteCall { auth.resendEmail(OtpType.Email.SIGNUP, email) }
+
         override suspend fun refreshSession() = remoteCall { auth.refreshCurrentSession() }
 
         override suspend fun signOut() {
@@ -84,3 +88,11 @@ class SupabaseAuthDataSource
             }
         }
     }
+
+private fun UserInfo.toRemoteUser() =
+    RemoteUser(
+        id = id,
+        email = email.orEmpty(),
+        emailVerified =
+            emailConfirmedAt != null,
+    )

@@ -58,6 +58,32 @@ class FakeRemoteDataSourcesTest {
         }
 
     @Test
+    fun `auth fake refuses an unconfirmed account and learns about the confirmation on refresh`() =
+        runBlocking {
+            val auth = FakeRemoteAuthDataSource(requireEmailConfirmation = true)
+            auth.signUpWithEmail("c@example.test", "senha-boa")
+            assertFailsWith(RemoteError.EMAIL_NOT_CONFIRMED) { auth.signInWithEmail("c@example.test", "senha-boa") }
+
+            auth.confirmEmail("c@example.test")
+            auth.signInWithEmail("c@example.test", "senha-boa")
+            assertEquals(true, auth.currentUser()?.emailVerified)
+        }
+
+    @Test
+    fun `auth fake resend answers the same for any e-mail and counts what it accepted`() =
+        runBlocking {
+            val auth = FakeRemoteAuthDataSource()
+
+            auth.resendConfirmationEmail("quem@example.test")
+            assertEquals(1, auth.resendCount)
+            assertEquals("quem@example.test", auth.lastResentEmail)
+
+            auth.offline = true
+            assertFailsWith(RemoteError.NETWORK) { auth.resendConfirmationEmail("quem@example.test") }
+            assertEquals(1, auth.resendCount)
+        }
+
+    @Test
     fun `auth fake refresh needs a session`() =
         runBlocking {
             val auth = FakeRemoteAuthDataSource()

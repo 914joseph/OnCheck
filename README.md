@@ -135,9 +135,17 @@ avaliação.
    Essa chave é pública e pode ir no APK; a senha do banco e a `service_role` nunca entram no
    repositório, no APK nem em log. As migrations e o passo a passo do CLI estão em
    [`supabase/README.md`](supabase/README.md).
-9. Para o cadastro abrir sessão na demonstração, desligue **Confirm email** em
-   **Authentication > Providers > Email** no painel do Supabase. Com a confirmação ligada, o
-   usuário é criado, mas precisa confirmar o e-mail antes de entrar.
+9. Defina se o cadastro exige confirmar o e-mail: **Confirm email** em **Authentication >
+   Providers > Email** no painel do Supabase. Ligada (estado atual do projeto), a conta só entra
+   depois de clicar no link; o app mostra a tela "Confirme seu e-mail" com reenvio. Desligada, o
+   cadastro já abre a sessão. O provedor de e-mail embutido tem limite baixo de envios por hora e
+   recusa cadastros e reenvios ao ultrapassá-lo; por isso o projeto usa um SMTP próprio
+   (**Authentication > Emails > SMTP Settings**) e a **Site URL** e as **Redirect URLs** em
+   **Authentication > URL Configuration** apontam para a página de confirmação
+   (`https://914joseph.github.io/OnCheck/confirmado`, arquivo `docs/confirmado/index.html`; ative o
+   GitHub Pages em **Settings > Pages**, branch `main`, pasta `/docs`). A decisão e os motivos
+   estão em
+   [`docs/adr/0004-confirmacao-de-email.md`](docs/adr/0004-confirmacao-de-email.md).
 
 Também é possível compilar e executar os testes unitários pelo terminal:
 

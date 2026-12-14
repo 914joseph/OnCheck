@@ -41,6 +41,8 @@ internal object SupabaseErrorMapper {
             -> RemoteError.EMAIL_ALREADY_USED
             AuthErrorCode.WeakPassword -> RemoteError.WEAK_PASSWORD
             AuthErrorCode.EmailNotConfirmed -> RemoteError.EMAIL_NOT_CONFIRMED
+            AuthErrorCode.EmailAddressInvalid -> RemoteError.INVALID_EMAIL
+            AuthErrorCode.EmailAddressNotAuthorized -> RemoteError.EMAIL_NOT_AUTHORIZED
             AuthErrorCode.OverRequestRateLimit,
             AuthErrorCode.OverEmailSendRateLimit,
             -> RemoteError.RATE_LIMITED

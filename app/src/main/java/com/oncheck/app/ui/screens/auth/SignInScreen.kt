@@ -1,27 +1,22 @@
-package com.oncheck.app.ui.screens.signin
+package com.oncheck.app.ui.screens.auth
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,19 +24,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.ui.common.ResendConfirmationButton
+import com.oncheck.app.ui.common.ResendFeedback
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SignInScreen(
     onBack: () -> Unit,
     onSignedIn: () -> Unit,
+    onGoToSignUp: () -> Unit,
     viewModel: SignInViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -61,7 +57,7 @@ fun SignInScreen(
                         )
                     }
                 },
-                title = { Text(stringResource(R.string.signin_title)) },
+                title = { Text(stringResource(R.string.auth_sign_in_screen_title)) },
             )
         },
     ) { padding ->
@@ -70,12 +66,23 @@ fun SignInScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SignInForm(state = state, viewModel = viewModel)
-            Feedback(state)
+            TextButton(
+                onClick = onGoToSignUp,
+                enabled = !state.isSubmitting,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.auth_go_to_sign_up))
+            }
+            Text(
+                text = stringResource(R.string.profile_local_only),
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }
@@ -85,6 +92,7 @@ private fun SignInForm(
     state: SignInUiState,
     viewModel: SignInViewModel,
 ) {
+    val fields by viewModel.formFields.collectAsStateWithLifecycle()
     Text(
         text = stringResource(R.string.profile_sign_in_title),
         style = MaterialTheme.typography.headlineSmall,
@@ -93,52 +101,24 @@ private fun SignInForm(
         text = stringResource(R.string.profile_sign_in_description),
         style = MaterialTheme.typography.bodyMedium,
     )
-    OutlinedTextField(
-        value = state.email,
+    EmailField(
+        value = fields.email,
         onValueChange = viewModel::onEmailChange,
-        label = { Text(stringResource(R.string.profile_email)) },
-        singleLine = true,
+        label = stringResource(R.string.profile_email),
+        errorText = state.emailError?.let { stringResource(it.messageRes()) },
         enabled = !state.isSubmitting,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+        imeAction = ImeAction.Next,
         modifier = Modifier.fillMaxWidth(),
     )
-    OutlinedTextField(
-        value = state.password,
+    PasswordField(
+        value = fields.password,
         onValueChange = viewModel::onPasswordChange,
-        label = { Text(stringResource(R.string.profile_password)) },
-        singleLine = true,
+        label = stringResource(R.string.profile_password),
+        errorText = state.passwordError?.let { stringResource(it.messageRes()) },
         enabled = !state.isSubmitting,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { viewModel.signIn() }),
+        onDone = viewModel::signIn,
         modifier = Modifier.fillMaxWidth(),
     )
-    Button(
-        onClick = viewModel::signIn,
-        enabled = !state.isSubmitting,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        if (state.isSubmitting) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-        } else {
-            Text(stringResource(R.string.profile_sign_in))
-        }
-    }
-    OutlinedButton(
-        onClick = viewModel::signUp,
-        enabled = !state.isSubmitting,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(stringResource(R.string.profile_sign_up))
-    }
-    Text(
-        text = stringResource(R.string.profile_local_only),
-        style = MaterialTheme.typography.bodySmall,
-    )
-}
-
-@Composable
-private fun Feedback(state: SignInUiState) {
     state.errorRes?.let { error ->
         Text(
             text = stringResource(error),
@@ -146,11 +126,18 @@ private fun Feedback(state: SignInUiState) {
             style = MaterialTheme.typography.bodyMedium,
         )
     }
-    state.messageRes?.let { message ->
-        Text(
-            text = stringResource(message),
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.bodyMedium,
+    SubmitButton(
+        text = stringResource(R.string.profile_sign_in),
+        isSubmitting = state.isSubmitting,
+        enabled = true,
+        onClick = viewModel::signIn,
+    )
+    if (state.emailNotConfirmed) {
+        ResendConfirmationButton(
+            state = state.resend,
+            onClick = viewModel::resendConfirmation,
+            outlined = true,
         )
+        ResendFeedback(state.resend)
     }
 }

@@ -25,6 +25,8 @@ import androidx.navigation.compose.rememberNavController
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.ui.common.UiState
+import com.oncheck.app.ui.screens.auth.SignInScreen
+import com.oncheck.app.ui.screens.auth.SignUpScreen
 import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
 import com.oncheck.app.ui.screens.family.FamilyScreen
 import com.oncheck.app.ui.screens.history.HistoryScreen
@@ -33,7 +35,6 @@ import com.oncheck.app.ui.screens.profile.ProfileScreen
 import com.oncheck.app.ui.screens.review.ExpenseEditScreen
 import com.oncheck.app.ui.screens.review.ReviewExpenseScreen
 import com.oncheck.app.ui.screens.scanner.ScannerScreen
-import com.oncheck.app.ui.screens.signin.SignInScreen
 import com.oncheck.app.ui.screens.welcome.WelcomeScreen
 
 private const val RECEIPT_DATA_KEY = "extracted_receipt"
@@ -52,6 +53,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
         composable<WelcomeRoute> {
             WelcomeScreen(
                 onSignIn = { navController.navigate(SignInRoute) },
+                onSignUp = { navController.navigate(SignUpRoute) },
                 onGuestReady = { navController.enterMain() },
             )
         }
@@ -59,6 +61,19 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
             SignInScreen(
                 onBack = { navController.popBackStack() },
                 onSignedIn = { navController.enterMain() },
+                // Troca de tela em vez de empilhar: o voltar do sistema não passa pelas duas.
+                onGoToSignUp = {
+                    navController.navigate(SignUpRoute) { popUpTo<SignInRoute> { inclusive = true } }
+                },
+            )
+        }
+        composable<SignUpRoute> {
+            SignUpScreen(
+                onBack = { navController.popBackStack() },
+                onSignedIn = { navController.enterMain() },
+                onGoToSignIn = {
+                    navController.navigate(SignInRoute) { popUpTo<SignUpRoute> { inclusive = true } }
+                },
             )
         }
         composable<MainRoute> { backStackEntry ->

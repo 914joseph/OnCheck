@@ -17,5 +17,6 @@ sealed interface Session {
     data class Authenticated(
         val userId: String,
         val email: String,
+        val emailVerified: Boolean = true,
     ) : Session
 }

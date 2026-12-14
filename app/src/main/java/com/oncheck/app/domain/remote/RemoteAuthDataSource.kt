@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.Flow
 data class RemoteUser(
     val id: String,
     val email: String,
+    /** alse quando o servidor ainda espera o clique no link de confirmação enviado por e-mail. */
+    val emailVerified: Boolean = true,
 )
 
 sealed interface RemoteAuthStatus {
@@ -34,6 +36,9 @@ interface RemoteAuthDataSource {
         email: String,
         password: String,
     )
+
+    /** Reenvia o e-mail de confirmação. Responde igual exista a conta ou não, para não revelar cadastros. */
+    suspend fun resendConfirmationEmail(email: String)
 
     suspend fun refreshSession()
 

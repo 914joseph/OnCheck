@@ -4,6 +4,7 @@ import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.remote.RemoteAuthDataSource
 import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.SessionManager
+import com.oncheck.app.domain.validation.EmailValidator
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
@@ -19,12 +20,17 @@ class AuthRepositoryImpl
         override suspend fun signIn(
             email: String,
             password: String,
-        ) = remote.signInWithEmail(email, password)
+        ) = remote.signInWithEmail(EmailValidator.normalize(email), password)
 
         override suspend fun signUp(
             email: String,
             password: String,
-        ) = remote.signUpWithEmail(email, password)
+        ) = remote.signUpWithEmail(EmailValidator.normalize(email), password)
+
+        override suspend fun resendConfirmationEmail(email: String) =
+            remote.resendConfirmationEmail(EmailValidator.normalize(email))
+
+        override suspend fun refreshSession() = sessionManager.refresh()
 
         override suspend fun signOut() = sessionManager.signOut()
 

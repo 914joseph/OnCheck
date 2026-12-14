@@ -25,6 +25,8 @@ class SupabaseErrorMapperTest {
                 AuthErrorCode.UserAlreadyExists to RemoteError.EMAIL_ALREADY_USED,
                 AuthErrorCode.WeakPassword to RemoteError.WEAK_PASSWORD,
                 AuthErrorCode.EmailNotConfirmed to RemoteError.EMAIL_NOT_CONFIRMED,
+                AuthErrorCode.EmailAddressInvalid to RemoteError.INVALID_EMAIL,
+                AuthErrorCode.EmailAddressNotAuthorized to RemoteError.EMAIL_NOT_AUTHORIZED,
                 AuthErrorCode.OverRequestRateLimit to RemoteError.RATE_LIMITED,
                 AuthErrorCode.OverEmailSendRateLimit to RemoteError.RATE_LIMITED,
                 AuthErrorCode.SignupDisabled to RemoteError.SIGNUP_DISABLED,
