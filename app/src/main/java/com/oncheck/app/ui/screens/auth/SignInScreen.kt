@@ -2,18 +2,23 @@ package com.oncheck.app.ui.screens.auth
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,7 +26,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -128,10 +135,11 @@ private fun SignInForm(
     }
     SubmitButton(
         text = stringResource(R.string.profile_sign_in),
-        isSubmitting = state.isSubmitting,
+        isSubmitting = state.isSubmitting && !state.submittingWithGoogle,
         enabled = true,
         onClick = viewModel::signIn,
     )
+    GoogleSignInButton(state = state, viewModel = viewModel)
     if (state.emailNotConfirmed) {
         ResendConfirmationButton(
             state = state.resend,
@@ -139,5 +147,39 @@ private fun SignInForm(
             outlined = true,
         )
         ResendFeedback(state.resend)
+    }
+}
+
+@Composable
+private fun GoogleSignInButton(
+    state: SignInUiState,
+    viewModel: SignInViewModel,
+) {
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        HorizontalDivider(modifier = Modifier.weight(1f))
+        Text(
+            text = stringResource(R.string.auth_or),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        HorizontalDivider(modifier = Modifier.weight(1f))
+    }
+    OutlinedButton(
+        onClick = {
+            viewModel.prepareGoogleSignIn(context)
+            viewModel.signInWithGoogle()
+        },
+        enabled = !state.isSubmitting,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        if (state.submittingWithGoogle) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+        } else {
+            Text(stringResource(R.string.auth_sign_in_google))
+        }
     }
 }

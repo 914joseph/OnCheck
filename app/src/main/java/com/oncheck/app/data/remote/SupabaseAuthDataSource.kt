@@ -1,12 +1,16 @@
 package com.oncheck.app.data.remote
 
+import com.oncheck.app.domain.model.AuthProvider
 import com.oncheck.app.domain.remote.RemoteAuthDataSource
 import com.oncheck.app.domain.remote.RemoteAuthStatus
 import com.oncheck.app.domain.remote.RemoteUser
 import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.auth.user.Identity
 import io.github.jan.supabase.auth.user.UserInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -76,6 +80,42 @@ class SupabaseAuthDataSource
 
         override suspend fun refreshSession() = remoteCall { auth.refreshCurrentSession() }
 
+        override suspend fun signInWithGoogle(
+            idToken: String,
+            rawNonce: String,
+        ) = remoteCall {
+            require(idToken.isNotBlank()) { "O token do Google veio vazio." }
+            require(rawNonce.isNotBlank()) { "O nonce do Google veio vazio." }
+            auth.signInWith(IDToken) {
+                this.idToken = idToken
+                provider = Google
+                nonce = rawNonce
+            }
+            Unit
+        }
+
+        override suspend fun linkGoogle(
+            idToken: String,
+            rawNonce: String,
+        ) = remoteCall {
+            require(idToken.isNotBlank()) { "O token do Google veio vazio." }
+            require(rawNonce.isNotBlank()) { "O nonce do Google veio vazio." }
+            auth.linkIdentityWithIdToken(provider = Google, idToken = idToken) {
+                nonce = rawNonce
+            }
+            // O vínculo muda as identidades sem trocar o token; sem isso o Perfil continua "não vinculado".
+            auth.retrieveUserForCurrentSession(updateSession = true)
+            Unit
+        }
+
+        override suspend fun unlinkGoogle(identityId: String) =
+            remoteCall {
+                require(identityId.isNotBlank()) { "Não há conta Google para desvincular." }
+                auth.unlinkIdentity(identityId)
+                auth.retrieveUserForCurrentSession(updateSession = true)
+                Unit
+            }
+
         override suspend fun signOut() {
             try {
                 auth.signOut()
@@ -89,10 +129,38 @@ class SupabaseAuthDataSource
         }
     }
 
-private fun UserInfo.toRemoteUser() =
-    RemoteUser(
+private fun UserInfo.toRemoteUser(): RemoteUser {
+    val linked = identities.orEmpty()
+    if (linked.isEmpty()) {
+        return RemoteUser(
+            id = id,
+            email = email.orEmpty(),
+            emailVerified = emailConfirmedAt != null,
+        )
+    }
+    val providers = mutableSetOf<AuthProvider>()
+    var googleIdentityId: String? = null
+    for (identity in linked) {
+        when (identity.provider) {
+            EMAIL_PROVIDER -> providers += AuthProvider.EMAIL
+            GOOGLE_PROVIDER -> {
+                providers += AuthProvider.GOOGLE
+                googleIdentityId = identity.googleIdentityId()
+            }
+            else -> Unit
+        }
+    }
+    return RemoteUser(
         id = id,
         email = email.orEmpty(),
-        emailVerified =
-            emailConfirmedAt != null,
+        emailVerified = emailConfirmedAt != null,
+        providers = providers,
+        googleIdentityId = googleIdentityId,
     )
+}
+
+/** `identity_id` é o que o servidor espera ao desvincular; `id` cobre respostas antigas sem esse campo. */
+private fun Identity.googleIdentityId(): String = identityId?.takeIf { it.isNotBlank() } ?: id
+
+private const val EMAIL_PROVIDER = "email"
+private const val GOOGLE_PROVIDER = "google"

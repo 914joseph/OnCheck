@@ -18,5 +18,7 @@ sealed interface Session {
         val userId: String,
         val email: String,
         val emailVerified: Boolean = true,
+        val providers: Set<AuthProvider> = setOf(AuthProvider.EMAIL),
+        val googleIdentityId: String? = null,
     ) : Session
 }

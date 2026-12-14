@@ -1,6 +1,7 @@
 package com.oncheck.app.data.repository
 
 import com.oncheck.app.data.remote.SessionManagerImpl
+import com.oncheck.app.domain.model.AuthProvider
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.remote.RemoteAuthStatus
 import com.oncheck.app.domain.remote.RemoteError
@@ -82,6 +83,50 @@ class AuthRepositoryImplTest {
             repository.refreshSession()
 
             assertEquals(true, (repository.session.first() as Session.Authenticated).emailVerified)
+        }
+
+    @Test
+    fun `google sign in opens a google session`() =
+        runTest {
+            auth.addGoogleAccount(idToken = "tok", email = "g@example.test", id = "g1")
+
+            repository.signInWithGoogle("tok", "nonce")
+
+            val session = repository.session.first() as Session.Authenticated
+            assertEquals("g1", session.userId)
+            assertEquals(setOf(AuthProvider.GOOGLE), session.providers)
+        }
+
+    @Test
+    fun `unlinking checks the password before removing google`() =
+        runTest {
+            auth.addGoogleAccount(idToken = "tok", email = "a@example.test", id = "u1", password = "senha-boa")
+            repository.signIn("a@example.test", "senha-boa")
+
+            assertFailsWith(RemoteError.INVALID_CREDENTIALS) { repository.unlinkGoogle("errada") }
+            assertEquals(
+                setOf(AuthProvider.EMAIL, AuthProvider.GOOGLE),
+                (repository.session.first() as Session.Authenticated).providers,
+            )
+
+            repository.unlinkGoogle("senha-boa")
+            assertEquals(
+                setOf(AuthProvider.EMAIL),
+                (repository.session.first() as Session.Authenticated).providers,
+            )
+        }
+
+    @Test
+    fun `unlinking the only google login is refused`() =
+        runTest {
+            auth.addGoogleAccount(idToken = "tok", email = "g@example.test", id = "g1")
+            repository.signInWithGoogle("tok", "nonce")
+
+            assertFailsWith(RemoteError.CANNOT_UNLINK_ONLY_LOGIN) { repository.unlinkGoogle("senha-boa") }
+            assertEquals(
+                setOf(AuthProvider.GOOGLE),
+                (repository.session.first() as Session.Authenticated).providers,
+            )
         }
 
     @Test

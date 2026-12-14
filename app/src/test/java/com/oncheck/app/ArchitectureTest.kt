@@ -29,6 +29,18 @@ class ArchitectureTest {
     }
 
     @Test
+    fun `the credential manager is only used inside data remote`() {
+        val marker = Regex("""androidx\.credentials|com\.google\.android\.libraries\.identity\.googleid""")
+        val offenders =
+            mainSources
+                .filterNot { it.invariantPath().contains("/com/oncheck/app/data/remote/") }
+                .filter { marker.containsMatchIn(it.readText()) }
+                .map { it.invariantPath() }
+
+        assertTrue("O Credential Manager só pode aparecer em data/remote: $offenders", offenders.isEmpty())
+    }
+
+    @Test
     fun `no fake class ships in the main source set`() {
         val offenders = mainSources.filter { it.name.startsWith("Fake") }.map { it.invariantPath() }
 

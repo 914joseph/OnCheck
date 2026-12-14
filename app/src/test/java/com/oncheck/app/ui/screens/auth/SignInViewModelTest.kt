@@ -1,10 +1,14 @@
 package com.oncheck.app.ui.screens.auth
 
 import com.oncheck.app.R
+import com.oncheck.app.data.remote.GoogleCredentialResult
 import com.oncheck.app.data.remote.SessionManagerImpl
 import com.oncheck.app.data.repository.AuthRepositoryImpl
+import com.oncheck.app.domain.model.AuthProvider
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.validation.EmailError
+import com.oncheck.app.testing.FakeGoogleIdTokenRequester
 import com.oncheck.app.testing.FakeGuestModeStore
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +33,7 @@ import org.junit.Test
 class SignInViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa", id = "u1") }
+    private val google = FakeGoogleIdTokenRequester()
 
     @Before
     fun setUp() {
@@ -240,6 +245,76 @@ class SignInViewModelTest {
         }
 
     @Test
+    fun `google sign in opens the session and clears the password`() =
+        runTest(dispatcher) {
+            auth.addGoogleAccount(idToken = "google-token", email = "g@example.test", id = "g1")
+            val viewModel = newViewModel()
+            viewModel.fill("alguem@example.test", "segredo")
+
+            viewModel.signInWithGoogle()
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            val session = state.session as Session.Authenticated
+            assertEquals("g1", session.userId)
+            assertEquals("g@example.test", session.email)
+            assertEquals(setOf(AuthProvider.GOOGLE), session.providers)
+            assertEquals("", state.password)
+            assertNull(state.errorRes)
+            assertFalse(state.isSubmitting)
+        }
+
+    @Test
+    fun `cancelling the google account picker shows no error`() =
+        runTest(dispatcher) {
+            google.next = GoogleCredentialResult.Cancelled
+            val viewModel = newViewModel()
+
+            viewModel.signInWithGoogle()
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(Session.Guest, state.session)
+            assertNull(state.errorRes)
+            assertFalse(state.isSubmitting)
+            assertEquals(0, auth.callCount)
+        }
+
+    @Test
+    fun `a google sign in failure stays on the form with a portuguese message`() =
+        runTest(dispatcher) {
+            auth.failNextWith(RemoteError.NETWORK)
+            auth.addGoogleAccount(idToken = "google-token", email = "g@example.test", id = "g1")
+            val viewModel = newViewModel()
+
+            viewModel.signInWithGoogle()
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(R.string.profile_error_network, state.errorRes)
+            assertEquals(Session.Guest, state.session)
+            assertFalse(state.isSubmitting)
+        }
+
+    @Test
+    fun `a second tap on google does not ask for the account again`() =
+        runTest(dispatcher) {
+            auth.latencyMs = 1_000
+            auth.addGoogleAccount(idToken = "google-token", email = "g@example.test", id = "g1")
+            val viewModel = newViewModel()
+
+            viewModel.signInWithGoogle()
+            viewModel.signInWithGoogle()
+            runCurrent()
+            advanceTimeBy(1_001)
+            runCurrent()
+
+            assertEquals(1, google.requestCount)
+            assertEquals(1, auth.callCount)
+            assertFalse(viewModel.uiState.value.isSubmitting)
+        }
+
+    @Test
     fun `editing the e-mail hides the resend offer`() =
         runTest(dispatcher) {
             auth.addAccount("novo@example.test", "senha-boa", id = "u3", verified = false)
@@ -259,6 +334,7 @@ class SignInViewModelTest {
         val viewModel =
             SignInViewModel(
                 AuthRepositoryImpl(auth, SessionManagerImpl(auth, FakeGuestModeStore(chosen = true))),
+                google,
             )
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()

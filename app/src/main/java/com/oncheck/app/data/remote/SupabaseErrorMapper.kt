@@ -47,6 +47,15 @@ internal object SupabaseErrorMapper {
             AuthErrorCode.OverEmailSendRateLimit,
             -> RemoteError.RATE_LIMITED
             AuthErrorCode.SignupDisabled -> RemoteError.SIGNUP_DISABLED
+            AuthErrorCode.IdentityAlreadyExists -> RemoteError.IDENTITY_ALREADY_LINKED
+            AuthErrorCode.ManualLinkingDisabled -> RemoteError.MANUAL_LINKING_DISABLED
+            AuthErrorCode.SingleIdentityNotDeletable,
+            AuthErrorCode.EmailConflictIdentityNotDeletable,
+            -> RemoteError.CANNOT_UNLINK_ONLY_LOGIN
+            AuthErrorCode.ProviderDisabled,
+            AuthErrorCode.OauthProviderNotSupported,
+            -> RemoteError.GOOGLE_UNAVAILABLE
+            AuthErrorCode.UnexpectedAudience -> RemoteError.GOOGLE_NOT_CONFIGURED
             AuthErrorCode.SessionNotFound,
             AuthErrorCode.SessionExpired,
             AuthErrorCode.BadJwt,

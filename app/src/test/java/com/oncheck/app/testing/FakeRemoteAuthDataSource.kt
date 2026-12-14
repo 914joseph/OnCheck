@@ -1,5 +1,7 @@
 package com.oncheck.app.testing
 
+import com.oncheck.app.domain.model.AuthProvider
+import com.oncheck.app.domain.model.GoogleAccountRules
 import com.oncheck.app.domain.remote.RemoteAuthDataSource
 import com.oncheck.app.domain.remote.RemoteAuthStatus
 import com.oncheck.app.domain.remote.RemoteError
@@ -17,6 +19,7 @@ class FakeRemoteAuthDataSource(
 ) : FakeRemote(),
     RemoteAuthDataSource {
     private val accounts = mutableMapOf<String, Account>()
+    private val googleTokens = mutableMapOf<String, String>()
     private val state = MutableStateFlow(initialStatus)
 
     override val status: Flow<RemoteAuthStatus> = state
@@ -44,6 +47,32 @@ class FakeRemoteAuthDataSource(
         accounts[email.normalized()] = Account(id, email.normalized(), password, verified)
     }
 
+    /** Conta que entra com o [idToken]. Sem [password], a única forma de entrar é o Google. */
+    fun addGoogleAccount(
+        idToken: String,
+        email: String,
+        id: String = "user-${accounts.size + 1}",
+        password: String? = null,
+    ) {
+        val normalized = email.normalized()
+        val providers =
+            if (password == null) {
+                setOf(AuthProvider.GOOGLE)
+            } else {
+                setOf(AuthProvider.EMAIL, AuthProvider.GOOGLE)
+            }
+        accounts[normalized] =
+            Account(
+                id = id,
+                email = normalized,
+                password = password.orEmpty(),
+                verified = true,
+                providers = providers,
+                googleIdentityId = "google-$id",
+            )
+        googleTokens[idToken] = id
+    }
+
     /** O clique no link do e-mail: a sessão aberta só vê a mudança depois de [refreshSession]. */
     fun confirmEmail(email: String) {
         val key = email.normalized()
@@ -63,11 +92,59 @@ class FakeRemoteAuthDataSource(
         beforeCall()
         delay(latencyMs)
         val account = accounts[email.normalized()]
-        if (account == null || account.password != password) {
+        if (account == null || AuthProvider.EMAIL !in account.providers || account.password != password) {
             throw RemoteException(RemoteError.INVALID_CREDENTIALS)
         }
         if (!account.verified) throw RemoteException(RemoteError.EMAIL_NOT_CONFIRMED)
-        state.value = RemoteAuthStatus.Authenticated(RemoteUser(account.id, account.email, account.verified))
+        state.value = RemoteAuthStatus.Authenticated(account.toUser())
+    }
+
+    override suspend fun signInWithGoogle(
+        idToken: String,
+        rawNonce: String,
+    ) {
+        beforeCall()
+        delay(latencyMs)
+        if (idToken.isBlank() || rawNonce.isBlank()) throw RemoteException(RemoteError.UNKNOWN)
+        val accountId = googleTokens[idToken] ?: throw RemoteException(RemoteError.GOOGLE_UNAVAILABLE)
+        val account =
+            accounts.values.firstOrNull { it.id == accountId }
+                ?: throw RemoteException(RemoteError.GOOGLE_UNAVAILABLE)
+        state.value = RemoteAuthStatus.Authenticated(account.toUser())
+    }
+
+    override suspend fun linkGoogle(
+        idToken: String,
+        rawNonce: String,
+    ) {
+        beforeCall()
+        delay(latencyMs)
+        if (idToken.isBlank() || rawNonce.isBlank()) throw RemoteException(RemoteError.UNKNOWN)
+        val user = currentUser() ?: throw RemoteException(RemoteError.NOT_AUTHENTICATED)
+        val owner = googleTokens[idToken]
+        if (owner != null && owner != user.id) throw RemoteException(RemoteError.IDENTITY_ALREADY_LINKED)
+        googleTokens[idToken] = user.id
+        val updated =
+            user.copy(
+                providers = user.providers + AuthProvider.GOOGLE,
+                googleIdentityId = user.googleIdentityId ?: "google-${user.id}",
+            )
+        replaceAccount(updated)
+        state.value = RemoteAuthStatus.Authenticated(updated)
+    }
+
+    override suspend fun unlinkGoogle(identityId: String) {
+        beforeCall()
+        delay(latencyMs)
+        val user = currentUser() ?: throw RemoteException(RemoteError.NOT_AUTHENTICATED)
+        if (!GoogleAccountRules.canUnlink(user.providers)) {
+            throw RemoteException(RemoteError.CANNOT_UNLINK_ONLY_LOGIN)
+        }
+        if (user.googleIdentityId != identityId) throw RemoteException(RemoteError.NOT_FOUND)
+        val updated = user.copy(providers = user.providers - AuthProvider.GOOGLE, googleIdentityId = null)
+        replaceAccount(updated)
+        googleTokens.entries.removeAll { it.value == user.id }
+        state.value = RemoteAuthStatus.Authenticated(updated)
     }
 
     override suspend fun signUpWithEmail(
@@ -95,7 +172,7 @@ class FakeRemoteAuthDataSource(
         val user = currentUser() ?: throw RemoteException(RemoteError.SESSION_EXPIRED)
         val account = accounts.values.firstOrNull { it.id == user.id }
         if (account != null) {
-            state.value = RemoteAuthStatus.Authenticated(RemoteUser(account.id, account.email, account.verified))
+            state.value = RemoteAuthStatus.Authenticated(account.toUser())
         }
     }
 
@@ -106,11 +183,28 @@ class FakeRemoteAuthDataSource(
 
     private fun String.normalized() = trim().lowercase()
 
+    private fun replaceAccount(user: RemoteUser) {
+        val account = accounts.values.firstOrNull { it.id == user.id } ?: return
+        accounts[account.email] =
+            account.copy(providers = user.providers, googleIdentityId = user.googleIdentityId)
+    }
+
+    private fun Account.toUser() =
+        RemoteUser(
+            id = id,
+            email = email,
+            emailVerified = verified,
+            providers = providers,
+            googleIdentityId = googleIdentityId,
+        )
+
     private data class Account(
         val id: String,
         val email: String,
         val password: String,
         val verified: Boolean,
+        val providers: Set<AuthProvider> = setOf(AuthProvider.EMAIL),
+        val googleIdentityId: String? = null,
     )
 
     private companion object {

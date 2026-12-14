@@ -1,8 +1,11 @@
 package com.oncheck.app.ui.screens.auth
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.oncheck.app.data.remote.GoogleCredentialResult
+import com.oncheck.app.data.remote.GoogleIdTokenRequester
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
@@ -31,6 +34,8 @@ data class SignInUiState(
     val emailError: EmailError? = null,
     val passwordError: PasswordFieldError? = null,
     val isSubmitting: Boolean = false,
+    /** Verdadeiro quando o envio em andamento é o do Google, para o indicador ficar no botão certo. */
+    val submittingWithGoogle: Boolean = false,
     @StringRes val errorRes: Int? = null,
     /** O servidor recusou o login porque o e-mail ainda não foi confirmado: oferece o reenvio. */
     val emailNotConfirmed: Boolean = false,
@@ -42,6 +47,7 @@ class SignInViewModel
     @Inject
     constructor(
         private val authRepository: AuthRepository,
+        private val googleSignIn: GoogleIdTokenRequester,
     ) : ViewModel() {
         private val form = MutableStateFlow(FormState())
         private val operation = MutableStateFlow(OperationState())
@@ -62,6 +68,7 @@ class SignInViewModel
                     emailError = if (form.attempted) EmailValidator.validate(form.email) else null,
                     passwordError = if (form.attempted) form.passwordError() else null,
                     isSubmitting = operation.isSubmitting,
+                    submittingWithGoogle = operation.submittingWithGoogle,
                     errorRes = operation.errorRes,
                     emailNotConfirmed = operation.emailNotConfirmed,
                     resend = resend,
@@ -87,9 +94,27 @@ class SignInViewModel
             val current = form.value
             form.update { it.copy(attempted = true) }
             if (EmailValidator.validate(current.email) != null || current.passwordError() != null) return
-            submit {
+            submit(withGoogle = false) {
                 authRepository.signIn(current.email, current.password)
                 form.update { it.copy(password = "", attempted = false) }
+            }
+        }
+
+        /** Guarda a Activity da tela: o seletor do Credential Manager não abre com o contexto da aplicação. */
+        fun prepareGoogleSignIn(context: Context) {
+            googleSignIn.bind(context)
+        }
+
+        /** Não exige e-mail nem senha: a conta Google é a credencial. Cancelar o seletor não é erro. */
+        fun signInWithGoogle() {
+            submit(withGoogle = true) {
+                when (val result = googleSignIn.request()) {
+                    GoogleCredentialResult.Cancelled -> Unit
+                    is GoogleCredentialResult.Token -> {
+                        authRepository.signInWithGoogle(result.idToken, result.rawNonce)
+                        form.update { it.copy(password = "", attempted = false) }
+                    }
+                }
             }
         }
 
@@ -97,8 +122,11 @@ class SignInViewModel
             if (operation.value.emailNotConfirmed) resender.resend(form.value.email)
         }
 
-        private fun submit(action: suspend () -> Unit) {
-            if (!tryStartSubmitting()) return
+        private fun submit(
+            withGoogle: Boolean,
+            action: suspend () -> Unit,
+        ) {
+            if (!tryStartSubmitting(withGoogle)) return
             viewModelScope.launch {
                 try {
                     action()
@@ -112,17 +140,18 @@ class SignInViewModel
                         )
                     }
                 } finally {
-                    operation.update { it.copy(isSubmitting = false) }
+                    operation.update { it.copy(isSubmitting = false, submittingWithGoogle = false) }
                 }
             }
         }
 
         /** Reserva o envio de forma atômica: dois toques seguidos nunca chegam ao servidor. */
-        private fun tryStartSubmitting(): Boolean {
+        private fun tryStartSubmitting(withGoogle: Boolean): Boolean {
             while (true) {
                 val current = operation.value
                 if (current.isSubmitting) return false
-                if (operation.compareAndSet(current, OperationState(isSubmitting = true))) return true
+                val next = OperationState(isSubmitting = true, submittingWithGoogle = withGoogle)
+                if (operation.compareAndSet(current, next)) return true
             }
         }
 
@@ -141,6 +170,7 @@ class SignInViewModel
 
         private data class OperationState(
             val isSubmitting: Boolean = false,
+            val submittingWithGoogle: Boolean = false,
             @StringRes val errorRes: Int? = null,
             val emailNotConfirmed: Boolean = false,
         )
