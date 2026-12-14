@@ -78,8 +78,14 @@ você não use em outros serviços.
 **Nunca use dados pessoais reais nos testes.** Use recibos fictícios e não coloque dados
 sensíveis nas observações.
 
+A foto e o nome do Perfil ficam na tabela `profiles` e no bucket privado `avatars`. Esse bucket
+entra com a migration `supabase/migrations/20261214120000_avatars_bucket.sql`, que precisa estar
+aplicada no projeto Supabase de avaliação. Sem ela, editar o nome ainda funciona e trocar a foto
+falha com uma mensagem em português.
+
 A sincronização é **manual**: toque em **Sincronizar agora** no Perfil. Ela envia categorias e
-despesas; itens da nota e foto do recibo continuam só no aparelho. Ao sair da conta, o app apaga
+despesas; itens da nota e foto do recibo continuam só no aparelho. A foto do perfil é outra coisa:
+ela sobe na hora em que você confirma o recorte, não no botão de sincronizar. Ao sair da conta, o app apaga
 as despesas e categorias locais depois da confirmação. O que já foi sincronizado continua na
 conta; o que nunca subiu é perdido. Para testar com duas contas, saia de uma, crie ou entre na
 outra e sincronize.
@@ -183,6 +189,10 @@ do caso (por exemplo, `AV-12`).
 | AV-78 | Entre só com Google e abra o Perfil. | O cartão explica que não dá para desvincular, porque seria a única forma de entrar. Não há botão de desvincular. | ✅ |
 | AV-79 | Numa conta com e-mail e Google, toque em **Desvincular Google**. Cancele. Repita, digite a senha errada e depois a certa. | Cancelar não muda nada. A senha errada mostra "E-mail ou senha incorretos." e o Google continua vinculado. A senha certa desvincula, e a conta ainda entra com e-mail e senha. | ✅ |
 | AV-80 | Ative o modo avião e toque em **Entrar com Google** (com o seletor já concluído, se ele abrir). | A mensagem é em português, o app não fecha e o formulário continua na tela. | ✅ |
+| AV-81 | Entre na conta e abra o Perfil sem ter definido nome nem foto. | Aparecem "Sem nome", o ícone de pessoa, o e-mail da conta e a data da última sincronização (ou "Ainda não sincronizado."). A tela não quebra. | ⏳ |
+| AV-82 | Toque em **Editar nome**, salve em branco e depois salve um nome. | O branco mostra "Informe um nome." e o nome anterior continua. O nome válido passa a aparecer no lugar de "Sem nome". | ⏳ |
+| AV-83 | Toque em **Escolher foto** (ou **Alterar foto**), ajuste o recorte e confirme. Repita em modo avião. | A foto nova aparece no círculo. Sem rede, a foto anterior permanece, a mensagem é em português e dá para tentar de novo. | ⏳ |
+| AV-84 | Abra o Perfil como visitante. Depois entre, corte a rede e abra o Perfil de novo (ou toque em **Tentar novamente** se o carregamento falhou). | O visitante vê "Modo visitante" e **Entrar ou criar conta**, sem **Tentar novamente**. Logado, a falha mostra "Não foi possível carregar o perfil" e **Tentar novamente**, e você continua na conta. Enquanto carrega, não aparece o nome da conta anterior. | ⏳ |
 
 Os casos AV-26 a AV-30, AV-64 e AV-65 foram executados no APK de release 0.2.0 no emulador,
 com o **Confirm email** desligado no projeto Supabase. Foram usadas duas contas de teste e uma
@@ -212,6 +222,12 @@ senha errada mostrou "E-mail ou senha incorretos." e manteve o vínculo; a senha
 a mesma conta entrou de novo com e-mail e senha. O SHA-1 de release ainda precisa de outro cliente
 Android. Sem o `GOOGLE_WEB_CLIENT_ID` no build, **Entrar com Google** mostra que o login não está
 configurado.
+No build de debug deste branch, o Perfil logado mostrou "Sem nome", o ícone de pessoa, o e-mail e
+"Ainda não sincronizado." (AV-81). Nome em branco mostrou "Informe um nome." e um nome válido passou
+a aparecer (AV-82). O Photo Picker abriu, o recorte quadrado apareceu e, ao confirmar, o envio
+falhou com "Não foi possível concluir. Tente de novo." sem trocar o ícone (AV-83 parcial): o bucket
+`avatars` ainda precisa da migration no projeto de avaliação. AV-84 (visitante e erro ao carregar)
+não foi repetido nesta passagem. Tudo isso continua pendente no APK de release.
 
 ### 5.7 Notificações
 
@@ -307,4 +323,5 @@ custom ROM e se o erro apareceu com internet ou offline.
 - [ ] Exportei a lista filtrada do Histórico em CSV e abri o arquivo.
 - [ ] Testei o app sem internet.
 - [ ] Testei criar conta, entrar, sincronizar e sair, quando a release tiver conta.
+- [ ] No Perfil logado, conferi nome, e-mail e foto (ou os textos de ausência) e editei o nome e a foto.
 - [ ] Reportei cada problema com o ID do caso de teste e a versão.

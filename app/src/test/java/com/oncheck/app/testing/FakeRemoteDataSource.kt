@@ -4,8 +4,11 @@ import com.oncheck.app.data.sync.formatSyncTimestamp
 import com.oncheck.app.domain.remote.RemoteCategory
 import com.oncheck.app.domain.remote.RemoteCategoryWrite
 import com.oncheck.app.domain.remote.RemoteDataSource
+import com.oncheck.app.domain.remote.RemoteError
+import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteExpense
 import com.oncheck.app.domain.remote.RemoteExpenseWrite
+import com.oncheck.app.domain.remote.RemoteProfile
 
 /** Tabelas em memória. As leituras só devolvem as linhas de [visibleOwnerId], como o RLS faz. */
 class FakeRemoteDataSource(
@@ -17,6 +20,10 @@ class FakeRemoteDataSource(
     RemoteDataSource {
     private val categoryRows = linkedMapOf<Pair<String, String>, RemoteCategory>()
     private val expenseRows = linkedMapOf<String, RemoteExpense>()
+    private val profileRows = linkedMapOf<String, RemoteProfile>()
+
+    /** Com `true`, insert e update de perfil falham depois de contar a chamada. */
+    var failProfileWrites: Boolean = false
 
     val categories: List<RemoteCategory> get() = categoryRows.values.toList()
     val expenses: List<RemoteExpense> get() = expenseRows.values.toList()
@@ -28,6 +35,12 @@ class FakeRemoteDataSource(
     fun seed(expense: RemoteExpense) {
         expenseRows[expense.id] = expense
     }
+
+    fun seed(profile: RemoteProfile) {
+        profileRows[profile.id] = profile
+    }
+
+    fun profile(id: String): RemoteProfile? = profileRows[id]
 
     override suspend fun fetchCategories(): List<RemoteCategory> {
         beforeCall()
@@ -85,6 +98,40 @@ class FakeRemoteDataSource(
                     deletedAt = it.deletedAt,
                 )
         }
+    }
+
+    override suspend fun fetchProfile(userId: String): RemoteProfile? {
+        beforeCall()
+        val row = profileRows[userId] ?: return null
+        return if (isVisible(userId)) row else null
+    }
+
+    override suspend fun insertProfile(profile: RemoteProfile) {
+        beforeCall()
+        if (failProfileWrites) throw RemoteException(RemoteError.NETWORK)
+        if (!isVisible(profile.id)) throw RemoteException(RemoteError.PERMISSION_DENIED)
+        if (profileRows.containsKey(profile.id)) throw RemoteException(RemoteError.CONFLICT)
+        profileRows[profile.id] = profile
+    }
+
+    override suspend fun updateProfileDisplayName(
+        userId: String,
+        displayName: String,
+    ) {
+        beforeCall()
+        if (failProfileWrites) throw RemoteException(RemoteError.NETWORK)
+        if (!isVisible(userId)) throw RemoteException(RemoteError.PERMISSION_DENIED)
+        profileRows[userId]?.let { profileRows[userId] = it.copy(displayName = displayName) }
+    }
+
+    override suspend fun updateProfileAvatarPath(
+        userId: String,
+        avatarPath: String,
+    ) {
+        beforeCall()
+        if (failProfileWrites) throw RemoteException(RemoteError.NETWORK)
+        if (!isVisible(userId)) throw RemoteException(RemoteError.PERMISSION_DENIED)
+        profileRows[userId]?.let { profileRows[userId] = it.copy(avatarPath = avatarPath) }
     }
 
     private fun isVisible(ownerId: String) = visibleOwnerId == null || visibleOwnerId == ownerId

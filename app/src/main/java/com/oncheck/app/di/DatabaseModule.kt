@@ -3,6 +3,7 @@ package com.oncheck.app.di
 import android.content.Context
 import androidx.room.Room
 import com.oncheck.app.data.local.AppDatabase
+import com.oncheck.app.data.local.AvatarEncoderImpl
 import com.oncheck.app.data.local.CategoryDao
 import com.oncheck.app.data.local.ContentResolverCsvWriter
 import com.oncheck.app.data.local.ExpenseDao
@@ -10,11 +11,14 @@ import com.oncheck.app.data.local.ExpenseItemDao
 import com.oncheck.app.data.local.GuestModePreferences
 import com.oncheck.app.data.repository.AuthRepositoryImpl
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
+import com.oncheck.app.data.repository.ProfileRepositoryImpl
 import com.oncheck.app.data.repository.SyncRepositoryImpl
 import com.oncheck.app.domain.repository.AuthRepository
+import com.oncheck.app.domain.repository.AvatarEncoder
 import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.GuestModeStore
+import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.domain.repository.SyncRepository
 import dagger.Binds
 import dagger.Module
@@ -46,6 +50,13 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindGuestModeStore(implementation: GuestModePreferences): GuestModeStore
+
+    @Binds
+    @Singleton
+    abstract fun bindProfileRepository(implementation: ProfileRepositoryImpl): ProfileRepository
+
+    @Binds
+    abstract fun bindAvatarEncoder(implementation: AvatarEncoderImpl): AvatarEncoder
 }
 
 @Module

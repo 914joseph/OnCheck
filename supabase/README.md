@@ -53,6 +53,7 @@ npx --yes supabase@3.5.0 <comando>
 1. `20261209120000_create_remote_schema.sql`: Tabelas `profiles`, `categories` e `expenses` espelhando o modelo local Room.
 2. `20261209120100_enable_rls.sql`: Ativa RLS e cria as políticas de autorização por usuário (`authenticated`) para `select`, `insert`, `update` e `delete`. Revoga acessos de `anon`.
 3. `20261209120200_keys_indexes_updated_at.sql`: Adiciona Foreign Keys (`on delete cascade`/`restrict`), índice de unicidade de rótulo `categories_owner_label_unique`, índices compostos `(owner_id, updated_at)` e gatilho `set_updated_at()`.
+4. `20261214120000_avatars_bucket.sql`: Bucket privado `avatars` (JPEG, até 512 KB) e policies de `select`, `insert` e `delete` na pasta `<uid>/`. Não há policy de `update`: a foto nova usa outro caminho.
 
 ---
 

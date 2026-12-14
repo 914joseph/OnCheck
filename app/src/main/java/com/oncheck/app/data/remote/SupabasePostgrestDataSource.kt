@@ -5,7 +5,9 @@ import com.oncheck.app.domain.remote.RemoteCategoryWrite
 import com.oncheck.app.domain.remote.RemoteDataSource
 import com.oncheck.app.domain.remote.RemoteExpense
 import com.oncheck.app.domain.remote.RemoteExpenseWrite
+import com.oncheck.app.domain.remote.RemoteProfile
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Columns
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -56,8 +58,45 @@ class SupabasePostgrestDataSource
             }
         }
 
+        override suspend fun fetchProfile(userId: String): RemoteProfile? =
+            remoteCall {
+                client
+                    .from(PROFILES)
+                    .select(Columns.list("id", "display_name", "avatar_path")) {
+                        filter { eq("id", userId) }
+                    }.decodeList<RemoteProfile>()
+                    .firstOrNull()
+            }
+
+        override suspend fun insertProfile(profile: RemoteProfile) {
+            remoteCall { client.from(PROFILES).insert(profile) }
+        }
+
+        override suspend fun updateProfileDisplayName(
+            userId: String,
+            displayName: String,
+        ) {
+            remoteCall {
+                client.from(PROFILES).update({ set("display_name", displayName) }) {
+                    filter { eq("id", userId) }
+                }
+            }
+        }
+
+        override suspend fun updateProfileAvatarPath(
+            userId: String,
+            avatarPath: String,
+        ) {
+            remoteCall {
+                client.from(PROFILES).update({ set("avatar_path", avatarPath) }) {
+                    filter { eq("id", userId) }
+                }
+            }
+        }
+
         private companion object {
             const val CATEGORIES = "categories"
             const val EXPENSES = "expenses"
+            const val PROFILES = "profiles"
         }
     }
