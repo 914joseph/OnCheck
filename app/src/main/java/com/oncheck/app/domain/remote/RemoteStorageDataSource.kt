@@ -5,12 +5,16 @@ package com.oncheck.app.domain.remote
  * usuário (`<uid>/arquivo.jpg`).
  */
 interface RemoteStorageDataSource {
-    /** Sem [upsert], enviar para um caminho que já existe falha com [RemoteError.CONFLICT]. */
+    /**
+     * Sem [upsert], enviar para um caminho que já existe falha com [RemoteError.CONFLICT].
+     * [mimeType] vazio deixa o servidor escolher o tipo.
+     */
     suspend fun upload(
         bucket: String,
         path: String,
         data: ByteArray,
         upsert: Boolean = false,
+        mimeType: String? = null,
     )
 
     suspend fun download(

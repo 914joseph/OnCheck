@@ -16,4 +16,21 @@ interface RemoteDataSource {
     suspend fun fetchExpenses(): List<RemoteExpense>
 
     suspend fun upsertExpenses(rows: List<RemoteExpenseWrite>)
+
+    /** `null` quando a pessoa ainda não tem linha em `profiles`. */
+    suspend fun fetchProfile(userId: String): RemoteProfile?
+
+    suspend fun insertProfile(profile: RemoteProfile)
+
+    /** Não mexe em `avatar_path`. */
+    suspend fun updateProfileDisplayName(
+        userId: String,
+        displayName: String,
+    )
+
+    /** Não mexe em `display_name`. */
+    suspend fun updateProfileAvatarPath(
+        userId: String,
+        avatarPath: String,
+    )
 }

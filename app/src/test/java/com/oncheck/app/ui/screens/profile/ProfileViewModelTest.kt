@@ -5,11 +5,15 @@ import com.oncheck.app.data.remote.GoogleCredentialResult
 import com.oncheck.app.data.remote.SessionManagerImpl
 import com.oncheck.app.data.repository.AuthRepositoryImpl
 import com.oncheck.app.domain.model.AuthProvider
+import com.oncheck.app.domain.model.ProfilePhotoException
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.model.UserProfile
 import com.oncheck.app.domain.remote.RemoteAuthStatus
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteUser
+import com.oncheck.app.domain.repository.AvatarEncoder
+import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.domain.repository.SyncRepository
 import com.oncheck.app.testing.FakeGoogleIdTokenRequester
 import com.oncheck.app.testing.FakeGuestModeStore
@@ -26,6 +30,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -39,6 +44,8 @@ class ProfileViewModelTest {
     private val auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa", id = "u1") }
     private val google = FakeGoogleIdTokenRequester()
     private val sync = FakeSyncRepository()
+    private val profiles = FakeProfileRepository()
+    private val avatars = FakeAvatarEncoder()
 
     @Before
     fun setUp() {
@@ -65,8 +72,10 @@ class ProfileViewModelTest {
             runCurrent()
 
             assertEquals(Session.Guest, viewModel.uiState.value.session)
+            assertTrue(viewModel.uiState.value.details is ProfileDetails.Loading)
             assertEquals(0, auth.callCount)
             assertEquals(0, sync.syncCount)
+            assertEquals(0, profiles.loadCount)
         }
 
     @Test
@@ -480,6 +489,148 @@ class ProfileViewModelTest {
             assertNull(viewModel.uiState.value.errorRes)
         }
 
+    @Test
+    fun `a signed-in profile shows the name and the photo, and blanks stay empty`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            profiles.current = UserProfile(displayName = null, avatarJpeg = null)
+            val missing = newViewModel()
+            val missingDetails = missing.uiState.value.details as ProfileDetails.Ready
+            assertNull(missingDetails.displayName)
+            assertNull(missingDetails.avatarJpeg)
+            assertEquals("a@example.test", (missing.uiState.value.session as Session.Authenticated).email)
+
+            profiles.current = UserProfile("Ana", byteArrayOf(1, 2, 3))
+            auth.signOut()
+            runCurrent()
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            val filled = newViewModel()
+            val ready = filled.uiState.value.details as ProfileDetails.Ready
+            assertEquals("Ana", ready.displayName)
+            assertArrayEquals(byteArrayOf(1, 2, 3), ready.avatarJpeg)
+            assertNull(filled.uiState.value.lastSyncAt)
+        }
+
+    @Test
+    fun `an empty name is rejected and the previous name stays`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            profiles.current = UserProfile("Ana", byteArrayOf(4))
+            val viewModel = newViewModel()
+
+            viewModel.saveDisplayName("   ")
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(R.string.profile_error_name_empty, state.errorRes)
+            assertEquals("Ana", (state.details as ProfileDetails.Ready).displayName)
+            assertEquals(0, profiles.nameWrites)
+
+            viewModel.saveDisplayName("  Bia  ")
+            runCurrent()
+
+            assertEquals("Bia", (viewModel.uiState.value.details as ProfileDetails.Ready).displayName)
+            assertEquals(R.string.profile_message_name_saved, viewModel.uiState.value.messageRes)
+            assertEquals(1, profiles.nameWrites)
+        }
+
+    @Test
+    fun `a failed photo upload keeps the previous photo and can be retried`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            val previous = byteArrayOf(7, 7)
+            profiles.current = UserProfile("Ana", previous)
+            val viewModel = newViewModel()
+            profiles.updateFailure = RemoteException(RemoteError.NETWORK)
+
+            viewModel.saveAvatar("content://foto", 0.25f, 0.75f)
+            runCurrent()
+
+            val failed = viewModel.uiState.value
+            val ready = failed.details as ProfileDetails.Ready
+            assertEquals("Ana", ready.displayName)
+            assertArrayEquals(previous, ready.avatarJpeg)
+            assertEquals(R.string.profile_error_network, failed.errorRes)
+            assertEquals(1, profiles.avatarAttempts)
+            assertEquals(0.25f, avatars.lastPanX)
+
+            profiles.updateFailure = null
+            avatars.bytes = byteArrayOf(8, 8)
+            viewModel.saveAvatar("content://foto", 0.5f, 0.5f)
+            runCurrent()
+
+            val saved = viewModel.uiState.value.details as ProfileDetails.Ready
+            assertArrayEquals(byteArrayOf(8, 8), saved.avatarJpeg)
+            assertEquals("Ana", saved.displayName)
+            assertEquals(R.string.profile_message_photo_saved, viewModel.uiState.value.messageRes)
+        }
+
+    @Test
+    fun `a photo that cannot be encoded does not replace the current one`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            val previous = byteArrayOf(3)
+            profiles.current = UserProfile("Ana", previous)
+            val viewModel = newViewModel()
+            avatars.error = ProfilePhotoException()
+
+            viewModel.saveAvatar("content://foto", 0f, 1f)
+            runCurrent()
+
+            val ready = viewModel.uiState.value.details as ProfileDetails.Ready
+            assertArrayEquals(previous, ready.avatarJpeg)
+            assertEquals(0, profiles.avatarAttempts)
+            assertEquals(R.string.profile_error_photo, viewModel.uiState.value.errorRes)
+        }
+
+    @Test
+    fun `loading the profile fails on its own state and retry replaces it`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            profiles.loadFailure = RemoteException(RemoteError.NETWORK)
+            val viewModel = newViewModel()
+
+            val failed = viewModel.uiState.value
+            assertTrue(failed.session is Session.Authenticated)
+            assertEquals(
+                R.string.profile_error_network,
+                (failed.details as ProfileDetails.Failed).messageRes,
+            )
+
+            profiles.loadFailure = null
+            profiles.current = UserProfile("Ana", null)
+            viewModel.retryProfile()
+            runCurrent()
+
+            assertEquals("Ana", (viewModel.uiState.value.details as ProfileDetails.Ready).displayName)
+        }
+
+    @Test
+    fun `switching accounts shows loading instead of the previous name`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            profiles.current = UserProfile("Ana", byteArrayOf(9))
+            val viewModel = newViewModel()
+            assertEquals("Ana", (viewModel.uiState.value.details as ProfileDetails.Ready).displayName)
+
+            profiles.loadGate = CompletableDeferred()
+            profiles.current = UserProfile("Bia", null)
+            auth.setStatus(
+                RemoteAuthStatus.Authenticated(
+                    RemoteUser("u2", "c@example.test"),
+                ),
+            )
+            runCurrent()
+
+            val during = viewModel.uiState.value
+            assertEquals("u2", (during.session as Session.Authenticated).userId)
+            assertTrue(during.details is ProfileDetails.Loading)
+
+            profiles.loadGate?.complete(Unit)
+            runCurrent()
+            assertEquals("Bia", (viewModel.uiState.value.details as ProfileDetails.Ready).displayName)
+        }
+
     private fun signInUnverified() {
         auth.setStatus(RemoteAuthStatus.Authenticated(RemoteUser("u9", "b@example.test", emailVerified = false)))
         auth.addAccount("b@example.test", "senha-boa", id = "u9", verified = false)
@@ -487,7 +638,14 @@ class ProfileViewModelTest {
 
     private fun TestScope.newViewModel(): ProfileViewModel {
         val sessionManager = SessionManagerImpl(auth, FakeGuestModeStore(chosen = true))
-        val viewModel = ProfileViewModel(AuthRepositoryImpl(auth, sessionManager), sync, google)
+        val viewModel =
+            ProfileViewModel(
+                AuthRepositoryImpl(auth, sessionManager),
+                sync,
+                google,
+                profiles,
+                avatars,
+            )
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
         return viewModel
@@ -524,6 +682,53 @@ class ProfileViewModelTest {
         }
 
         override fun lastSyncAt(): Long? = lastSync
+    }
+
+    private class FakeProfileRepository : ProfileRepository {
+        var current = UserProfile(displayName = null, avatarJpeg = null)
+        var loadFailure: Exception? = null
+        var updateFailure: Exception? = null
+        var loadGate: CompletableDeferred<Unit>? = null
+        var loadCount = 0
+        var nameWrites = 0
+        var avatarAttempts = 0
+
+        override suspend fun load(): UserProfile {
+            loadCount++
+            loadGate?.await()
+            loadFailure?.let { throw it }
+            return UserProfile(current.displayName, current.avatarJpeg?.copyOf())
+        }
+
+        override suspend fun updateDisplayName(raw: String): String {
+            nameWrites++
+            updateFailure?.let { throw it }
+            val name = raw.trim()
+            current = UserProfile(name, current.avatarJpeg)
+            return name
+        }
+
+        override suspend fun updateAvatar(jpeg: ByteArray) {
+            avatarAttempts++
+            updateFailure?.let { throw it }
+            current = UserProfile(current.displayName, jpeg.copyOf())
+        }
+    }
+
+    private class FakeAvatarEncoder : AvatarEncoder {
+        var bytes = byteArrayOf(9)
+        var error: Exception? = null
+        var lastPanX = 0f
+
+        override suspend fun encode(
+            uri: String,
+            panX: Float,
+            panY: Float,
+        ): ByteArray {
+            lastPanX = panX
+            error?.let { throw it }
+            return bytes.copyOf()
+        }
     }
 
     private companion object {

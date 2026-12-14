@@ -2,6 +2,7 @@ package com.oncheck.app.data.remote
 
 import com.oncheck.app.domain.remote.RemoteStorageDataSource
 import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,11 +19,13 @@ class SupabaseStorageDataSource
             path: String,
             data: ByteArray,
             upsert: Boolean,
+            mimeType: String?,
         ) {
             require(path.isNotBlank()) { "O caminho do arquivo não pode ficar vazio." }
             remoteCall {
                 storage.from(bucket).upload(path, data) {
                     this.upsert = upsert
+                    if (mimeType != null) contentType = ContentType.parse(mimeType)
                 }
             }
         }

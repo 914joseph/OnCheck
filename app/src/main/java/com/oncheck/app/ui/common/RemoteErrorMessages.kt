@@ -2,6 +2,7 @@ package com.oncheck.app.ui.common
 
 import androidx.annotation.StringRes
 import com.oncheck.app.R
+import com.oncheck.app.domain.model.ProfilePhotoException
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import java.io.IOException
@@ -37,6 +38,7 @@ fun Throwable.toAccountMessageRes(): Int =
                 RemoteError.UNKNOWN,
                 -> R.string.profile_error_generic
             }
+        is ProfilePhotoException -> R.string.profile_error_photo
         is IOException -> R.string.profile_error_network
         is IllegalStateException -> R.string.profile_error_sync_login
         else -> R.string.profile_error_generic

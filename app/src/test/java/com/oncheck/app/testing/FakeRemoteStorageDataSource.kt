@@ -13,13 +13,21 @@ class FakeRemoteStorageDataSource :
     /** Caminhos guardados, no formato `bucket/caminho`. */
     val storedPaths: List<String> get() = files.keys.toList()
 
+    /** Ordem das operações que passaram de [beforeCall], no formato `upload:caminho` ou `delete:caminho`. */
+    val operations = mutableListOf<String>()
+
+    var lastMimeType: String? = null
+
     override suspend fun upload(
         bucket: String,
         path: String,
         data: ByteArray,
         upsert: Boolean,
+        mimeType: String?,
     ) {
         beforeCall()
+        operations += "upload:$path"
+        lastMimeType = mimeType
         val key = key(bucket, path)
         if (files.containsKey(key) && !upsert) throw RemoteException(RemoteError.CONFLICT)
         files[key] = data.copyOf()
@@ -38,7 +46,10 @@ class FakeRemoteStorageDataSource :
         paths: List<String>,
     ) {
         beforeCall()
-        paths.forEach { files.remove(key(bucket, it)) }
+        paths.forEach {
+            operations += "delete:$it"
+            files.remove(key(bucket, it))
+        }
     }
 
     private fun key(
