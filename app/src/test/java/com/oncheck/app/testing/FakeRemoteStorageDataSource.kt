@@ -18,6 +18,9 @@ class FakeRemoteStorageDataSource :
 
     var lastMimeType: String? = null
 
+    /** Quando não é `null`, a próxima exclusão falha depois de contar a chamada. */
+    var failDeleteWith: RemoteError? = null
+
     override suspend fun upload(
         bucket: String,
         path: String,
@@ -46,10 +49,28 @@ class FakeRemoteStorageDataSource :
         paths: List<String>,
     ) {
         beforeCall()
+        failDeleteWith?.let {
+            failDeleteWith = null
+            throw RemoteException(it)
+        }
         paths.forEach {
             operations += "delete:$it"
             files.remove(key(bucket, it))
         }
+    }
+
+    override suspend fun listPaths(
+        bucket: String,
+        folder: String,
+    ): List<String> {
+        beforeCall()
+        val prefix = folder.trim('/')
+        operations += "list:$prefix"
+        val bucketPrefix = "$bucket/$prefix/"
+        return files.keys
+            .filter { it.startsWith(bucketPrefix) }
+            .map { it.removePrefix("$bucket/") }
+            .sorted()
     }
 
     private fun key(

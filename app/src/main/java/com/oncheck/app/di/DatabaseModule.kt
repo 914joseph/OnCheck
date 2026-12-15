@@ -9,10 +9,12 @@ import com.oncheck.app.data.local.ContentResolverCsvWriter
 import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ExpenseItemDao
 import com.oncheck.app.data.local.GuestModePreferences
+import com.oncheck.app.data.repository.AccountRepositoryImpl
 import com.oncheck.app.data.repository.AuthRepositoryImpl
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
 import com.oncheck.app.data.repository.ProfileRepositoryImpl
 import com.oncheck.app.data.repository.SyncRepositoryImpl
+import com.oncheck.app.domain.repository.AccountRepository
 import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.AvatarEncoder
 import com.oncheck.app.domain.repository.CsvWriter
@@ -42,6 +44,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindAuthRepository(implementation: AuthRepositoryImpl): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAccountRepository(implementation: AccountRepositoryImpl): AccountRepository
 
     @Binds
     @Singleton

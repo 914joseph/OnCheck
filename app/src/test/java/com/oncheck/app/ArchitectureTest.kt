@@ -64,7 +64,8 @@ class ArchitectureTest {
 
     @Test
     fun `only the account screens depend on the session`() {
-        val accountScreens = listOf("/screens/profile/", "/screens/auth/", "/screens/welcome/")
+        val accountScreens =
+            listOf("/screens/profile/", "/screens/auth/", "/screens/account/", "/screens/welcome/")
         val session = Regex("""SessionManager|AuthRepository|SyncRepository|domain\.model\.Session""")
         val offenders =
             mainSources

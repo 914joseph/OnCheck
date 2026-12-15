@@ -7,6 +7,7 @@ import com.oncheck.app.domain.remote.RemoteCategoryWrite
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteExpenseWrite
+import com.oncheck.app.domain.remote.RemoteProfile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -191,6 +192,25 @@ class FakeRemoteDataSourcesTest {
             assertTrue(remote.expenses.isEmpty())
         }
 
+    @Test
+    fun `data fake deleteAccount removes only the visible owner rows`() =
+        runBlocking {
+            val remote = FakeRemoteDataSource(visibleOwnerId = "u1")
+            remote.seed(RemoteCategory(ownerId = "u1", id = "A", label = "A"))
+            remote.seed(RemoteCategory(ownerId = "u2", id = "B", label = "B"))
+            remote.upsertExpenses(listOf(expenseWrite("e1", "u1"), expenseWrite("e2", "u2")))
+            remote.seed(RemoteProfile(id = "u1", displayName = "Ana"))
+            remote.seed(RemoteProfile(id = "u2", displayName = "Bia"))
+
+            remote.deleteAccount()
+
+            assertEquals(1, remote.deleteAccountCount)
+            assertEquals(listOf("B"), remote.categories.map { it.id })
+            assertEquals(listOf("e2"), remote.expenses.map { it.id })
+            assertNull(remote.profile("u1"))
+            assertNotNull(remote.profile("u2"))
+        }
+
     // ---- storage ----
 
     @Test
@@ -229,6 +249,19 @@ class FakeRemoteDataSourcesTest {
             assertFailsWith(RemoteError.NETWORK) { storage.download("receipts", "u1/a.jpg") }
             assertFailsWith(RemoteError.NETWORK) { storage.delete("receipts", listOf("u1/a.jpg")) }
             assertEquals(3, storage.callCount)
+        }
+
+    @Test
+    fun `storage fake lists only the files of the folder, with full paths`() =
+        runBlocking {
+            val storage = FakeRemoteStorageDataSource()
+            storage.upload("avatars", "u1/b.jpg", byteArrayOf(1))
+            storage.upload("avatars", "u1/a.jpg", byteArrayOf(2))
+            storage.upload("avatars", "u2/c.jpg", byteArrayOf(3))
+            storage.upload("receipts", "u1/r.jpg", byteArrayOf(4))
+
+            assertEquals(listOf("u1/a.jpg", "u1/b.jpg"), storage.listPaths("avatars", "u1"))
+            assertTrue(storage.storedPaths.contains("avatars/u2/c.jpg"))
         }
 
     private fun expenseWrite(

@@ -42,4 +42,35 @@ class SupabaseStorageDataSource
             if (paths.isEmpty()) return
             remoteCall { storage.from(bucket).delete(paths) }
         }
+
+        override suspend fun listPaths(
+            bucket: String,
+            folder: String,
+        ): List<String> {
+            val prefix = folder.trim('/')
+            require(prefix.isNotEmpty()) { "A pasta do Storage não pode ficar vazia." }
+            return remoteCall {
+                val paths = mutableListOf<String>()
+                var offset = 0
+                while (true) {
+                    val page =
+                        storage.from(bucket).list(prefix) {
+                            limit = PAGE_SIZE
+                            this.offset = offset
+                        }
+                    page.forEach { file ->
+                        // Subpastas vêm com id nulo; só os arquivos entram na lista.
+                        val fileId: String? = file.id
+                        if (fileId != null && file.name.isNotBlank()) paths += "$prefix/${file.name}"
+                    }
+                    if (page.size < PAGE_SIZE) break
+                    offset += PAGE_SIZE
+                }
+                paths
+            }
+        }
+
+        private companion object {
+            const val PAGE_SIZE = 100
+        }
     }

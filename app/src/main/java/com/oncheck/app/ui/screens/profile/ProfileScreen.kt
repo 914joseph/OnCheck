@@ -72,6 +72,7 @@ import java.util.Date
 @Composable
 fun ProfileScreen(
     onSignIn: () -> Unit,
+    onManageAccount: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -149,6 +150,7 @@ fun ProfileScreen(
                             viewModel.dismissError()
                             unlinkGoogleOpen = true
                         },
+                        onManageAccount = onManageAccount,
                         onSignOut = { signOutStep = SignOutStep.CHOOSE },
                     )
             }
@@ -321,6 +323,7 @@ private fun SignedInContent(
     onRecheckEmail: () -> Unit,
     onLinkGoogle: () -> Unit,
     onUnlinkGoogle: () -> Unit,
+    onManageAccount: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     Text(
@@ -388,6 +391,13 @@ private fun SignedInContent(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+    }
+    OutlinedButton(
+        onClick = onManageAccount,
+        enabled = !state.isSubmitting && !state.isSyncing,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.account_manage))
     }
     OutlinedButton(
         onClick = onSignOut,
