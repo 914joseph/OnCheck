@@ -3,6 +3,8 @@ package com.oncheck.app.data.remote
 import com.oncheck.app.domain.model.AuthProvider
 import com.oncheck.app.domain.remote.RemoteAuthDataSource
 import com.oncheck.app.domain.remote.RemoteAuthStatus
+import com.oncheck.app.domain.remote.RemoteError
+import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteUser
 import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
@@ -115,6 +117,57 @@ class SupabaseAuthDataSource
                 auth.retrieveUserForCurrentSession(updateSession = true)
                 Unit
             }
+
+        override suspend fun updateEmail(newEmail: String) =
+            remoteCall {
+                require(newEmail.isNotBlank()) { "Informe o novo e-mail." }
+                auth.updateUser {
+                    email = newEmail
+                }
+                Unit
+            }
+
+        override suspend fun updatePassword(
+            newPassword: String,
+            currentPassword: String,
+        ) = remoteCall {
+            require(newPassword.isNotEmpty()) { "Informe a nova senha." }
+            require(currentPassword.isNotEmpty()) { "Informe sua senha atual." }
+            auth.updateUser {
+                password = newPassword
+                this.currentPassword = currentPassword
+            }
+            Unit
+        }
+
+        override suspend fun reauthenticateWithGoogle(
+            idToken: String,
+            rawNonce: String,
+        ) = remoteCall {
+            require(idToken.isNotBlank()) { "O token do Google veio vazio." }
+            require(rawNonce.isNotBlank()) { "O nonce do Google veio vazio." }
+            val previousSession =
+                auth.currentSessionOrNull() ?: throw RemoteException(RemoteError.NOT_AUTHENTICATED)
+            val previousUserId =
+                auth.currentUserOrNull()?.id ?: throw RemoteException(RemoteError.NOT_AUTHENTICATED)
+            auth.signInWith(IDToken) {
+                this.idToken = idToken
+                provider = Google
+                nonce = rawNonce
+            }
+            if (auth.currentUserOrNull()?.id != previousUserId) {
+                try {
+                    auth.importSession(previousSession, autoRefresh = true)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (ignored: Exception) {
+                    auth.clearSession()
+                    throw RemoteException(RemoteError.SESSION_EXPIRED)
+                }
+                throw RemoteException(RemoteError.GOOGLE_WRONG_ACCOUNT)
+            }
+            Unit
+        }
 
         override suspend fun signOut() {
             try {

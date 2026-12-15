@@ -1,5 +1,6 @@
 package com.oncheck.app.data.repository
 
+import com.oncheck.app.domain.model.AuthProvider
 import com.oncheck.app.domain.model.GoogleAccountRules
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.remote.RemoteAuthDataSource
@@ -7,7 +8,9 @@ import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.SessionManager
+import com.oncheck.app.domain.validation.AccountValidation
 import com.oncheck.app.domain.validation.EmailValidator
+import com.oncheck.app.domain.validation.NewPasswordError
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -55,6 +58,39 @@ class AuthRepositoryImpl
             remote.unlinkGoogle(identityId)
         }
 
+        override suspend fun changeEmail(
+            newEmail: String,
+            currentPassword: String,
+        ) {
+            val session = requireEmailSession()
+            val normalized = EmailValidator.normalize(newEmail)
+            require(EmailValidator.validate(normalized) == null) { "Informe um e-mail válido." }
+            require(normalized != EmailValidator.normalize(session.email)) {
+                "O novo e-mail precisa ser diferente do atual."
+            }
+            require(currentPassword.isNotEmpty()) { "Informe sua senha." }
+            // A senha primeiro: se ela estiver errada, nenhum pedido de troca sai daqui.
+            remote.signInWithEmail(EmailValidator.normalize(session.email), currentPassword)
+            remote.updateEmail(normalized)
+        }
+
+        override suspend fun changePassword(
+            currentPassword: String,
+            newPassword: String,
+        ) {
+            val session = requireEmailSession()
+            require(currentPassword.isNotEmpty()) { "Informe sua senha atual." }
+            when (AccountValidation.validateNewPassword(currentPassword, newPassword)) {
+                NewPasswordError.SAME_AS_CURRENT -> throw RemoteException(RemoteError.SAME_PASSWORD)
+                NewPasswordError.POLICY,
+                NewPasswordError.TOO_LONG,
+                -> throw IllegalArgumentException("A nova senha não cumpre os requisitos.")
+                null -> Unit
+            }
+            remote.signInWithEmail(EmailValidator.normalize(session.email), currentPassword)
+            remote.updatePassword(newPassword, currentPassword)
+        }
+
         override suspend fun resendConfirmationEmail(email: String) =
             remote.resendConfirmationEmail(EmailValidator.normalize(email))
 
@@ -63,4 +99,14 @@ class AuthRepositoryImpl
         override suspend fun signOut() = sessionManager.signOut()
 
         override fun currentUserId(): String? = sessionManager.currentUserId()
+
+        private suspend fun requireEmailSession(): Session.Authenticated {
+            val session =
+                session.first() as? Session.Authenticated
+                    ?: throw RemoteException(RemoteError.NOT_AUTHENTICATED)
+            if (AuthProvider.EMAIL !in session.providers) {
+                throw RemoteException(RemoteError.EMAIL_PROVIDER_REQUIRED)
+            }
+            return session
+        }
     }

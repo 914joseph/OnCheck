@@ -34,6 +34,23 @@ class FakeRemoteAuthDataSource(
     var lastResentEmail: String? = null
         private set
 
+    /** Quantos pedidos de troca de e-mail o servidor aceitou; o e-mail só muda com [confirmEmailChange]. */
+    var emailUpdateCount: Int = 0
+        private set
+
+    var lastRequestedEmail: String? = null
+        private set
+
+    private var pendingEmailChange: Pair<String, String>? = null
+
+    /** Quantas trocas de senha o servidor aplicou. */
+    var passwordUpdateCount: Int = 0
+        private set
+
+    /** Quantas reautenticações Google deram certo. */
+    var googleReauthCount: Int = 0
+        private set
+
     /** Tempo virtual que cada chamada de entrar, cadastrar e reenviar leva, para testar toques repetidos. */
     var latencyMs: Long = 0
 
@@ -77,6 +94,18 @@ class FakeRemoteAuthDataSource(
     fun confirmEmail(email: String) {
         val key = email.normalized()
         accounts[key]?.let { accounts[key] = it.copy(verified = true) }
+    }
+
+    /** O clique no link de troca de e-mail: aí sim a conta passa a usar o endereço novo. */
+    fun confirmEmailChange() {
+        val (userId, newEmail) = pendingEmailChange ?: return
+        val account = accounts.values.firstOrNull { it.id == userId } ?: return
+        accounts.remove(account.email)
+        accounts[newEmail] = account.copy(email = newEmail)
+        pendingEmailChange = null
+        if (currentUser()?.id == userId) {
+            state.value = RemoteAuthStatus.Authenticated(account.copy(email = newEmail).toUser())
+        }
     }
 
     fun setStatus(status: RemoteAuthStatus) {
@@ -145,6 +174,54 @@ class FakeRemoteAuthDataSource(
         replaceAccount(updated)
         googleTokens.entries.removeAll { it.value == user.id }
         state.value = RemoteAuthStatus.Authenticated(updated)
+    }
+
+    override suspend fun updateEmail(newEmail: String) {
+        beforeCall()
+        delay(latencyMs)
+        val user = currentUser() ?: throw RemoteException(RemoteError.NOT_AUTHENTICATED)
+        if (AuthProvider.EMAIL !in user.providers) {
+            throw RemoteException(RemoteError.EMAIL_PROVIDER_REQUIRED)
+        }
+        val normalized = newEmail.normalized()
+        if (accounts.values.any { it.email == normalized && it.id != user.id }) {
+            throw RemoteException(RemoteError.EMAIL_ALREADY_USED)
+        }
+        emailUpdateCount++
+        lastRequestedEmail = normalized
+        pendingEmailChange = user.id to normalized
+    }
+
+    override suspend fun updatePassword(
+        newPassword: String,
+        currentPassword: String,
+    ) {
+        beforeCall()
+        delay(latencyMs)
+        val user = currentUser() ?: throw RemoteException(RemoteError.NOT_AUTHENTICATED)
+        if (AuthProvider.EMAIL !in user.providers) {
+            throw RemoteException(RemoteError.EMAIL_PROVIDER_REQUIRED)
+        }
+        val account =
+            accounts.values.firstOrNull { it.id == user.id }
+                ?: throw RemoteException(RemoteError.INVALID_CREDENTIALS)
+        if (account.password != currentPassword) throw RemoteException(RemoteError.INVALID_CREDENTIALS)
+        if (account.password == newPassword) throw RemoteException(RemoteError.SAME_PASSWORD)
+        accounts[account.email] = account.copy(password = newPassword)
+        passwordUpdateCount++
+    }
+
+    override suspend fun reauthenticateWithGoogle(
+        idToken: String,
+        rawNonce: String,
+    ) {
+        beforeCall()
+        delay(latencyMs)
+        if (idToken.isBlank() || rawNonce.isBlank()) throw RemoteException(RemoteError.UNKNOWN)
+        val user = currentUser() ?: throw RemoteException(RemoteError.NOT_AUTHENTICATED)
+        val owner = googleTokens[idToken] ?: throw RemoteException(RemoteError.GOOGLE_UNAVAILABLE)
+        if (owner != user.id) throw RemoteException(RemoteError.GOOGLE_WRONG_ACCOUNT)
+        googleReauthCount++
     }
 
     override suspend fun signUpWithEmail(

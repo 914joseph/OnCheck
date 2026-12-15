@@ -32,6 +32,21 @@ interface AuthRepository {
      */
     suspend fun unlinkGoogle(password: String)
 
+    /**
+     * Confirma a senha atual e pede a troca do e-mail. O servidor envia o link de confirmação ao
+     * novo endereço; a sessão continua válida com o e-mail atual até a confirmação.
+     */
+    suspend fun changeEmail(
+        newEmail: String,
+        currentPassword: String,
+    )
+
+    /** Confirma a senha atual e define a nova. A sessão continua válida. */
+    suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+    )
+
     suspend fun resendConfirmationEmail(email: String)
 
     /** Renova a sessão agora para ler do servidor o estado novo da conta, como o e-mail verificado. */
