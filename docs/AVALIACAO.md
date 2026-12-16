@@ -208,7 +208,7 @@ do caso (por exemplo, `AV-12`).
 | AV-89 | Entre só com Google, abra **Gerenciar conta** e confira os cartões; em **Excluir conta**, marque a confirmação e feche o seletor Google; repita escolhendo a mesma conta; por fim, numa conta com duas opções Google, tente escolher a outra. | E-mail e senha mostram a explicação de que a ação é só para contas com e-mail e senha; fechar o seletor não mostra erro nem apaga; a mesma conta exclui e volta ao visitante; a conta diferente mostra "A conta Google escolhida não é a desta conta. Nada foi excluído." e mantém a sessão original. | ✅ |
 | AV-90 | Num projeto sem a migration `20261214130000_delete_account.sql`, tente excluir uma conta descartável com a senha certa. | Aparece uma mensagem em português; a conta, a sessão e os dados locais continuam. Aplique a migration antes de avaliar a exclusão. | ✅ |
 | AV-91 | Logado, com uma despesa ainda não sincronizada, olhe a Home e o Perfil. Salve outra despesa em seguida. | O texto diz "Pendente de sincronização". A lista continua editável. Depois da primeira sincronização, salvar dispara o envio sem um toque extra. | ⏳ |
-| AV-92 | Com a conta já sincronizada uma vez, ative o modo avião e abra o Perfil. Toque em **Tentar novamente**. Desligue o modo avião e tente de novo. | Aparece "Não foi possível sincronizar" com a frase do erro, não só um ícone. **Tentar novamente** fica disponível. Com rede, a sincronização conclui e o texto passa a "Sincronizado". | ⏳ |
+| AV-92 | Com a conta já sincronizada uma vez, ative o modo avião e abra o Perfil. Toque em **Tentar novamente**. Desligue o modo avião e tente de novo. | Aparece "Não foi possível sincronizar" com a frase do erro, não só um ícone. **Tentar novamente** fica disponível. Com rede, a sincronização conclui e o texto passa a "Sincronizado". | ✅ |
 | AV-93 | Sincronize uma despesa, apague-a em outro aparelho e sincronize de novo no primeiro. Edite a mesma despesa nos dois antes de sincronizar. | A exclusão some da lista e não volta. Das duas edições, fica a de horário mais recente no servidor. | ⏳ |
 
 Os casos AV-26 a AV-30, AV-64 e AV-65 foram executados no APK de release 0.2.0 no emulador,
@@ -219,7 +219,11 @@ que ela voltasse) e edição feita sem internet, enviada no sync seguinte sem du
 Limitações conhecidas da 0.2.0: a exclusão de categoria feita em outro aparelho não chegava ao
 aparelho local e não havia sincronização automática. No build deste branch a exclusão lógica
 propaga, e o sync automático começa depois da primeira sincronização manual. Itens da nota e foto
-do recibo continuam sem subir. Os casos AV-91 a AV-93 ainda não foram executados no APK de release.
+do recibo continuam sem subir. AV-92 passou no emulador em build de debug: no modo avião a Home
+mostrou "Não foi possível sincronizar. Sem conexão. Verifique a internet e tente de novo." com
+**Tentar novamente**, e o Perfil mostrou "Não foi possível sincronizar." nesse botão; com a rede
+de volta o texto passou a "Sincronizado". AV-91 e AV-93 continuam sem execução. Nenhum dos três
+foi executado no APK de release.
 Os casos AV-01, AV-02, AV-26, AV-31 e AV-67 a AV-69 mudaram com o modo visitante formal e passaram no
 emulador em build de debug; falta repeti-los no APK de release.
 Os casos AV-26 e AV-70 a AV-74 passaram no emulador em build de debug, com a confirmação de e-mail
