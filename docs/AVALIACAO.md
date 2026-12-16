@@ -184,9 +184,9 @@ do caso (por exemplo, `AV-12`).
 | AV-30 | Edite uma despesa sem internet, volte a ficar online e toque em **Sincronizar agora**. | A alteração é enviada uma vez, sem duplicar a despesa; nada é perdido. | ✅ |
 | AV-31 | Toque em **Sair** no Perfil e escolha **Sair e apagar os dados**; confirme o segundo aviso. | O app volta ao modo visitante e apaga as despesas e categorias locais; o que já estava sincronizado continua na conta e volta ao sincronizar. | ✅ |
 | AV-64 | Entre com uma segunda conta e sincronize. | A segunda conta não vê as despesas nem as categorias da primeira; o RLS isola os dados. | ✅ |
-| AV-65 | Crie uma despesa como visitante e entre na conta. No diálogo, toque em **Agora não**. Feche e abra o app. Depois toque em **Sincronizar agora**. | O diálogo diz "Encontramos 1 despesa neste aparelho. Enviar para sua conta?". **Agora não** deixa a despesa na lista e não a envia. Reabrir o app já logado não mostra o diálogo de novo. O login sozinho não envia. **Sincronizar agora** envia essa despesa. | ⏳ |
-| AV-94 | Crie duas despesas como visitante (e, se quiser, apague uma terceira antes de entrar). Entre na conta e toque em **Enviar**. | O diálogo mostra só as despesas que ainda aparecem na lista ("Encontramos 2 despesas neste aparelho. Enviar para sua conta?"). **Enviar** fecha o diálogo, mantém as despesas na lista e o indicador da Home chega a sincronizado. No Supabase, as duas linhas estão na conta. | ⏳ |
-| AV-95 | Repita o caminho do AV-94 com o modo avião ligado e toque em **Enviar**. Desligue o modo avião e toque em **Enviar** de novo. | Aparece uma mensagem em português, as despesas continuam na lista e nada é apagado. Com rede, o segundo **Enviar** conclui e o indicador chega a sincronizado. | ⏳ |
+| AV-65 | Crie uma despesa como visitante e entre na conta. No diálogo, toque em **Agora não**. Feche e abra o app. Depois toque em **Sincronizar agora**. | O diálogo diz "Encontramos 1 despesa neste aparelho. Enviar para sua conta?". **Agora não** deixa a despesa na lista e não a envia. Reabrir o app já logado não mostra o diálogo de novo. O login sozinho não envia. **Sincronizar agora** envia essa despesa. | ✅ |
+| AV-94 | Crie duas despesas como visitante (e, se quiser, apague uma terceira antes de entrar). Entre na conta e toque em **Enviar**. | O diálogo mostra só as despesas que ainda aparecem na lista ("Encontramos 2 despesas neste aparelho. Enviar para sua conta?"). **Enviar** fecha o diálogo, mantém as despesas na lista e o indicador da Home chega a sincronizado. No Supabase, as duas linhas estão na conta. | ✅ |
+| AV-95 | Repita o caminho do AV-94 com o modo avião ligado e toque em **Enviar**. Desligue o modo avião e toque em **Enviar** de novo. | Aparece uma mensagem em português, as despesas continuam na lista e nada é apagado. Com rede, o segundo **Enviar** conclui e o indicador chega a sincronizado. | ✅ |
 | AV-67 | No Perfil de visitante, confira o selo e toque em **Entrar ou criar conta**. | O Perfil mostra "Modo visitante" e o atalho abre a tela de entrar; voltar leva ao Perfil. Nada é enviado à nuvem enquanto você é visitante. | ⏳ |
 | AV-68 | Logado, toque em **Sair**. Confira o aviso e toque em **Cancelar**; repita escolhendo **Sair e apagar os dados** e cancelando na confirmação. | O aviso explica que os dados locais podem ser mantidos ou apagados. Cancelar em qualquer ponto não muda nada: você continua logado e as despesas continuam na lista. | ✅ |
 | AV-69 | Logado com despesas, toque em **Sair** e escolha **Sair e manter os dados**. Entre de novo. Se a pergunta sobre as despesas deste aparelho aparecer, toque em **Enviar** (ou em **Agora não** e depois em **Sincronizar agora**). | O app vira visitante e as despesas continuam na lista; ao entrar de novo e enviar, elas não duplicam. | ✅ |
@@ -229,8 +229,21 @@ mostrou "Não foi possível sincronizar. Sem conexão. Verifique a internet e te
 **Tentar novamente**, e o Perfil mostrou "Não foi possível sincronizar." nesse botão; com a rede
 de volta o texto passou a "Sincronizado". AV-91 e AV-93 continuam sem execução. Nenhum dos três
 foi executado no APK de release. AV-65 foi reaberto neste branch: o login agora pergunta antes de
-enviar, e o que a 0.2.0 conferiu foi o envio só pelo botão. AV-94 e AV-95 cobrem aceitar e falhar
-esse envio.
+enviar, e o que a 0.2.0 conferiu foi o envio só pelo botão. AV-65, AV-94 e AV-95 passaram no
+emulador em build de debug. AV-65: o diálogo disse "Encontramos 1 despesa neste aparelho. Enviar
+para sua conta?"; **Agora não** manteve a despesa pendente e não enviou; reabrir o app logado não
+mostrou o diálogo; **Sincronizar agora** enviou e a Home chegou a "Sincronizado", com a despesa na
+lista. AV-94: com duas despesas visíveis e uma terceira apagada antes de entrar, o diálogo disse
+"Encontramos 2 despesas neste aparelho. Enviar para sua conta?"; **Enviar** fechou o diálogo, as
+duas continuaram na lista e a Home chegou a "Sincronizado". A terceira não voltou. Depois de sair,
+apagar os dados locais e entrar de novo, as duas voltaram na lista, então estavam na conta. O
+painel do Supabase não foi aberto. AV-95: com o diálogo aberto, o modo avião fez **Enviar** mostrar
+"Sem conexão. Verifique a internet e tente de novo.", sem fechar o diálogo e sem apagar as
+despesas. Com a rede de volta, o **Enviar** seguinte mostrou "Não foi possível concluir. Tente de
+novo." e o toque depois desse fechou o diálogo; a Home chegou a "Sincronizado" com as duas despesas
+na lista. Nos três casos a primeira tentativa de envio com rede falhou uma vez com essa frase
+genérica e a seguinte concluiu; a falha não apagou nada. Nenhum dos três foi repetido no APK de
+release.
 Os casos AV-01, AV-02, AV-26, AV-31 e AV-67 a AV-69 mudaram com o modo visitante formal e passaram no
 emulador em build de debug; falta repeti-los no APK de release.
 Os casos AV-26 e AV-70 a AV-74 passaram no emulador em build de debug, com a confirmação de e-mail
