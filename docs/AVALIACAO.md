@@ -27,7 +27,7 @@ editar, excluir e organizar tudo por categorias.
 | Câmera ou galeria | A câmera é opcional: dá para escolher uma foto da galeria. A permissão de câmera é pedida só ao abrir o scanner. |
 | Internet | Necessária para a IA e para a sincronização. Sem internet, o app continua abrindo e as despesas locais funcionam; o envio fica pendente e é tentado de novo quando a rede volta. |
 | Localização | Opcional: a permissão aproximada é pedida só ao tocar em "Usar localização atual". O endereço vem do serviço de geocodificação do sistema, que precisa de internet. Com a permissão aproximada, o Android só aciona os provedores de posição para o app quando eles estão há mais de 10 minutos sem calcular uma; num emulador parado, repetir o teste antes disso mostra a mensagem de tempo esgotado. Espere, ou use "Buscar endereço". |
-| Conta | Opcional. Dá para entrar com e-mail e senha ou com Google. Ainda não há recuperação de senha nem família. Sem entrar, o app funciona como visitante e os dados ficam só no aparelho. O login com Google precisa de uma conta Google no aparelho e do provedor configurado no projeto. |
+| Conta | Opcional. Dá para entrar com e-mail e senha ou com Google, e recuperar a senha por e-mail. Ainda não há família. Sem entrar, o app funciona como visitante e os dados ficam só no aparelho. O login com Google precisa de uma conta Google no aparelho e do provedor configurado no projeto. O link de "Esqueci a senha" só abre o app se `oncheck://redefinir-senha` estiver nas Redirect URLs do Supabase. |
 | Espaço livre | Suficiente para o APK e para as fotos de recibo que você testar. |
 
 **Não use um emulador para avaliar a IA.** O Play Integrity pode recusar emuladores e o
@@ -87,7 +87,10 @@ falha com uma mensagem em português.
 A exclusão de conta usa a função `delete_account()` da migration
 `supabase/migrations/20261214130000_delete_account.sql`, que também precisa estar aplicada no
 projeto de avaliação. Sem ela, a exclusão mostra uma mensagem em português, mantém a sessão e não
-apaga nada no aparelho. A troca de senha não depende de configuração extra do projeto.
+apaga nada no aparelho. A troca de senha, estando logado, não depende de configuração extra do
+projeto. A recuperação por e-mail ("Esqueci a senha") depende de `oncheck://redefinir-senha` em
+**Authentication > URL Configuration > Redirect URLs**. Sem essa URL, o link do e-mail não abre o
+app.
 
 A primeira sincronização é explícita. Se o aparelho tiver despesas de visitante, entrar na conta
 pergunta quantas são e só envia se você tocar em **Enviar**. **Agora não** mantém os dados no
@@ -195,6 +198,7 @@ do caso (por exemplo, `AV-12`).
 | AV-72 | Em "Entrar", toque em **Entrar** com os campos vazios; depois digite um e-mail que não existe com qualquer senha; depois ative o modo avião e toque em **Entrar**. | Os campos vazios mostram "Informe seu e-mail." e "Informe sua senha."; o e-mail inexistente mostra "E-mail ou senha incorretos."; sem rede aparece "Sem conexão…"; o botão mostra o indicador enquanto envia e não dispara duas vezes. | ⏳ |
 | AV-73 | Em "Criar conta", use um e-mail que já tem conta. | Com a confirmação de e-mail ligada, o Supabase não revela que o e-mail existe: o app mostra "Confirme seu e-mail" como num cadastro novo. Com a confirmação desligada, aparece "Este e-mail já está cadastrado.". Em ambos os casos o app continua como visitante. | ⏳ |
 | AV-74 | Em "Entrar", use uma conta criada mas ainda não confirmada e toque em **Entrar**; depois toque em **Reenviar e-mail de confirmação**. | Aparece "Confirme o e-mail antes de entrar." com o botão de reenvio. O reenvio mostra "Enviamos um novo e-mail…" e o botão passa a contar "Reenviar em 60 s", sem aceitar novo toque; se o provedor tiver atingido o limite, aparece "O limite de e-mails foi atingido…" e a contagem também começa. | ⏳ |
+| AV-96 | Em **Entrar**, toque em **Esqueci a senha**. Envie com o e-mail vazio e depois com um e-mail que não tem conta. Com uma conta descartável, peça o link, abra-o neste aparelho, salve uma senha nova que cumpra o checklist e entre com ela. Abra o mesmo link outra vez. | O e-mail vazio mostra "Informe seu e-mail.". O e-mail sem conta mostra o mesmo texto de sucesso de um e-mail que tem conta ("Se este e-mail tiver uma conta…"), sem dizer se ele existe. O link abre "Nova senha"; senha fraca ou confirmação diferente não salva. A senha nova entra; a antiga mostra "E-mail ou senha incorretos.". O link usado de novo mostra "Este link expirou ou não é mais válido" e **Pedir novo link**. | ⏳ |
 | AV-66 | Logado, abra o Perfil, toque em **Gerenciar conta** e em **Alterar senha**. Tente com a senha atual errada, com uma nova senha fraca e com a própria senha atual; depois repita com uma senha nova válida. | A senha errada mostra "E-mail ou senha incorretos."; a fraca não passa do checklist; a igual à atual mostra "A nova senha precisa ser diferente da atual."; a válida mostra "Senha alterada", a sessão continua aberta e a próxima entrada usa a nova. | ✅ |
 | AV-75 | Em **Entrar**, toque em **Entrar com Google** e escolha uma conta. | O seletor de contas abre. Ao escolher, a Home abre. No Perfil, o cartão Google diz que está vinculado. | ✅ |
 | AV-76 | Em **Entrar**, toque em **Entrar com Google** e feche o seletor. | O formulário continua na tela, sem mensagem de erro. | ✅ |
