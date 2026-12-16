@@ -14,6 +14,9 @@ import com.oncheck.app.data.repository.AuthRepositoryImpl
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
 import com.oncheck.app.data.repository.ProfileRepositoryImpl
 import com.oncheck.app.data.repository.SyncRepositoryImpl
+import com.oncheck.app.data.sync.SyncCoordinator
+import com.oncheck.app.data.sync.SyncScheduler
+import com.oncheck.app.data.sync.WorkManagerSyncScheduler
 import com.oncheck.app.domain.repository.AccountRepository
 import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.AvatarEncoder
@@ -22,6 +25,7 @@ import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.GuestModeStore
 import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.domain.repository.SyncRepository
+import com.oncheck.app.domain.repository.SyncTrigger
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -52,6 +56,14 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindSyncRepository(implementation: SyncRepositoryImpl): SyncRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSyncTrigger(implementation: SyncCoordinator): SyncTrigger
+
+    @Binds
+    @Singleton
+    abstract fun bindSyncScheduler(implementation: WorkManagerSyncScheduler): SyncScheduler
 
     @Binds
     @Singleton
