@@ -1,5 +1,6 @@
 package com.oncheck.app.domain.model
 
+import java.io.UnsupportedEncodingException
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
@@ -65,8 +66,11 @@ object RecoveryLinkParser {
 
     private fun decode(value: String): String =
         try {
-            URLDecoder.decode(value, StandardCharsets.UTF_8)
+            // decode(String, Charset) só existe no API 33; o minSdk é 26.
+            URLDecoder.decode(value, StandardCharsets.UTF_8.name())
         } catch (ignored: IllegalArgumentException) {
+            value
+        } catch (ignored: UnsupportedEncodingException) {
             value
         }
 }
