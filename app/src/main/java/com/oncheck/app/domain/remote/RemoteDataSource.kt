@@ -2,7 +2,14 @@ package com.oncheck.app.domain.remote
 
 /** Tabelas do usuário no backend. O RLS limita as leituras às linhas do próprio dono. */
 interface RemoteDataSource {
-    suspend fun fetchCategories(): List<RemoteCategory>
+    /** Todas as linhas visíveis. Atalho de [fetchCategories] sem cursor. */
+    suspend fun fetchCategories(): List<RemoteCategory> = fetchCategories(updatedAfter = null)
+
+    /**
+     * [updatedAfter] é um `timestamptz` ISO-8601 devolvido pelo servidor.
+     * `null` lê todas as linhas visíveis; senão, só `updated_at` estritamente maior.
+     */
+    suspend fun fetchCategories(updatedAfter: String?): List<RemoteCategory>
 
     suspend fun upsertCategories(rows: List<RemoteCategoryWrite>)
 
@@ -13,9 +20,17 @@ interface RemoteDataSource {
         deletedAt: String,
     )
 
-    suspend fun fetchExpenses(): List<RemoteExpense>
+    /** Todas as linhas visíveis. Atalho de [fetchExpenses] sem cursor. */
+    suspend fun fetchExpenses(): List<RemoteExpense> = fetchExpenses(updatedAfter = null)
 
-    suspend fun upsertExpenses(rows: List<RemoteExpenseWrite>)
+    /** Mesma regra de [fetchCategories]. */
+    suspend fun fetchExpenses(updatedAfter: String?): List<RemoteExpense>
+
+    /**
+     * Grava as despesas e devolve as linhas como o servidor as persistiu, inclusive o
+     * `updated_at` carimbado lá. Lista vazia quando [rows] é vazia.
+     */
+    suspend fun upsertExpenses(rows: List<RemoteExpenseWrite>): List<RemoteExpense>
 
     /** `null` quando a pessoa ainda não tem linha em `profiles`. */
     suspend fun fetchProfile(userId: String): RemoteProfile?

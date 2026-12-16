@@ -87,10 +87,19 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE syncStatus IN ('LOCAL', 'PENDING')")
     suspend fun getPendingForSync(): List<ExpenseEntity>
 
-    @Query("UPDATE expenses SET ownerId = :ownerId, syncStatus = 'SYNCED' WHERE id IN (:ids)")
+    @Query("SELECT COUNT(*) FROM expenses WHERE syncStatus IN ('LOCAL', 'PENDING')")
+    fun observePendingCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM expenses WHERE category = :categoryId AND deletedAt IS NULL")
+    suspend fun countLiveByCategory(categoryId: String): Int
+
+    @Query(
+        "UPDATE expenses SET ownerId = :ownerId, syncStatus = 'SYNCED', updatedAt = :updatedAt WHERE id = :id",
+    )
     suspend fun markSynced(
-        ids: List<String>,
+        id: String,
         ownerId: String,
+        updatedAt: Long,
     )
 
     /**

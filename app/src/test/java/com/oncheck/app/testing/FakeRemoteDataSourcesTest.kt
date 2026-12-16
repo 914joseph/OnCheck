@@ -6,6 +6,7 @@ import com.oncheck.app.domain.remote.RemoteCategory
 import com.oncheck.app.domain.remote.RemoteCategoryWrite
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
+import com.oncheck.app.domain.remote.RemoteExpense
 import com.oncheck.app.domain.remote.RemoteExpenseWrite
 import com.oncheck.app.domain.remote.RemoteProfile
 import kotlinx.coroutines.flow.first
@@ -154,6 +155,41 @@ class FakeRemoteDataSourcesTest {
 
             assertEquals(listOf("ALIMENTACAO"), remote.fetchCategories().map { it.id })
             assertEquals(listOf("Mercado novo"), remote.fetchExpenses().map { it.merchantName })
+        }
+
+    @Test
+    fun `data fake returns only rows newer than the cursor and can be offline`() =
+        runBlocking {
+            val remote = FakeRemoteDataSource()
+            remote.seed(
+                RemoteExpense(
+                    id = "old",
+                    ownerId = "u1",
+                    merchantName = "Antiga",
+                    amountCents = 100,
+                    date = "2026-01-01T00:00:00Z",
+                    categoryId = "outros",
+                    createdAt = "2026-01-01T00:00:00Z",
+                    updatedAt = "2026-01-01T00:00:00Z",
+                ),
+            )
+            remote.seed(
+                RemoteExpense(
+                    id = "new",
+                    ownerId = "u1",
+                    merchantName = "Nova",
+                    amountCents = 100,
+                    date = "2026-06-01T00:00:00Z",
+                    categoryId = "outros",
+                    createdAt = "2026-06-01T00:00:00Z",
+                    updatedAt = "2026-06-01T00:00:00Z",
+                ),
+            )
+
+            assertEquals(listOf("new"), remote.fetchExpenses("2026-03-01T00:00:00Z").map { it.id })
+
+            remote.offline = true
+            assertFailsWith(RemoteError.NETWORK) { remote.fetchExpenses("2026-03-01T00:00:00Z") }
         }
 
     @Test
