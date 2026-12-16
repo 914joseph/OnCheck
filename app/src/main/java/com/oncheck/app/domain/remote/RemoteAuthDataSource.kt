@@ -65,6 +65,24 @@ interface RemoteAuthDataSource {
     /** Remove a identidade Google. O servidor recusa se ela for a única forma de entrar. */
     suspend fun unlinkGoogle(identityId: String)
 
+    /** Pede a troca do e-mail da conta. O servidor envia o link de confirmação ao novo endereço. */
+    suspend fun updateEmail(newEmail: String)
+
+    /** Define a nova senha; o servidor pode exigir também a senha atual. */
+    suspend fun updatePassword(
+        newPassword: String,
+        currentPassword: String,
+    )
+
+    /**
+     * Confirma de novo com o Google que a pessoa é a dona da conta aberta. Se o token for de outra
+     * conta, restaura a sessão anterior e lança [RemoteError.GOOGLE_WRONG_ACCOUNT].
+     */
+    suspend fun reauthenticateWithGoogle(
+        idToken: String,
+        rawNonce: String,
+    )
+
     /** Limpa a sessão local mesmo que o servidor não possa ser avisado. */
     suspend fun signOut()
 }

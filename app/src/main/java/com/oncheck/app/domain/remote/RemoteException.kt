@@ -25,6 +25,9 @@ enum class RemoteError(
     IDENTITY_ALREADY_LINKED("Esta conta Google já está vinculada a outro usuário."),
     MANUAL_LINKING_DISABLED("Vincular o Google não está habilitado no servidor."),
     CANNOT_UNLINK_ONLY_LOGIN("Para desvincular o Google, a conta precisa de outra forma de entrar."),
+    SAME_PASSWORD("A nova senha precisa ser diferente da atual."),
+    EMAIL_PROVIDER_REQUIRED("Esta ação está disponível só para contas com e-mail e senha."),
+    GOOGLE_WRONG_ACCOUNT("A conta Google escolhida não é a desta conta. Nada foi excluído."),
     UNKNOWN("Não foi possível concluir a operação. Tente de novo."),
 }
 

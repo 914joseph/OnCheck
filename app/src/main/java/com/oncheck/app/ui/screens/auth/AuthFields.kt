@@ -71,6 +71,7 @@ fun PasswordField(
     errorText: String?,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    imeAction: ImeAction = ImeAction.Done,
     onBlur: () -> Unit = {},
     onDone: () -> Unit = {},
 ) {
@@ -96,10 +97,10 @@ fun PasswordField(
         keyboardOptions =
             KeyboardOptions(
                 keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done,
+                imeAction = imeAction,
                 autoCorrectEnabled = false,
             ),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        keyboardActions = KeyboardActions(onNext = { onDone() }, onDone = { onDone() }),
         modifier = modifier.onBlur(onBlur),
     )
 }

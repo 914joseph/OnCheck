@@ -25,6 +25,10 @@ class FakeRemoteDataSource(
     /** Com `true`, insert e update de perfil falham depois de contar a chamada. */
     var failProfileWrites: Boolean = false
 
+    /** Quantas exclusões de conta a RPC simulada executou. */
+    var deleteAccountCount: Int = 0
+        private set
+
     val categories: List<RemoteCategory> get() = categoryRows.values.toList()
     val expenses: List<RemoteExpense> get() = expenseRows.values.toList()
 
@@ -132,6 +136,21 @@ class FakeRemoteDataSource(
         if (failProfileWrites) throw RemoteException(RemoteError.NETWORK)
         if (!isVisible(userId)) throw RemoteException(RemoteError.PERMISSION_DENIED)
         profileRows[userId]?.let { profileRows[userId] = it.copy(avatarPath = avatarPath) }
+    }
+
+    override suspend fun deleteAccount() {
+        beforeCall()
+        deleteAccountCount++
+        val owner = visibleOwnerId
+        if (owner == null) {
+            categoryRows.clear()
+            expenseRows.clear()
+            profileRows.clear()
+        } else {
+            categoryRows.entries.removeAll { it.value.ownerId == owner }
+            expenseRows.entries.removeAll { it.value.ownerId == owner }
+            profileRows.entries.removeAll { it.value.id == owner }
+        }
     }
 
     private fun isVisible(ownerId: String) = visibleOwnerId == null || visibleOwnerId == ownerId

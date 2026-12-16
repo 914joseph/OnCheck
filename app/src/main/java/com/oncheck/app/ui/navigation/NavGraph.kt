@@ -25,6 +25,10 @@ import androidx.navigation.compose.rememberNavController
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.ui.common.UiState
+import com.oncheck.app.ui.screens.account.AccountSettingsScreen
+import com.oncheck.app.ui.screens.account.ChangeEmailScreen
+import com.oncheck.app.ui.screens.account.ChangePasswordScreen
+import com.oncheck.app.ui.screens.account.DeleteAccountScreen
 import com.oncheck.app.ui.screens.auth.SignInScreen
 import com.oncheck.app.ui.screens.auth.SignUpScreen
 import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
@@ -86,6 +90,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onAddManually = { navController.navigate(ReviewRoute) },
                 onHistory = { navController.navigate(HistoryRoute) },
                 onSignIn = { navController.navigate(SignInRoute) },
+                onManageAccount = { navController.navigate(AccountSettingsRoute) },
                 onExpenseClick = { id -> navController.navigate(ExpenseDetailRoute(id)) },
                 deletedExpenseId = deletedExpenseId,
                 onUndoConsumed = { backStackEntry.savedStateHandle[DELETED_EXPENSE_ID_KEY] = null },
@@ -149,6 +154,33 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onCancel = { navController.popBackStack() },
             )
         }
+        composable<AccountSettingsRoute> {
+            AccountSettingsScreen(
+                onBack = { navController.popBackStack() },
+                onChangeEmail = { navController.navigate(ChangeEmailRoute) },
+                onChangePassword = { navController.navigate(ChangePasswordRoute) },
+                onDeleteAccount = { navController.navigate(DeleteAccountRoute) },
+                onSessionEnded = { navController.enterMain() },
+            )
+        }
+        composable<ChangeEmailRoute> {
+            ChangeEmailScreen(
+                onBack = { navController.popBackStack() },
+                onSessionEnded = { navController.enterMain() },
+            )
+        }
+        composable<ChangePasswordRoute> {
+            ChangePasswordScreen(
+                onBack = { navController.popBackStack() },
+                onSessionEnded = { navController.enterMain() },
+            )
+        }
+        composable<DeleteAccountRoute> {
+            DeleteAccountScreen(
+                onBack = { navController.popBackStack() },
+                onContinue = { navController.enterMain() },
+            )
+        }
     }
 }
 
@@ -172,6 +204,7 @@ private fun MainScreen(
     onAddManually: () -> Unit,
     onHistory: () -> Unit,
     onSignIn: () -> Unit,
+    onManageAccount: () -> Unit,
     onExpenseClick: (String) -> Unit,
     deletedExpenseId: String?,
     onUndoConsumed: () -> Unit,
@@ -226,7 +259,9 @@ private fun MainScreen(
                 )
             }
             composable<FamilyRoute> { FamilyScreen() }
-            composable<ProfileRoute> { ProfileScreen(onSignIn = onSignIn) }
+            composable<ProfileRoute> {
+                ProfileScreen(onSignIn = onSignIn, onManageAccount = onManageAccount)
+            }
         }
     }
 }

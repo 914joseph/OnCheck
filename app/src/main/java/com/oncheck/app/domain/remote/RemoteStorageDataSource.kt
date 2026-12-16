@@ -26,4 +26,13 @@ interface RemoteStorageDataSource {
         bucket: String,
         paths: List<String>,
     )
+
+    /**
+     * Caminhos completos (`<pasta>/<arquivo>`) dos arquivos da pasta, sem as subpastas. Pagina
+     * internamente; a policy de select só devolve os objetos do próprio usuário.
+     */
+    suspend fun listPaths(
+        bucket: String,
+        folder: String,
+    ): List<String>
 }

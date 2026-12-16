@@ -33,4 +33,10 @@ interface RemoteDataSource {
         userId: String,
         avatarPath: String,
     )
+
+    /**
+     * Exclui a conta aberta e as linhas dela no servidor. A RPC usa o `auth.uid()` da sessão;
+     * não recebe id de usuário. Os objetos do Storage precisam ser apagados antes.
+     */
+    suspend fun deleteAccount()
 }

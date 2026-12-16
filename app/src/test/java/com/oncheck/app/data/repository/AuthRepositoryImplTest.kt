@@ -130,6 +130,112 @@ class AuthRepositoryImplTest {
         }
 
     @Test
+    fun `changing the e-mail checks the password before asking for confirmation`() =
+        runTest {
+            repository.signIn("a@example.test", "senha-boa")
+
+            assertFailsWith(RemoteError.INVALID_CREDENTIALS) {
+                repository.changeEmail("novo@example.test", "errada")
+            }
+            assertEquals(0, auth.emailUpdateCount)
+            assertEquals(
+                Session.Authenticated("u1", "a@example.test"),
+                repository.session.first(),
+            )
+
+            repository.changeEmail("  Novo@Example.TEST ", "senha-boa")
+            assertEquals("novo@example.test", auth.lastRequestedEmail)
+            assertEquals(1, auth.emailUpdateCount)
+            // O e-mail só muda depois do clique no link; a sessão segue com o atual.
+            assertEquals("a@example.test", (repository.session.first() as Session.Authenticated).email)
+
+            auth.confirmEmailChange()
+            assertEquals("novo@example.test", (repository.session.first() as Session.Authenticated).email)
+        }
+
+    @Test
+    fun `changing the e-mail is refused for a google only account`() =
+        runTest {
+            auth.addGoogleAccount(idToken = "tok", email = "g@example.test", id = "g1")
+            repository.signInWithGoogle("tok", "nonce")
+            val callsBefore = auth.callCount
+
+            assertFailsWith(RemoteError.EMAIL_PROVIDER_REQUIRED) {
+                repository.changeEmail("novo@example.test", "qualquer-senha")
+            }
+
+            assertEquals(callsBefore, auth.callCount)
+            assertEquals(0, auth.emailUpdateCount)
+        }
+
+    @Test
+    fun `changing the password checks the current one first`() =
+        runTest {
+            repository.signIn("a@example.test", "senha-boa")
+
+            assertFailsWith(RemoteError.INVALID_CREDENTIALS) {
+                repository.changePassword("errada", "Outra@Senha1")
+            }
+            assertEquals(0, auth.passwordUpdateCount)
+
+            repository.signOut()
+            repository.signIn("a@example.test", "senha-boa")
+            assertEquals(Session.Authenticated("u1", "a@example.test"), repository.session.first())
+        }
+
+    @Test
+    fun `a new password equal to the current one is refused before the server`() =
+        runTest {
+            auth.addAccount("p@example.test", "Senha@123", id = "p1")
+            repository.signIn("p@example.test", "Senha@123")
+            val callsBefore = auth.callCount
+
+            assertFailsWith(RemoteError.SAME_PASSWORD) {
+                repository.changePassword("Senha@123", "Senha@123")
+            }
+
+            assertEquals(callsBefore, auth.callCount)
+            assertEquals(0, auth.passwordUpdateCount)
+        }
+
+    @Test
+    fun `a new password outside the policy is refused before the server`() =
+        runTest {
+            auth.addAccount("p@example.test", "Senha@123", id = "p1")
+            repository.signIn("p@example.test", "Senha@123")
+            val callsBefore = auth.callCount
+
+            try {
+                repository.changePassword("Senha@123", "curta")
+                fail("esperava IllegalArgumentException")
+            } catch (ignored: IllegalArgumentException) {
+                // A tela já mostra o erro da política; o repositório é a última barreira.
+            }
+
+            assertEquals(callsBefore, auth.callCount)
+            assertEquals(0, auth.passwordUpdateCount)
+        }
+
+    @Test
+    fun `a valid password change works and keeps the session`() =
+        runTest {
+            auth.addAccount("p@example.test", "Senha@123", id = "p1")
+            repository.signIn("p@example.test", "Senha@123")
+
+            repository.changePassword("Senha@123", "Outra@Senha1")
+
+            assertEquals(1, auth.passwordUpdateCount)
+            assertEquals(Session.Authenticated("p1", "p@example.test"), repository.session.first())
+
+            repository.signOut()
+            assertFailsWith(RemoteError.INVALID_CREDENTIALS) {
+                repository.signIn("p@example.test", "Senha@123")
+            }
+            repository.signIn("p@example.test", "Outra@Senha1")
+            assertEquals(Session.Authenticated("p1", "p@example.test"), repository.session.first())
+        }
+
+    @Test
     fun `sign out clears the session`() =
         runTest {
             repository.signIn("a@example.test", "senha-boa")

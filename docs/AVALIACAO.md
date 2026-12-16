@@ -71,9 +71,10 @@ As notas da release trazem:
 - as limitações conhecidas daquela versão.
 
 Nesta release, a conta é criada no próprio app, com e-mail e senha. O projeto Supabase de
-avaliação precisa estar com **Confirm email** desligado; se estiver ligado, o cadastro cria o
-usuário mas não abre sessão. Não há conta de demonstração pronta: crie a sua com um e-mail que
-você não use em outros serviços.
+avaliação pode ficar com **Confirm email** desligado, para o cadastro abrir sessão na hora, ou
+ligado, para testar a confirmação. Nos dois casos, a troca de e-mail da conta só pode ser
+conferida com o envio de e-mail (SMTP) funcionando. Não há conta de demonstração pronta: crie a
+sua com um e-mail que você não use em outros serviços.
 
 **Nunca use dados pessoais reais nos testes.** Use recibos fictícios e não coloque dados
 sensíveis nas observações.
@@ -82,6 +83,11 @@ A foto e o nome do Perfil ficam na tabela `profiles` e no bucket privado `avatar
 entra com a migration `supabase/migrations/20261214120000_avatars_bucket.sql`, que precisa estar
 aplicada no projeto Supabase de avaliação. Sem ela, editar o nome ainda funciona e trocar a foto
 falha com uma mensagem em português.
+
+A exclusão de conta usa a função `delete_account()` da migration
+`supabase/migrations/20261214130000_delete_account.sql`, que também precisa estar aplicada no
+projeto de avaliação. Sem ela, a exclusão mostra uma mensagem em português, mantém a sessão e não
+apaga nada no aparelho. A troca de senha não depende de configuração extra do projeto.
 
 A sincronização é **manual**: toque em **Sincronizar agora** no Perfil. Ela envia categorias e
 despesas; itens da nota e foto do recibo continuam só no aparelho. A foto do perfil é outra coisa:
@@ -171,18 +177,18 @@ do caso (por exemplo, `AV-12`).
 | AV-28 | Crie uma despesa logado e toque em **Sincronizar agora**. | A despesa e as categorias sobem para o Supabase; a mensagem de sucesso aparece e a despesa continua na lista. | ✅ |
 | AV-29 | Entre na mesma conta em outro aparelho (ou depois de limpar os dados) e sincronize. | As despesas e categorias sincronizadas aparecem; itens da nota e foto do recibo não são transferidos. | ✅ |
 | AV-30 | Edite uma despesa sem internet, volte a ficar online e toque em **Sincronizar agora**. | A alteração é enviada uma vez, sem duplicar a despesa; nada é perdido. | ✅ |
-| AV-31 | Toque em **Sair** no Perfil e escolha **Sair e apagar os dados**; confirme o segundo aviso. | O app volta ao modo visitante e apaga as despesas e categorias locais; o que já estava sincronizado continua na conta e volta ao sincronizar. | ⏳ |
+| AV-31 | Toque em **Sair** no Perfil e escolha **Sair e apagar os dados**; confirme o segundo aviso. | O app volta ao modo visitante e apaga as despesas e categorias locais; o que já estava sincronizado continua na conta e volta ao sincronizar. | ✅ |
 | AV-64 | Entre com uma segunda conta e sincronize. | A segunda conta não vê as despesas nem as categorias da primeira; o RLS isola os dados. | ✅ |
 | AV-65 | Crie uma despesa como visitante, entre na conta e toque em **Sincronizar agora**. | A despesa local só sobe depois do toque; o login sozinho não envia dados. | ✅ |
 | AV-67 | No Perfil de visitante, confira o selo e toque em **Entrar ou criar conta**. | O Perfil mostra "Modo visitante" e o atalho abre a tela de entrar; voltar leva ao Perfil. Nada é enviado à nuvem enquanto você é visitante. | ⏳ |
-| AV-68 | Logado, toque em **Sair**, depois em **Cancelar**; repita escolhendo **Sair e apagar os dados** e cancelando na confirmação. | Cancelar em qualquer ponto não muda nada: você continua logado e as despesas continuam na lista. | ⏳ |
-| AV-69 | Logado com despesas, toque em **Sair** e escolha **Sair e manter os dados**. Entre de novo e sincronize. | O app vira visitante e as despesas continuam na lista; ao entrar de novo e sincronizar, elas não duplicam. | ⏳ |
+| AV-68 | Logado, toque em **Sair**. Confira o aviso e toque em **Cancelar**; repita escolhendo **Sair e apagar os dados** e cancelando na confirmação. | O aviso explica que os dados locais podem ser mantidos ou apagados. Cancelar em qualquer ponto não muda nada: você continua logado e as despesas continuam na lista. | ✅ |
+| AV-69 | Logado com despesas, toque em **Sair** e escolha **Sair e manter os dados**. Entre de novo e sincronize. | O app vira visitante e as despesas continuam na lista; ao entrar de novo e sincronizar, elas não duplicam. | ✅ |
 | AV-70 | Em "Criar conta", digite `ana` no e-mail, `anna@exemplo.com` na confirmação e saia de cada campo; depois corrija para `ana@exemplo.com` nos dois (a confirmação aceita maiúsculas e espaços nas pontas). | Cada campo mostra o erro em português ("Informe um e-mail válido…", "Os e-mails não são iguais."); os erros somem ao corrigir; o botão **Criar conta** fica desabilitado enquanto houver erro. | ⏳ |
 | AV-71 | Em "Criar conta", digite a senha `abc`, depois `Abcdefg1`, depois `Abcdefg1@`; toque no olho. | O checklist (8 caracteres, maiúscula, minúscula, número, símbolo) e o medidor de força mudam a cada letra; só com os cinco itens o botão habilita; o olho mostra e oculta a senha. | ⏳ |
 | AV-72 | Em "Entrar", toque em **Entrar** com os campos vazios; depois digite um e-mail que não existe com qualquer senha; depois ative o modo avião e toque em **Entrar**. | Os campos vazios mostram "Informe seu e-mail." e "Informe sua senha."; o e-mail inexistente mostra "E-mail ou senha incorretos."; sem rede aparece "Sem conexão…"; o botão mostra o indicador enquanto envia e não dispara duas vezes. | ⏳ |
 | AV-73 | Em "Criar conta", use um e-mail que já tem conta. | Com a confirmação de e-mail ligada, o Supabase não revela que o e-mail existe: o app mostra "Confirme seu e-mail" como num cadastro novo. Com a confirmação desligada, aparece "Este e-mail já está cadastrado.". Em ambos os casos o app continua como visitante. | ⏳ |
 | AV-74 | Em "Entrar", use uma conta criada mas ainda não confirmada e toque em **Entrar**; depois toque em **Reenviar e-mail de confirmação**. | Aparece "Confirme o e-mail antes de entrar." com o botão de reenvio. O reenvio mostra "Enviamos um novo e-mail…" e o botão passa a contar "Reenviar em 60 s", sem aceitar novo toque; se o provedor tiver atingido o limite, aparece "O limite de e-mails foi atingido…" e a contagem também começa. | ⏳ |
-| AV-66 | Tente trocar a senha ou usar "Esqueci a senha". | Não disponível nesta release; o app não oferece esses fluxos. | — |
+| AV-66 | Logado, abra o Perfil, toque em **Gerenciar conta** e em **Alterar senha**. Tente com a senha atual errada, com uma nova senha fraca e com a própria senha atual; depois repita com uma senha nova válida. | A senha errada mostra "E-mail ou senha incorretos."; a fraca não passa do checklist; a igual à atual mostra "A nova senha precisa ser diferente da atual."; a válida mostra "Senha alterada", a sessão continua aberta e a próxima entrada usa a nova. | ✅ |
 | AV-75 | Em **Entrar**, toque em **Entrar com Google** e escolha uma conta. | O seletor de contas abre. Ao escolher, a Home abre. No Perfil, o cartão Google diz que está vinculado. | ✅ |
 | AV-76 | Em **Entrar**, toque em **Entrar com Google** e feche o seletor. | O formulário continua na tela, sem mensagem de erro. | ✅ |
 | AV-77 | Entre com e-mail e senha. No Perfil, toque em **Vincular Google** e escolha a conta. | O cartão passa a dizer que o Google está vinculado. | ✅ |
@@ -193,6 +199,12 @@ do caso (por exemplo, `AV-12`).
 | AV-82 | Toque em **Editar nome**, salve em branco e depois salve um nome. | O branco mostra "Informe um nome." e o nome anterior continua. O nome válido passa a aparecer no lugar de "Sem nome". | ⏳ |
 | AV-83 | Toque em **Escolher foto** (ou **Alterar foto**), ajuste o recorte e confirme. Repita em modo avião. | A foto nova aparece no círculo. Sem rede, a foto anterior permanece, a mensagem é em português e dá para tentar de novo. | ⏳ |
 | AV-84 | Abra o Perfil como visitante. Depois entre, corte a rede e abra o Perfil de novo (ou toque em **Tentar novamente** se o carregamento falhou). | O visitante vê "Modo visitante" e **Entrar ou criar conta**, sem **Tentar novamente**. Logado, a falha mostra "Não foi possível carregar o perfil" e **Tentar novamente**, e você continua na conta. Enquanto carrega, não aparece o nome da conta anterior. | ⏳ |
+| AV-85 | Logado, abra o Perfil → **Gerenciar conta** → **Alterar e-mail**. Digite a senha atual errada, depois a certa e um e-mail novo válido (de uma caixa descartável). | A senha errada mostra "E-mail ou senha incorretos." e não envia. Com a senha certa, aparece "Confirme o novo e-mail" e o link chega ao endereço novo; o Perfil continua com o e-mail antigo até você abrir o link e confirmar. Voltar antes disso não muda nada. | ✅ |
+| AV-86 | Na tela de alterar e-mail, tente um e-mail inválido, o próprio e-mail atual e um e-mail já usado por outra conta. | Os erros aparecem em português e o botão não envia; nada muda na conta nem na sessão. | ✅ |
+| AV-87 | Com uma conta descartável e uma despesa sincronizada, abra Perfil → **Gerenciar conta** → **Excluir conta**. Marque a confirmação, digite a senha atual e toque em **Excluir conta**; no diálogo, cancele uma vez e depois confirme com **Excluir definitivamente**. | Cancelar no diálogo não chama o servidor nem apaga nada. Ao confirmar, o app volta ao modo visitante e a Home não mostra as despesas da conta. No painel do Supabase, `auth.users`, `profiles`, `categories`, `expenses` e os objetos em `avatars/<uid>/` da conta sumiram; as outras contas continuam intactas. | ✅ |
+| AV-88 | Repita a exclusão com a senha errada e depois em modo avião, antes de confirmar o diálogo. | As mensagens aparecem em português; a sessão continua aberta e nenhum dado local ou remoto é apagado. | ✅ |
+| AV-89 | Entre só com Google, abra **Gerenciar conta** e confira os cartões; em **Excluir conta**, marque a confirmação e feche o seletor Google; repita escolhendo a mesma conta; por fim, numa conta com duas opções Google, tente escolher a outra. | E-mail e senha mostram a explicação de que a ação é só para contas com e-mail e senha; fechar o seletor não mostra erro nem apaga; a mesma conta exclui e volta ao visitante; a conta diferente mostra "A conta Google escolhida não é a desta conta. Nada foi excluído." e mantém a sessão original. | ✅ |
+| AV-90 | Num projeto sem a migration `20261214130000_delete_account.sql`, tente excluir uma conta descartável com a senha certa. | Aparece uma mensagem em português; a conta, a sessão e os dados locais continuam. Aplique a migration antes de avaliar a exclusão. | ✅ |
 
 Os casos AV-26 a AV-30, AV-64 e AV-65 foram executados no APK de release 0.2.0 no emulador,
 com o **Confirm email** desligado no projeto Supabase. Foram usadas duas contas de teste e uma
@@ -228,6 +240,27 @@ a aparecer (AV-82). O Photo Picker abriu, o recorte quadrado apareceu e, ao conf
 falhou com "Não foi possível concluir. Tente de novo." sem trocar o ícone (AV-83 parcial): o bucket
 `avatars` ainda precisa da migration no projeto de avaliação. AV-84 (visitante e erro ao carregar)
 não foi repetido nesta passagem. Tudo isso continua pendente no APK de release.
+No build de debug deste branch, com uma conta descartável em caixa pública, AV-66 e AV-85 passaram:
+a senha atual errada, a nova igual à atual e os e-mails inválido, igual ao atual e já usado por
+outra conta foram recusados em português; a troca de senha válida mostrou "Senha alterada" e a
+entrada seguinte só aceitou a senha nova; a troca de e-mail mostrou "Confirme o novo e-mail" e o
+Perfil manteve o endereço antigo. Antes de abrir os dois links de confirmação, o e-mail antigo
+entrava e o novo não; depois, o novo entrou e o antigo falhou (AV-85). A sessão continuou aberta em
+todos os casos. AV-68 e AV-69 passaram: cancelar nos dois avisos de saída não mudou nada; "Sair e
+manter" voltou ao visitante com a despesa na lista e, ao entrar de novo e sincronizar, ela não
+duplicou; "Sair e apagar" só apagou depois da segunda confirmação e a despesa sumiu (AV-31).
+AV-88 e AV-90 passaram: senha errada e modo avião mostraram erro em português, e, sem a migration
+`20261214130000_delete_account.sql` aplicada, a exclusão falhou com "Não foi possível concluir.
+Tente de novo." mantendo conta, sessão e dados locais. A migration passou no pgTAP local
+(`supabase test db`: 4 arquivos, 75 testes) e foi aplicada no projeto de avaliação; depois disso,
+AV-87 passou: com uma conta descartável que tinha uma despesa sincronizada e foto de perfil,
+cancelar no diálogo não apagou nada; confirmar voltou ao modo visitante, a Home ficou zerada e a
+senha antiga não entrou mais. A consulta ao banco remoto mostrou zero linhas em `auth.users`,
+`profiles`, `categories`, `expenses` e `storage.objects` para a conta, sem objeto órfão em
+`avatars/<uid>/`. AV-89 passou com uma conta só Google: os cartões explicam que e-mail e senha não
+estão disponíveis, fechar o seletor Google não apagou nada, e escolher a mesma conta excluiu e
+voltou ao visitante; o caso de escolher outra conta Google ficou coberto só por teste unitário,
+porque o emulador tem uma única conta Google. Tudo precisa ser repetido no APK de release.
 
 ### 5.7 Notificações
 

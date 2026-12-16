@@ -7,6 +7,7 @@ import com.oncheck.app.domain.remote.RemoteExpense
 import com.oncheck.app.domain.remote.RemoteExpenseWrite
 import com.oncheck.app.domain.remote.RemoteProfile
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -94,7 +95,14 @@ class SupabasePostgrestDataSource
             }
         }
 
+        override suspend fun deleteAccount() =
+            remoteCall {
+                client.postgrest.rpc(DELETE_ACCOUNT)
+                Unit
+            }
+
         private companion object {
+            const val DELETE_ACCOUNT = "delete_account"
             const val CATEGORIES = "categories"
             const val EXPENSES = "expenses"
             const val PROFILES = "profiles"

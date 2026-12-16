@@ -47,6 +47,10 @@ internal object SupabaseErrorMapper {
             AuthErrorCode.OverEmailSendRateLimit,
             -> RemoteError.RATE_LIMITED
             AuthErrorCode.SignupDisabled -> RemoteError.SIGNUP_DISABLED
+            AuthErrorCode.SamePassword -> RemoteError.SAME_PASSWORD
+            AuthErrorCode.ReauthenticationNeeded,
+            AuthErrorCode.ReauthenticationNotValid,
+            -> RemoteError.INVALID_CREDENTIALS
             AuthErrorCode.IdentityAlreadyExists -> RemoteError.IDENTITY_ALREADY_LINKED
             AuthErrorCode.ManualLinkingDisabled -> RemoteError.MANUAL_LINKING_DISABLED
             AuthErrorCode.SingleIdentityNotDeletable,
