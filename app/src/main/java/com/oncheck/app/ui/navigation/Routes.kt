@@ -43,6 +43,12 @@ object SignInRoute
 object SignUpRoute
 
 @Serializable
+object ForgotPasswordRoute
+
+@Serializable
+object ResetPasswordRoute
+
+@Serializable
 object AccountSettingsRoute
 
 @Serializable

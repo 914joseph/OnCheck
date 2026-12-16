@@ -34,6 +34,20 @@ class FakeRemoteAuthDataSource(
     var lastResentEmail: String? = null
         private set
 
+    /** Quantos e-mails de redefinição de senha o servidor aceitou enviar. */
+    var resetRequestCount: Int = 0
+        private set
+
+    var lastResetEmail: String? = null
+        private set
+
+    /** Quantas senhas o link de recuperação chegou a gravar. */
+    var recoveryCompleteCount: Int = 0
+        private set
+
+    private val recoveryCodes = mutableMapOf<String, String>()
+    private var heldRecoveryEmail: String? = null
+
     /** Quantos pedidos de troca de e-mail o servidor aceitou; o e-mail só muda com [confirmEmailChange]. */
     var emailUpdateCount: Int = 0
         private set
@@ -242,6 +256,41 @@ class FakeRemoteAuthDataSource(
         delay(latencyMs)
         resendCount++
         lastResentEmail = email
+    }
+
+    /** Responde igual exista a conta ou não, como o servidor real. */
+    override suspend fun requestPasswordReset(email: String) {
+        beforeCall()
+        delay(latencyMs)
+        resetRequestCount++
+        lastResetEmail = email.normalized()
+    }
+
+    /** Código que [openRecoveryCode] aceita uma vez, como o link do e-mail. */
+    fun issueRecoveryCode(email: String): String {
+        val code = "recovery-${recoveryCodes.size + 1}"
+        recoveryCodes[code] = email.normalized()
+        return code
+    }
+
+    override suspend fun openRecoveryCode(code: String) {
+        beforeCall()
+        delay(latencyMs)
+        val email =
+            recoveryCodes.remove(code) ?: throw RemoteException(RemoteError.RECOVERY_LINK_INVALID)
+        if (accounts[email] == null) throw RemoteException(RemoteError.RECOVERY_LINK_INVALID)
+        heldRecoveryEmail = email
+    }
+
+    override suspend fun completePasswordRecovery(newPassword: String) {
+        beforeCall()
+        delay(latencyMs)
+        val email = heldRecoveryEmail ?: throw RemoteException(RemoteError.RECOVERY_LINK_INVALID)
+        val account = accounts[email] ?: throw RemoteException(RemoteError.RECOVERY_LINK_INVALID)
+        if (account.password == newPassword) throw RemoteException(RemoteError.SAME_PASSWORD)
+        accounts[email] = account.copy(password = newPassword)
+        heldRecoveryEmail = null
+        recoveryCompleteCount++
     }
 
     override suspend fun refreshSession() {

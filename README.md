@@ -144,7 +144,9 @@ avaliação.
    (**Authentication > Emails > SMTP Settings**) e a **Site URL** e as **Redirect URLs** em
    **Authentication > URL Configuration** apontam para a página de confirmação
    (`https://914joseph.github.io/OnCheck/confirmado`, arquivo `docs/confirmado/index.html`; ative o
-   GitHub Pages em **Settings > Pages**, branch `main`, pasta `/docs`). A decisão e os motivos
+   GitHub Pages em **Settings > Pages**, branch `main`, pasta `/docs`). Na mesma lista de
+   **Redirect URLs**, inclua `oncheck://redefinir-senha`: sem ela, o link de "Esqueci a senha" não
+   abre o app. A decisão e os motivos
    estão em
    [`docs/adr/0004-confirmacao-de-email.md`](docs/adr/0004-confirmacao-de-email.md).
 10. Login com Google usa o Credential Manager e entrega o ID token ao Supabase. São dois clientes

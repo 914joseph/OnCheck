@@ -45,6 +45,7 @@ fun SignInScreen(
     onBack: () -> Unit,
     onSignedIn: () -> Unit,
     onGoToSignUp: () -> Unit,
+    onForgotPassword: () -> Unit,
     viewModel: SignInViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -78,7 +79,7 @@ fun SignInScreen(
                     .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SignInForm(state = state, viewModel = viewModel)
+            SignInForm(state = state, viewModel = viewModel, onForgotPassword = onForgotPassword)
             TextButton(
                 onClick = onGoToSignUp,
                 enabled = !state.isSubmitting,
@@ -98,6 +99,7 @@ fun SignInScreen(
 private fun SignInForm(
     state: SignInUiState,
     viewModel: SignInViewModel,
+    onForgotPassword: () -> Unit,
 ) {
     val fields by viewModel.formFields.collectAsStateWithLifecycle()
     Text(
@@ -126,6 +128,13 @@ private fun SignInForm(
         onDone = viewModel::signIn,
         modifier = Modifier.fillMaxWidth(),
     )
+    TextButton(
+        onClick = onForgotPassword,
+        enabled = !state.isSubmitting,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.auth_forgot_password))
+    }
     state.errorRes?.let { error ->
         Text(
             text = stringResource(error),

@@ -30,6 +30,8 @@ import com.oncheck.app.ui.screens.account.AccountSettingsScreen
 import com.oncheck.app.ui.screens.account.ChangeEmailScreen
 import com.oncheck.app.ui.screens.account.ChangePasswordScreen
 import com.oncheck.app.ui.screens.account.DeleteAccountScreen
+import com.oncheck.app.ui.screens.auth.ForgotPasswordScreen
+import com.oncheck.app.ui.screens.auth.ResetPasswordScreen
 import com.oncheck.app.ui.screens.auth.SignInScreen
 import com.oncheck.app.ui.screens.auth.SignUpScreen
 import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
@@ -54,6 +56,13 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
     // A splash cobre a tela enquanto a sessão carrega; o NavHost só nasce com a primeira tela decidida.
     val appStart = (start as? UiState.Success)?.data ?: return
     val navController = rememberNavController()
+    val recoveryLinks: RecoveryDeepLinkViewModel = hiltViewModel()
+    val recoveryLink by recoveryLinks.link.collectAsStateWithLifecycle()
+    LaunchedEffect(recoveryLink) {
+        if (recoveryLink != null) {
+            navController.navigate(ResetPasswordRoute) { launchSingleTop = true }
+        }
+    }
     NavHost(
         navController = navController,
         startDestination = if (appStart == AppStart.Welcome) WelcomeRoute else MainRoute,
@@ -72,6 +81,24 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 // Troca de tela em vez de empilhar: o voltar do sistema não passa pelas duas.
                 onGoToSignUp = {
                     navController.navigate(SignUpRoute) { popUpTo<SignInRoute> { inclusive = true } }
+                },
+                onForgotPassword = { navController.navigate(ForgotPasswordRoute) },
+            )
+        }
+        composable<ForgotPasswordRoute> {
+            ForgotPasswordScreen(
+                onBack = { navController.popBackStack() },
+                onGoToSignIn = { navController.openSignIn() },
+            )
+        }
+        composable<ResetPasswordRoute> {
+            ResetPasswordScreen(
+                onBack = { navController.popBackStack() },
+                onFinished = { navController.openSignIn() },
+                onRequestAgain = {
+                    navController.navigate(ForgotPasswordRoute) {
+                        popUpTo<ResetPasswordRoute> { inclusive = true }
+                    }
                 },
             )
         }
@@ -217,6 +244,14 @@ private fun NavController.enterMain(offerGuestMigration: Boolean = false) {
     }
     if (offerGuestMigration) {
         getBackStackEntry<MainRoute>().savedStateHandle[OFFER_GUEST_MIGRATION_KEY] = true
+    }
+}
+
+/** Abre Entrar e tira da pilha as telas de recuperação que ficaram por cima da primeira tela. */
+private fun NavController.openSignIn() {
+    navigate(SignInRoute) {
+        popUpTo(graph.findStartDestination().id) { inclusive = false }
+        launchSingleTop = true
     }
 }
 

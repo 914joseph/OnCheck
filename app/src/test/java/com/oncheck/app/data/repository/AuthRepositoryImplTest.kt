@@ -253,6 +253,110 @@ class AuthRepositoryImplTest {
             assertFailsWith(RemoteError.NETWORK) { repository.signIn("a@example.test", "senha-boa") }
         }
 
+    @Test
+    fun `password reset normalizes the e-mail and does not open a session`() =
+        runTest {
+            repository.requestPasswordReset("  A@Example.TEST ")
+
+            assertEquals("a@example.test", auth.lastResetEmail)
+            assertEquals(1, auth.resetRequestCount)
+            assertEquals(Session.Guest, repository.session.first())
+        }
+
+    @Test
+    fun `password reset for an unknown e-mail still succeeds`() =
+        runTest {
+            repository.requestPasswordReset("ninguem@example.test")
+
+            assertEquals(1, auth.resetRequestCount)
+            assertEquals(Session.Guest, repository.session.first())
+        }
+
+    @Test
+    fun `an invalid e-mail never asks for a reset`() =
+        runTest {
+            try {
+                repository.requestPasswordReset("ana")
+                fail("esperava recusa do e-mail")
+            } catch (ignored: IllegalArgumentException) {
+                assertEquals(0, auth.callCount)
+            }
+        }
+
+    @Test
+    fun `offline password reset fails with network`() =
+        runTest {
+            auth.offline = true
+
+            assertFailsWith(RemoteError.NETWORK) { repository.requestPasswordReset("a@example.test") }
+        }
+
+    @Test
+    fun `a recovery code sets the new password and the old one stops working`() =
+        runTest {
+            val code = auth.issueRecoveryCode("a@example.test")
+
+            repository.openRecoveryLink(code)
+            repository.completePasswordRecovery("NovaSenha@1")
+
+            assertEquals(Session.Guest, repository.session.first())
+            assertFailsWith(RemoteError.INVALID_CREDENTIALS) { repository.signIn("a@example.test", "senha-boa") }
+            repository.signIn("a@example.test", "NovaSenha@1")
+            assertEquals("u1", repository.currentUserId())
+        }
+
+    @Test
+    fun `an unknown recovery code does not change the password`() =
+        runTest {
+            assertFailsWith(RemoteError.RECOVERY_LINK_INVALID) { repository.openRecoveryLink("nao-existe") }
+
+            repository.signIn("a@example.test", "senha-boa")
+            assertEquals("u1", repository.currentUserId())
+        }
+
+    @Test
+    fun `the recovery code and the held session are single use`() =
+        runTest {
+            val code = auth.issueRecoveryCode("a@example.test")
+            repository.openRecoveryLink(code)
+            assertFailsWith(RemoteError.RECOVERY_LINK_INVALID) { repository.openRecoveryLink(code) }
+
+            repository.completePasswordRecovery("NovaSenha@1")
+            assertFailsWith(RemoteError.RECOVERY_LINK_INVALID) {
+                repository.completePasswordRecovery("OutraSenha@2")
+            }
+            repository.signIn("a@example.test", "NovaSenha@1")
+        }
+
+    @Test
+    fun `a weak new password never reaches the recovery call`() =
+        runTest {
+            val code = auth.issueRecoveryCode("a@example.test")
+            repository.openRecoveryLink(code)
+            val calls = auth.callCount
+
+            try {
+                repository.completePasswordRecovery("fraca")
+                fail("esperava recusa da senha")
+            } catch (ignored: IllegalArgumentException) {
+                assertEquals(calls, auth.callCount)
+                assertEquals(0, auth.recoveryCompleteCount)
+            }
+            repository.signIn("a@example.test", "senha-boa")
+        }
+
+    @Test
+    fun `the same password is refused and the old one keeps working`() =
+        runTest {
+            auth.addAccount("b@example.test", "Senha@123", id = "u2")
+            repository.openRecoveryLink(auth.issueRecoveryCode("b@example.test"))
+
+            assertFailsWith(RemoteError.SAME_PASSWORD) { repository.completePasswordRecovery("Senha@123") }
+
+            repository.signIn("b@example.test", "Senha@123")
+            assertEquals("u2", repository.currentUserId())
+        }
+
     private suspend fun assertFailsWith(
         expected: RemoteError,
         block: suspend () -> Unit,

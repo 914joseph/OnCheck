@@ -29,6 +29,7 @@ fun Throwable.toAccountMessageRes(): Int =
                 RemoteError.MANUAL_LINKING_DISABLED -> R.string.profile_error_google_manual_linking
                 RemoteError.CANNOT_UNLINK_ONLY_LOGIN -> R.string.profile_error_google_only_login
                 RemoteError.SAME_PASSWORD -> R.string.profile_error_same_password
+                RemoteError.RECOVERY_LINK_INVALID -> R.string.auth_error_recovery_link
                 RemoteError.EMAIL_PROVIDER_REQUIRED -> R.string.profile_error_email_provider_required
                 RemoteError.GOOGLE_WRONG_ACCOUNT -> R.string.profile_error_google_wrong_account
                 RemoteError.SESSION_EXPIRED,
