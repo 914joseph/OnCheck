@@ -9,6 +9,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -33,6 +34,8 @@ import com.oncheck.app.ui.screens.auth.SignInScreen
 import com.oncheck.app.ui.screens.auth.SignUpScreen
 import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
 import com.oncheck.app.ui.screens.family.FamilyScreen
+import com.oncheck.app.ui.screens.guestmigration.GuestMigrationDialog
+import com.oncheck.app.ui.screens.guestmigration.GuestMigrationViewModel
 import com.oncheck.app.ui.screens.history.HistoryScreen
 import com.oncheck.app.ui.screens.home.HomeScreen
 import com.oncheck.app.ui.screens.profile.ProfileScreen
@@ -43,6 +46,7 @@ import com.oncheck.app.ui.screens.welcome.WelcomeScreen
 
 private const val RECEIPT_DATA_KEY = "extracted_receipt"
 private const val DELETED_EXPENSE_ID_KEY = "deleted_expense_id"
+private const val OFFER_GUEST_MIGRATION_KEY = "offer_guest_migration"
 
 @Composable
 fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
@@ -64,7 +68,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
         composable<SignInRoute> {
             SignInScreen(
                 onBack = { navController.popBackStack() },
-                onSignedIn = { navController.enterMain() },
+                onSignedIn = { navController.enterMain(offerGuestMigration = true) },
                 // Troca de tela em vez de empilhar: o voltar do sistema não passa pelas duas.
                 onGoToSignUp = {
                     navController.navigate(SignUpRoute) { popUpTo<SignInRoute> { inclusive = true } }
@@ -74,7 +78,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
         composable<SignUpRoute> {
             SignUpScreen(
                 onBack = { navController.popBackStack() },
-                onSignedIn = { navController.enterMain() },
+                onSignedIn = { navController.enterMain(offerGuestMigration = true) },
                 onGoToSignIn = {
                     navController.navigate(SignInRoute) { popUpTo<SignUpRoute> { inclusive = true } }
                 },
@@ -85,6 +89,10 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 backStackEntry.savedStateHandle
                     .getStateFlow<String?>(DELETED_EXPENSE_ID_KEY, null)
                     .collectAsStateWithLifecycle()
+            val offerGuestMigration by
+                backStackEntry.savedStateHandle
+                    .getStateFlow(OFFER_GUEST_MIGRATION_KEY, false)
+                    .collectAsStateWithLifecycle()
             MainScreen(
                 onScan = { navController.navigate(ScannerRoute) },
                 onAddManually = { navController.navigate(ReviewRoute) },
@@ -94,6 +102,10 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onExpenseClick = { id -> navController.navigate(ExpenseDetailRoute(id)) },
                 deletedExpenseId = deletedExpenseId,
                 onUndoConsumed = { backStackEntry.savedStateHandle[DELETED_EXPENSE_ID_KEY] = null },
+                offerGuestMigration = offerGuestMigration,
+                onGuestMigrationOfferConsumed = {
+                    backStackEntry.savedStateHandle[OFFER_GUEST_MIGRATION_KEY] = false
+                },
             )
         }
         composable<HistoryRoute> {
@@ -189,11 +201,22 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
  * Perfil), só volta para ela; senão abre a Home e tira o Bem-vindo da pilha, para o voltar do
  * sistema não retornar a ele.
  */
-private fun NavController.enterMain() {
+private fun NavController.enterMain(offerGuestMigration: Boolean = false) {
+    // A Home pode já estar na pilha (login aberto pelo Perfil). A flag precisa existir antes
+    // de voltar para ela; no caminho do Bem-vindo, a Home só nasce no navigate abaixo.
+    if (offerGuestMigration) {
+        runCatching { getBackStackEntry<MainRoute>() }
+            .getOrNull()
+            ?.savedStateHandle
+            ?.set(OFFER_GUEST_MIGRATION_KEY, true)
+    }
     if (popBackStack<MainRoute>(inclusive = false)) return
     navigate(MainRoute) {
         popUpTo<WelcomeRoute> { inclusive = true }
         launchSingleTop = true
+    }
+    if (offerGuestMigration) {
+        getBackStackEntry<MainRoute>().savedStateHandle[OFFER_GUEST_MIGRATION_KEY] = true
     }
 }
 
@@ -208,7 +231,24 @@ private fun MainScreen(
     onExpenseClick: (String) -> Unit,
     deletedExpenseId: String?,
     onUndoConsumed: () -> Unit,
+    offerGuestMigration: Boolean,
+    onGuestMigrationOfferConsumed: () -> Unit,
 ) {
+    val migrationViewModel: GuestMigrationViewModel = hiltViewModel()
+    val migrationPrompt by migrationViewModel.prompt.collectAsStateWithLifecycle()
+    LaunchedEffect(offerGuestMigration) {
+        if (offerGuestMigration) {
+            migrationViewModel.onSignedIn()
+            onGuestMigrationOfferConsumed()
+        }
+    }
+    migrationPrompt?.let { prompt ->
+        GuestMigrationDialog(
+            state = prompt,
+            onSend = migrationViewModel::send,
+            onDecline = migrationViewModel::decline,
+        )
+    }
     val tabNavController = rememberNavController()
     val backStackEntry by tabNavController.currentBackStackEntryAsState()
     val selectedTab =

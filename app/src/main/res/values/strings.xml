@@ -71,10 +71,18 @@
     <string name="profile_guest_badge">Modo visitante</string>
     <string name="profile_guest_description">Você está usando o OnCheck sem conta. Suas despesas e categorias ficam só neste aparelho e nada é enviado para a nuvem.</string>
     <string name="profile_guest_sign_in">Entrar ou criar conta</string>
+    <string name="guest_migration_title">Enviar para sua conta?</string>
+    <plurals name="guest_migration_message">
+        <item quantity="one">Encontramos %1$d despesa neste aparelho. Enviar para sua conta?</item>
+        <item quantity="other">Encontramos %1$d despesas neste aparelho. Enviar para sua conta?</item>
+    </plurals>
+    <string name="guest_migration_send">Enviar</string>
+    <string name="guest_migration_decline">Agora não</string>
+    <string name="guest_migration_sending">Enviando…</string>
     <string name="auth_sign_in_screen_title">Entrar</string>
     <string name="auth_sign_up_screen_title">Criar conta</string>
     <string name="auth_sign_up_heading">Crie sua conta</string>
-    <string name="auth_sign_up_description">Com uma conta, suas despesas ficam guardadas na nuvem e você continua em outro aparelho. Nada é enviado até você tocar em Sincronizar agora.</string>
+    <string name="auth_sign_up_description">Com uma conta, suas despesas ficam guardadas na nuvem e você continua em outro aparelho. Se este aparelho já tiver despesas, o app pergunta antes de enviar.</string>
     <string name="auth_email_confirmation_label">Confirme o e-mail</string>
     <string name="auth_or">ou</string>
     <string name="auth_sign_in_google">Entrar com Google</string>

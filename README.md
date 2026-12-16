@@ -72,7 +72,8 @@ só usa algumas pode remover as outras.
 
 O app abre em **modo visitante**: tudo funciona sem conta e os dados ficam só no
 aparelho. No **Perfil**, é possível criar uma conta ou entrar com e-mail e senha.
-Depois de entrar, o botão **Sincronizar agora** envia as categorias e as despesas
+Depois de entrar, se o aparelho já tiver despesas de visitante, o app pergunta antes
+de enviá-las. O botão **Sincronizar agora** também envia as categorias e as despesas
 locais e aplica no aparelho o que estiver mais recente no servidor.
 
 - A sessão é restaurada quando o app é reaberto.

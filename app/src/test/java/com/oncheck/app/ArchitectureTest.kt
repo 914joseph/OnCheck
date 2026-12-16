@@ -72,6 +72,8 @@ class ArchitectureTest {
                 "/screens/welcome/",
                 // A Home observa a sync e puxa para atualizar. Visitante continua sem conta.
                 "/screens/home/",
+                // A pergunta do primeiro login só aparece depois de entrar.
+                "/screens/guestmigration/",
             )
         val session = Regex("""SessionManager|AuthRepository|SyncRepository|domain\.model\.Session""")
         val offenders =

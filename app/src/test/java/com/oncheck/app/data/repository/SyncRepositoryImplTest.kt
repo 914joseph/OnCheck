@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -146,9 +147,24 @@ class SyncRepositoryImplTest {
 
             assertFailsWith(RemoteError.NETWORK) { repository.syncNow() }
 
-            assertEquals(SyncStatus.LOCAL, checkNotNull(database.expenseDao().findById("e1")).syncStatus)
+            val kept = checkNotNull(database.expenseDao().findById("e1"))
+            assertEquals(SyncStatus.LOCAL, kept.syncStatus)
+            assertNull(kept.ownerId)
+            assertFalse(preferences.uploadsEnabled())
             assertNull(repository.lastSyncAt())
             assertTrue(remote.expenses.isEmpty())
+        }
+
+    @Test
+    fun `the visitor count includes only live expenses without an owner`() =
+        runBlocking {
+            val dao = database.expenseDao()
+            dao.insert(localExpense("guest-local"))
+            dao.insert(localExpense("guest-pending").copy(syncStatus = SyncStatus.PENDING))
+            dao.insert(localExpense("owned", synced = true).copy(ownerId = USER_ID))
+            dao.insert(localExpense("deleted-guest").copy(deletedAt = 9L))
+
+            assertEquals(2, repository.countUnownedLiveExpenses())
         }
 
     @Test
