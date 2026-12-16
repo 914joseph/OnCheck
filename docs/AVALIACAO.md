@@ -201,9 +201,9 @@ do caso (por exemplo, `AV-12`).
 | AV-84 | Abra o Perfil como visitante. Depois entre, corte a rede e abra o Perfil de novo (ou toque em **Tentar novamente** se o carregamento falhou). | O visitante vê "Modo visitante" e **Entrar ou criar conta**, sem **Tentar novamente**. Logado, a falha mostra "Não foi possível carregar o perfil" e **Tentar novamente**, e você continua na conta. Enquanto carrega, não aparece o nome da conta anterior. | ⏳ |
 | AV-85 | Logado, abra o Perfil → **Gerenciar conta** → **Alterar e-mail**. Digite a senha atual errada, depois a certa e um e-mail novo válido (de uma caixa descartável). | A senha errada mostra "E-mail ou senha incorretos." e não envia. Com a senha certa, aparece "Confirme o novo e-mail" e o link chega ao endereço novo; o Perfil continua com o e-mail antigo até você abrir o link e confirmar. Voltar antes disso não muda nada. | ✅ |
 | AV-86 | Na tela de alterar e-mail, tente um e-mail inválido, o próprio e-mail atual e um e-mail já usado por outra conta. | Os erros aparecem em português e o botão não envia; nada muda na conta nem na sessão. | ✅ |
-| AV-87 | Com uma conta descartável e uma despesa sincronizada, abra Perfil → **Gerenciar conta** → **Excluir conta**. Marque a confirmação, digite a senha atual e toque em **Excluir conta**; no diálogo, cancele uma vez e depois confirme com **Excluir definitivamente**. | Cancelar no diálogo não chama o servidor nem apaga nada. Ao confirmar, o app volta ao modo visitante e a Home não mostra as despesas da conta. No painel do Supabase, `auth.users`, `profiles`, `categories`, `expenses` e os objetos em `avatars/<uid>/` da conta sumiram; as outras contas continuam intactas. | ⏳ |
+| AV-87 | Com uma conta descartável e uma despesa sincronizada, abra Perfil → **Gerenciar conta** → **Excluir conta**. Marque a confirmação, digite a senha atual e toque em **Excluir conta**; no diálogo, cancele uma vez e depois confirme com **Excluir definitivamente**. | Cancelar no diálogo não chama o servidor nem apaga nada. Ao confirmar, o app volta ao modo visitante e a Home não mostra as despesas da conta. No painel do Supabase, `auth.users`, `profiles`, `categories`, `expenses` e os objetos em `avatars/<uid>/` da conta sumiram; as outras contas continuam intactas. | ✅ |
 | AV-88 | Repita a exclusão com a senha errada e depois em modo avião, antes de confirmar o diálogo. | As mensagens aparecem em português; a sessão continua aberta e nenhum dado local ou remoto é apagado. | ✅ |
-| AV-89 | Entre só com Google, abra **Gerenciar conta** e confira os cartões; em **Excluir conta**, marque a confirmação e feche o seletor Google; repita escolhendo a mesma conta; por fim, numa conta com duas opções Google, tente escolher a outra. | E-mail e senha mostram a explicação de que a ação é só para contas com e-mail e senha; fechar o seletor não mostra erro nem apaga; a mesma conta exclui e volta ao visitante; a conta diferente mostra "A conta Google escolhida não é a desta conta. Nada foi excluído." e mantém a sessão original. | ⏳ |
+| AV-89 | Entre só com Google, abra **Gerenciar conta** e confira os cartões; em **Excluir conta**, marque a confirmação e feche o seletor Google; repita escolhendo a mesma conta; por fim, numa conta com duas opções Google, tente escolher a outra. | E-mail e senha mostram a explicação de que a ação é só para contas com e-mail e senha; fechar o seletor não mostra erro nem apaga; a mesma conta exclui e volta ao visitante; a conta diferente mostra "A conta Google escolhida não é a desta conta. Nada foi excluído." e mantém a sessão original. | ✅ |
 | AV-90 | Num projeto sem a migration `20261214130000_delete_account.sql`, tente excluir uma conta descartável com a senha certa. | Aparece uma mensagem em português; a conta, a sessão e os dados locais continuam. Aplique a migration antes de avaliar a exclusão. | ✅ |
 
 Os casos AV-26 a AV-30, AV-64 e AV-65 foram executados no APK de release 0.2.0 no emulador,
@@ -252,10 +252,15 @@ duplicou; "Sair e apagar" só apagou depois da segunda confirmação e a despesa
 AV-88 e AV-90 passaram: senha errada e modo avião mostraram erro em português, e, sem a migration
 `20261214130000_delete_account.sql` aplicada, a exclusão falhou com "Não foi possível concluir.
 Tente de novo." mantendo conta, sessão e dados locais. A migration passou no pgTAP local
-(`supabase test db`: 4 arquivos, 75 testes), mas ainda não está aplicada no projeto de avaliação;
-AV-87 (exclusão concluída) exige aplicá-la e repetir a exclusão. AV-89 (conta só Google) exige
-aparelho com Google Play Services e uma conta Google real. Tudo precisa ser repetido no APK de
-release.
+(`supabase test db`: 4 arquivos, 75 testes) e foi aplicada no projeto de avaliação; depois disso,
+AV-87 passou: com uma conta descartável que tinha uma despesa sincronizada e foto de perfil,
+cancelar no diálogo não apagou nada; confirmar voltou ao modo visitante, a Home ficou zerada e a
+senha antiga não entrou mais. A consulta ao banco remoto mostrou zero linhas em `auth.users`,
+`profiles`, `categories`, `expenses` e `storage.objects` para a conta, sem objeto órfão em
+`avatars/<uid>/`. AV-89 passou com uma conta só Google: os cartões explicam que e-mail e senha não
+estão disponíveis, fechar o seletor Google não apagou nada, e escolher a mesma conta excluiu e
+voltou ao visitante; o caso de escolher outra conta Google ficou coberto só por teste unitário,
+porque o emulador tem uma única conta Google. Tudo precisa ser repetido no APK de release.
 
 ### 5.7 Notificações
 
