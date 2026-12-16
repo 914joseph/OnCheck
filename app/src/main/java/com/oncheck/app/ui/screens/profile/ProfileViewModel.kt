@@ -100,8 +100,12 @@ class ProfileViewModel
                         // Sem conta não há perfil remoto. Não vira erro: a tela usa o estado da sessão.
                         loadJob?.cancel()
                         loadGeneration++
-                        operation.update { it.copy(ownerId = null, details = ProfileDetails.Loading) }
+                        operation.update {
+                            it.copy(ownerId = null, details = ProfileDetails.Loading, lastSyncAt = null)
+                        }
                     } else if (userId != operation.value.ownerId) {
+                        // A sincronização anterior pode ser de outra conta; comece pelo valor desta.
+                        operation.update { it.copy(lastSyncAt = syncRepository.lastSyncAt()) }
                         startLoad(userId)
                     }
                 }

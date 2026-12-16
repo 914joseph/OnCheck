@@ -181,6 +181,26 @@ class ProfileViewModelTest {
         }
 
     @Test
+    fun `signing in after leaving does not show the previous sync time`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            val viewModel = newViewModel()
+
+            viewModel.syncNow()
+            runCurrent()
+            assertEquals(SYNCED_AT, viewModel.uiState.value.lastSyncAt)
+
+            viewModel.signOut(keepData = false)
+            runCurrent()
+            assertEquals(Session.Guest, viewModel.uiState.value.session)
+            assertNull(viewModel.uiState.value.lastSyncAt)
+
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            runCurrent()
+            assertNull(viewModel.uiState.value.lastSyncAt)
+        }
+
+    @Test
     fun `sync success updates the last sync time`() =
         runTest(dispatcher) {
             val viewModel = newViewModel()
