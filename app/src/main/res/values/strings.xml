@@ -52,6 +52,12 @@
     <string name="profile_sync_now">Sincronizar agora</string>
     <string name="profile_sync_never">Ainda não sincronizado.</string>
     <string name="profile_sync_last">Última sincronização: %1$s</string>
+    <string name="sync_status_syncing">Sincronizando…</string>
+    <string name="sync_status_synced">Sincronizado</string>
+    <string name="sync_status_pending">Pendente de sincronização</string>
+    <string name="sync_status_failed">Não foi possível sincronizar.</string>
+    <string name="sync_status_error">Não foi possível sincronizar. %1$s</string>
+    <string name="sync_retry">Tentar novamente</string>
     <string name="profile_sign_out">Sair</string>
     <string name="profile_sign_out_title">Sair da conta?</string>
     <string name="profile_sign_out_message">Você volta ao modo visitante e o que já foi sincronizado continua na sua conta. O que fazer com as despesas e categorias deste aparelho?</string>
@@ -116,7 +122,7 @@
     <string name="welcome_continue_as_guest">Continuar como visitante</string>
     <string name="welcome_guest_note">Como visitante, os dados ficam só neste aparelho. Você pode entrar numa conta depois, pelo Perfil.</string>
     <string name="welcome_error_guest">Não foi possível continuar. Tente de novo.</string>
-    <string name="profile_cloud_note">A sincronização envia categorias e despesas. Itens da nota e foto do recibo continuam só neste aparelho.</string>
+    <string name="profile_cloud_note">A primeira sincronização envia as despesas deste aparelho. Depois, o app sincroniza ao abrir, ao salvar e quando há rede. Itens da nota e a foto do recibo continuam só neste aparelho.</string>
     <string name="profile_error_credentials">E-mail ou senha incorretos.</string>
     <string name="profile_error_email_exists">Este e-mail já está cadastrado.</string>
     <string name="profile_error_weak_password">O servidor recusou a senha por ser fraca. Escolha outra, mais difícil de adivinhar.</string>

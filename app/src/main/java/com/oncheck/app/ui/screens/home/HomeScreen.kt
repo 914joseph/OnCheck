@@ -43,6 +43,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -68,10 +69,14 @@ import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseSource
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.model.MonthSummary
+import com.oncheck.app.domain.model.SyncPhase
+import com.oncheck.app.domain.remote.RemoteError
+import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDate
 import com.oncheck.app.ui.common.formatMonthName
 import com.oncheck.app.ui.common.formatPercent
+import com.oncheck.app.ui.common.toAccountMessageRes
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,6 +90,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val sync by viewModel.syncStatus.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val selectedCategoryId by viewModel.selectedCategoryIdState.collectAsStateWithLifecycle()
     val categoryMutationState by viewModel.categoryMutationState.collectAsStateWithLifecycle()
@@ -224,108 +230,124 @@ fun HomeScreen(
         },
         floatingActionButtonPosition = FabPosition.End,
     ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+        PullToRefreshBox(
+            isRefreshing = sync.running && sync.signedIn,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            when (val state = uiState) {
-                UiState.Loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
-                is UiState.Error -> Text(state.message, color = MaterialTheme.colorScheme.error)
-                is UiState.Success -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        item {
-                            MonthSummaryCard(
-                                summary = state.data.summary,
-                                canGoNextMonth = state.data.canGoNextMonth,
-                                onPreviousMonth = viewModel::previousMonth,
-                                onNextMonth = viewModel::nextMonth,
-                            )
-                        }
-                        item {
-                            CategoryChart(totals = state.data.categoryTotals)
-                        }
-                        item {
-                            OutlinedButton(
-                                onClick = onAddManually,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(stringResource(R.string.home_add_manually))
-                            }
-                        }
-                        item {
-                            Column {
-                                Text(
-                                    stringResource(R.string.home_filter_by_category),
-                                    style = MaterialTheme.typography.titleMedium,
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            ) {
+                if (sync.phase != SyncPhase.HIDDEN) {
+                    SyncStatusBanner(
+                        phase = sync.phase,
+                        failure = sync.failure,
+                        onRetry = viewModel::refresh,
+                    )
+                }
+                when (val state = uiState) {
+                    UiState.Loading ->
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        )
+                    is UiState.Error -> Text(state.message, color = MaterialTheme.colorScheme.error)
+                    is UiState.Success -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            item {
+                                MonthSummaryCard(
+                                    summary = state.data.summary,
+                                    canGoNextMonth = state.data.canGoNextMonth,
+                                    onPreviousMonth = viewModel::previousMonth,
+                                    onNextMonth = viewModel::nextMonth,
                                 )
-                                Spacer(Modifier.height(4.dp))
-                                Row(
+                            }
+                            item {
+                                CategoryChart(totals = state.data.categoryTotals)
+                            }
+                            item {
+                                OutlinedButton(
+                                    onClick = onAddManually,
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
+                                    Text(stringResource(R.string.home_add_manually))
+                                }
+                            }
+                            item {
+                                Column {
+                                    Text(
+                                        stringResource(R.string.home_filter_by_category),
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    Spacer(Modifier.height(4.dp))
                                     Row(
-                                        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        FilterChip(
-                                            selected = selectedCategoryId == null,
-                                            onClick = { viewModel.filterBy(null) },
-                                            label = { Text(stringResource(R.string.home_filter_all)) },
-                                        )
-                                        categories.forEach { category ->
+                                        Row(
+                                            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
                                             FilterChip(
-                                                selected = selectedCategoryId == category.id,
-                                                onClick = { viewModel.filterBy(category) },
-                                                label = { Text(category.label) },
+                                                selected = selectedCategoryId == null,
+                                                onClick = { viewModel.filterBy(null) },
+                                                label = { Text(stringResource(R.string.home_filter_all)) },
+                                            )
+                                            categories.forEach { category ->
+                                                FilterChip(
+                                                    selected = selectedCategoryId == category.id,
+                                                    onClick = { viewModel.filterBy(category) },
+                                                    label = { Text(category.label) },
+                                                )
+                                            }
+                                        }
+                                        IconButton(
+                                            onClick = { showCategoryManager = true },
+                                            enabled = !actionInProgress,
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Add,
+                                                contentDescription = stringResource(R.string.category_add),
                                             )
                                         }
                                     }
-                                    IconButton(
-                                        onClick = { showCategoryManager = true },
-                                        enabled = !actionInProgress,
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Add,
-                                            contentDescription = stringResource(R.string.category_add),
-                                        )
-                                    }
                                 }
                             }
-                        }
-                        if (state.data.expenses.isEmpty()) {
-                            item {
-                                Text(
-                                    stringResource(
-                                        if (state.data.hasMonthExpenses) {
-                                            R.string.home_empty_category
-                                        } else {
-                                            R.string.home_empty_month
+                            if (state.data.expenses.isEmpty()) {
+                                item {
+                                    Text(
+                                        stringResource(
+                                            if (state.data.hasMonthExpenses) {
+                                                R.string.home_empty_category
+                                            } else {
+                                                R.string.home_empty_month
+                                            },
+                                        ),
+                                    )
+                                }
+                            } else {
+                                items(state.data.expenses, key = Expense::id) { expense ->
+                                    ExpenseRow(
+                                        expense = expense,
+                                        selectionMode = selectionMode,
+                                        selected = expense.id in selectedExpenseIds,
+                                        onClick = {
+                                            if (selectionMode) {
+                                                viewModel.toggleSelection(expense.id)
+                                            } else {
+                                                onExpenseClick(expense.id)
+                                            }
                                         },
-                                    ),
-                                )
+                                        onLongClick = { viewModel.toggleSelection(expense.id) },
+                                        onToggleSelection = { viewModel.toggleSelection(expense.id) },
+                                    )
+                                }
                             }
-                        } else {
-                            items(state.data.expenses, key = Expense::id) { expense ->
-                                ExpenseRow(
-                                    expense = expense,
-                                    selectionMode = selectionMode,
-                                    selected = expense.id in selectedExpenseIds,
-                                    onClick = {
-                                        if (selectionMode) {
-                                            viewModel.toggleSelection(expense.id)
-                                        } else {
-                                            onExpenseClick(expense.id)
-                                        }
-                                    },
-                                    onLongClick = { viewModel.toggleSelection(expense.id) },
-                                    onToggleSelection = { viewModel.toggleSelection(expense.id) },
-                                )
-                            }
+                            item { Spacer(Modifier.height(72.dp)) }
                         }
-                        item { Spacer(Modifier.height(72.dp)) }
                     }
                 }
             }
@@ -640,3 +662,48 @@ private fun ExpenseRow(
         }
     }
 }
+
+@Composable
+private fun SyncStatusBanner(
+    phase: SyncPhase,
+    failure: RemoteError?,
+    onRetry: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = syncStatusText(phase, failure),
+            style = MaterialTheme.typography.bodyMedium,
+            color =
+                if (phase == SyncPhase.ERROR) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+        )
+        if (phase == SyncPhase.ERROR) {
+            TextButton(onClick = onRetry) {
+                Text(stringResource(R.string.sync_retry))
+            }
+        }
+    }
+}
+
+@Composable
+private fun syncStatusText(
+    phase: SyncPhase,
+    failure: RemoteError?,
+): String =
+    when (phase) {
+        SyncPhase.HIDDEN -> ""
+        SyncPhase.NEVER -> stringResource(R.string.profile_sync_never)
+        SyncPhase.SYNCING -> stringResource(R.string.sync_status_syncing)
+        SyncPhase.SYNCED -> stringResource(R.string.sync_status_synced)
+        SyncPhase.PENDING -> stringResource(R.string.sync_status_pending)
+        SyncPhase.ERROR ->
+            stringResource(
+                R.string.sync_status_error,
+                stringResource(
+                    failure?.let { RemoteException(it).toAccountMessageRes() } ?: R.string.profile_error_generic,
+                ),
+            )
+    }

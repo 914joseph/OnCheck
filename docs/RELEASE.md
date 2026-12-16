@@ -165,7 +165,47 @@ uma release com item P0 quebrado, mesmo que o CI esteja verde.
   possível e descreva o impacto depois que a correção estiver disponível.
 - **Backend:** migrations do Supabase são compatíveis para trás durante a janela de avaliação.
   Se uma migration quebrar o app antigo, publique primeiro o app compatível e só depois remova o
-  caminho antigo.
+  caminho antigo. O passo a passo está na seção 7.1.
+
+## 7.1 Migrations do Supabase em paralelo à versão
+
+O app novo e o app que ainda está instalado falam com o **mesmo** projeto. A migration entra no
+Git, é aplicada no banco e só então o APK novo é publicado. Durante a janela, a versão antiga
+continua funcionando.
+
+Ordem:
+
+1. A migration nova fica em `supabase/migrations/`, só com mudança aditiva.
+2. Na máquina de quem publica, com o CLI já autenticado (`supabase link` no projeto de avaliação):
+
+   ```shell
+   npx --yes supabase@3.5.0 db push
+   ```
+
+3. Confira `npx --yes supabase@3.5.0 migration list`: toda migration local aparece aplicada no remoto.
+4. Só depois disso publique o rascunho do APK. O workflow de release tenta o mesmo `db push`
+   antes do `assembleRelease` quando o Environment `release` tem os três secrets
+   `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` e `SUPABASE_PROJECT_REF`. Sem eles, o job
+   avisa e segue: o artifact ainda é rascunho, e quem publica roda o comando do passo 2 antes
+   de tirar o rascunho do draft.
+5. Instale o APK novo por cima e, se der, abra também um aparelho que ficou na versão anterior.
+   Os dois leem e gravam. A versão antiga ignora coluna nova; a nova não depende de coluna que
+   a antiga ainda não preenche sem default.
+
+Não faça, sem um plano escrito no PR da migration:
+
+- `DROP COLUMN`, `DROP TABLE` ou renomear coluna que a versão antiga lê ou grava.
+- `NOT NULL` sem `DEFAULT` em tabela que já tem linha.
+- Mudar o tipo de uma coluna no lugar. Acrescente outra e migre os dados.
+- Editar um arquivo de migration que já foi aplicado. O remoto não reexecuta. A correção é um
+  arquivo novo.
+
+**Rollback.** Não há down migration. Se o `db push` quebrou o app antigo, publique uma migration
+nova que devolve o comportamento (coluna de volta, default, ou função compatível) e um APK com
+`versionCode` maior se o cliente também precisou mudar. A release anterior do APK continua
+disponível. Não apague a tag.
+
+**Este branch** não adiciona migration SQL. O schema atual já é o que o motor de sync lê.
 
 ## 8. Depois da publicação
 

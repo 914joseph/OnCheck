@@ -20,8 +20,16 @@ class SupabasePostgrestDataSource
     ) : RemoteDataSource {
         private val client get() = provider.client
 
-        override suspend fun fetchCategories(): List<RemoteCategory> =
-            remoteCall { client.from(CATEGORIES).select().decodeList<RemoteCategory>() }
+        override suspend fun fetchCategories(updatedAfter: String?): List<RemoteCategory> =
+            remoteCall {
+                client
+                    .from(CATEGORIES)
+                    .select {
+                        filter {
+                            if (updatedAfter != null) gt("updated_at", updatedAfter)
+                        }
+                    }.decodeList()
+            }
 
         override suspend fun upsertCategories(rows: List<RemoteCategoryWrite>) {
             if (rows.isEmpty()) return
@@ -47,15 +55,25 @@ class SupabasePostgrestDataSource
             }
         }
 
-        override suspend fun fetchExpenses(): List<RemoteExpense> =
-            remoteCall { client.from(EXPENSES).select().decodeList<RemoteExpense>() }
-
-        override suspend fun upsertExpenses(rows: List<RemoteExpenseWrite>) {
-            if (rows.isEmpty()) return
+        override suspend fun fetchExpenses(updatedAfter: String?): List<RemoteExpense> =
             remoteCall {
-                client.from(EXPENSES).upsert(rows) {
-                    onConflict = "id"
-                }
+                client
+                    .from(EXPENSES)
+                    .select {
+                        filter {
+                            if (updatedAfter != null) gt("updated_at", updatedAfter)
+                        }
+                    }.decodeList()
+            }
+
+        override suspend fun upsertExpenses(rows: List<RemoteExpenseWrite>): List<RemoteExpense> {
+            if (rows.isEmpty()) return emptyList()
+            return remoteCall {
+                client
+                    .from(EXPENSES)
+                    .upsert(rows) {
+                        onConflict = "id"
+                    }.decodeList()
             }
         }
 

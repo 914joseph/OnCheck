@@ -10,6 +10,8 @@ import com.oncheck.app.data.remote.GoogleIdTokenRequester
 import com.oncheck.app.domain.model.AuthProvider
 import com.oncheck.app.domain.model.GoogleAccountRules
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.model.SyncPhase
+import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.AvatarEncoder
 import com.oncheck.app.domain.repository.ProfileRepository
@@ -55,6 +57,9 @@ data class ProfileUiState(
     @StringRes val errorRes: Int? = null,
     val resend: ConfirmationResender.State = ConfirmationResender.State(),
     val details: ProfileDetails = ProfileDetails.Loading,
+    val syncPhase: SyncPhase = SyncPhase.HIDDEN,
+    val pendingCount: Int = 0,
+    @StringRes val syncErrorRes: Int? = null,
 )
 
 @HiltViewModel
@@ -74,17 +79,26 @@ class ProfileViewModel
         private var loadGeneration = 0
 
         val uiState: StateFlow<ProfileUiState> =
-            combine(authRepository.session, operation, resender.state) { session, operation, resend ->
+            combine(
+                authRepository.session,
+                operation,
+                resender.state,
+                syncRepository.observeStatus(),
+            ) { session, operation, resend, sync ->
+                val signedIn = session is Session.Authenticated
                 ProfileUiState(
                     session = session,
                     isSubmitting = operation.isSubmitting,
-                    isSyncing = operation.isSyncing,
+                    isSyncing = operation.isSyncing || (signedIn && sync.running),
                     isCheckingEmail = operation.isCheckingEmail,
-                    lastSyncAt = operation.lastSyncAt,
+                    lastSyncAt = if (signedIn) sync.lastSyncAt ?: operation.lastSyncAt else operation.lastSyncAt,
                     messageRes = operation.messageRes,
                     errorRes = operation.errorRes,
                     resend = resend,
                     details = operation.details,
+                    syncPhase = if (signedIn) sync.phase else SyncPhase.HIDDEN,
+                    pendingCount = if (signedIn) sync.pendingCount else 0,
+                    syncErrorRes = sync.failure?.let { RemoteException(it).toAccountMessageRes() },
                 )
             }.stateIn(
                 scope = viewModelScope,

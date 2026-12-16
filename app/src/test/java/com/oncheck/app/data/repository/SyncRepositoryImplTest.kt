@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.oncheck.app.data.local.AppDatabase
+import com.oncheck.app.data.local.CategoryEntity
 import com.oncheck.app.data.local.ExpenseEntity
 import com.oncheck.app.data.local.ExpenseItemEntity
 import com.oncheck.app.data.local.ReceiptPhotoStore
@@ -12,10 +13,13 @@ import com.oncheck.app.data.local.SyncPreferences
 import com.oncheck.app.data.local.SyncStatus
 import com.oncheck.app.data.remote.SessionManagerImpl
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.SyncPhase
+import com.oncheck.app.domain.model.SyncWinner
 import com.oncheck.app.domain.remote.RemoteCategory
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteExpense
+import com.oncheck.app.domain.repository.SyncMode
 import com.oncheck.app.testing.FakeGuestModeStore
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
 import com.oncheck.app.testing.FakeRemoteDataSource
@@ -49,6 +53,7 @@ class SyncRepositoryImplTest {
                 .allowMainThreadQueries()
                 .build()
         preferences = SyncPreferences(context)
+        preferences.clear()
         remote = FakeRemoteDataSource(visibleOwnerId = USER_ID)
         auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa", id = USER_ID) }
         repository =
@@ -239,6 +244,162 @@ class SyncRepositoryImplTest {
                     .first()
                     .map { it.id },
             )
+        }
+
+    @Test
+    fun `a later pull skips remote rows at or before the cursor`() =
+        runBlocking {
+            signIn()
+            remote.seed(remoteExpense("old", updatedAt = "2026-06-01T00:00:00Z"))
+
+            repository.syncNow()
+
+            remote.seed(remoteExpense("missed", updatedAt = "2026-01-01T00:00:00Z"))
+            remote.seed(remoteExpense("fresh", updatedAt = "2026-12-01T00:00:00Z"))
+            repository.syncNow()
+
+            assertNotNull(database.expenseDao().findById("old"))
+            assertNull(database.expenseDao().findById("missed"))
+            assertEquals("Padaria", checkNotNull(database.expenseDao().findById("fresh")).merchantName)
+        }
+
+    @Test
+    fun `the newer remote edit wins and the conflict names the remote side`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(localExpense("e1", merchant = "Local", updatedAt = 1_700_000_000_000L))
+            remote.seed(remoteExpense("e1", merchant = "Remoto", updatedAt = "2026-12-01T00:00:00Z"))
+
+            repository.syncNow()
+
+            val local = checkNotNull(database.expenseDao().findById("e1"))
+            assertEquals("Remoto", local.merchantName)
+            assertEquals(SyncStatus.SYNCED, local.syncStatus)
+            val conflict = repository.conflicts().single()
+            assertEquals(SyncWinner.REMOTE, conflict.winner)
+            assertEquals("expense", conflict.entity)
+            assertEquals("e1", conflict.id)
+            assertEquals("Remoto", remote.expenses.single().merchantName)
+        }
+
+    @Test
+    fun `the newer local edit wins and the conflict names the local side`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(localExpense("e1", merchant = "Local", updatedAt = 1_900_000_000_000L))
+            remote.seed(remoteExpense("e1", merchant = "Remoto", updatedAt = "2026-01-01T00:00:00Z"))
+
+            repository.syncNow()
+
+            assertEquals("Local", checkNotNull(database.expenseDao().findById("e1")).merchantName)
+            assertEquals(SyncWinner.LOCAL, repository.conflicts().single().winner)
+            assertEquals("Local", remote.expenses.single().merchantName)
+        }
+
+    @Test
+    fun `a remote deletion hides the expense and a later pull does not restore it`() =
+        runBlocking {
+            signIn()
+            remote.seed(
+                remoteExpense("e1", updatedAt = "2026-12-01T00:00:00Z").copy(deletedAt = "2026-12-02T00:00:00Z"),
+            )
+
+            repository.syncNow()
+
+            val local = checkNotNull(database.expenseDao().findById("e1"))
+            assertNotNull(local.deletedAt)
+            assertTrue(
+                database
+                    .expenseDao()
+                    .observeAll()
+                    .first()
+                    .none { it.id == "e1" },
+            )
+
+            repository.syncNow()
+
+            assertNotNull(checkNotNull(database.expenseDao().findById("e1")).deletedAt)
+            assertTrue(
+                database
+                    .expenseDao()
+                    .observeAll()
+                    .first()
+                    .none { it.id == "e1" },
+            )
+        }
+
+    @Test
+    fun `an older remote row does not resurrect a deleted local expense`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(
+                localExpense("e1", merchant = "Local", updatedAt = 1_900_000_000_000L, synced = true)
+                    .copy(deletedAt = 1_900_000_000_000L),
+            )
+            remote.seed(remoteExpense("e1", merchant = "Vivo", updatedAt = "2026-01-01T00:00:00Z"))
+
+            repository.syncNow()
+
+            val local = checkNotNull(database.expenseDao().findById("e1"))
+            assertEquals("Local", local.merchantName)
+            assertNotNull(local.deletedAt)
+            assertTrue(repository.conflicts().isEmpty())
+        }
+
+    @Test
+    fun `a remote category deletion is applied and does not come back`() =
+        runBlocking {
+            signIn()
+            database.categoryDao().insert(CategoryEntity(id = "custom:pets", label = "Pets", isDefault = false))
+            remote.seed(
+                RemoteCategory(
+                    ownerId = USER_ID,
+                    id = "custom:pets",
+                    label = "Pets",
+                    deletedAt = "2026-12-01T00:00:00Z",
+                ),
+            )
+
+            repository.syncNow()
+            repository.syncNow()
+
+            assertTrue(database.categoryDao().getAll().none { it.id == "custom:pets" })
+        }
+
+    @Test
+    fun `automatic sync downloads the account and does not upload visitor data`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(localExpense("local-only"))
+            remote.seed(remoteExpense("cloud", updatedAt = "2026-12-01T00:00:00Z"))
+
+            repository.syncNow(SyncMode.AUTOMATIC)
+
+            assertNotNull(database.expenseDao().findById("cloud"))
+            assertEquals(SyncStatus.LOCAL, checkNotNull(database.expenseDao().findById("local-only")).syncStatus)
+            assertTrue(remote.expenses.none { it.id == "local-only" })
+
+            repository.syncNow(SyncMode.MANUAL)
+
+            assertTrue(remote.expenses.any { it.id == "local-only" })
+            assertEquals(SyncStatus.SYNCED, checkNotNull(database.expenseDao().findById("local-only")).syncStatus)
+        }
+
+    @Test
+    fun `the indicator stays pending until the server accepts the row`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(localExpense("e1"))
+
+            val before = repository.observeStatus().first { it.signedIn }
+            assertEquals(SyncPhase.PENDING, before.phase)
+            assertTrue(before.pendingCount > 0)
+
+            repository.syncNow()
+
+            val after = repository.observeStatus().first { it.phase == SyncPhase.SYNCED }
+            assertEquals(0, after.pendingCount)
+            assertNull(after.failure)
         }
 
     private suspend fun signIn() = auth.signInWithEmail("a@example.test", "senha-boa")

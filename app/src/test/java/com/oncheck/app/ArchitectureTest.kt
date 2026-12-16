@@ -65,7 +65,14 @@ class ArchitectureTest {
     @Test
     fun `only the account screens depend on the session`() {
         val accountScreens =
-            listOf("/screens/profile/", "/screens/auth/", "/screens/account/", "/screens/welcome/")
+            listOf(
+                "/screens/profile/",
+                "/screens/auth/",
+                "/screens/account/",
+                "/screens/welcome/",
+                // A Home observa a sync e puxa para atualizar. Visitante continua sem conta.
+                "/screens/home/",
+            )
         val session = Regex("""SessionManager|AuthRepository|SyncRepository|domain\.model\.Session""")
         val offenders =
             mainSources

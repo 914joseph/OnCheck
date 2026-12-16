@@ -1,6 +1,7 @@
 package com.oncheck.app.testing
 
 import com.oncheck.app.data.sync.formatSyncTimestamp
+import com.oncheck.app.data.sync.parseSyncTimestamp
 import com.oncheck.app.domain.remote.RemoteCategory
 import com.oncheck.app.domain.remote.RemoteCategoryWrite
 import com.oncheck.app.domain.remote.RemoteDataSource
@@ -46,9 +47,9 @@ class FakeRemoteDataSource(
 
     fun profile(id: String): RemoteProfile? = profileRows[id]
 
-    override suspend fun fetchCategories(): List<RemoteCategory> {
+    override suspend fun fetchCategories(updatedAfter: String?): List<RemoteCategory> {
         beforeCall()
-        return categories.filter { isVisible(it.ownerId) }
+        return categories.filter { isVisible(it.ownerId) && isAfter(it.updatedAt, updatedAfter) }
     }
 
     override suspend fun upsertCategories(rows: List<RemoteCategoryWrite>) {
@@ -61,6 +62,7 @@ class FakeRemoteDataSource(
                     label = it.label,
                     isDefault = it.isDefault,
                     deletedAt = it.deletedAt,
+                    updatedAt = formatSyncTimestamp(serverNowMillis),
                 )
         }
     }
@@ -71,19 +73,22 @@ class FakeRemoteDataSource(
         deletedAt: String,
     ) {
         beforeCall()
-        categoryRows[ownerId to id]?.let { categoryRows[ownerId to id] = it.copy(deletedAt = deletedAt) }
+        categoryRows[ownerId to id]?.let {
+            categoryRows[ownerId to id] =
+                it.copy(deletedAt = deletedAt, updatedAt = formatSyncTimestamp(serverNowMillis))
+        }
     }
 
-    override suspend fun fetchExpenses(): List<RemoteExpense> {
+    override suspend fun fetchExpenses(updatedAfter: String?): List<RemoteExpense> {
         beforeCall()
-        return expenses.filter { isVisible(it.ownerId) }
+        return expenses.filter { isVisible(it.ownerId) && isAfter(it.updatedAt, updatedAfter) }
     }
 
-    override suspend fun upsertExpenses(rows: List<RemoteExpenseWrite>) {
+    override suspend fun upsertExpenses(rows: List<RemoteExpenseWrite>): List<RemoteExpense> {
         beforeCall()
         val now = formatSyncTimestamp(serverNowMillis)
-        rows.forEach {
-            expenseRows[it.id] =
+        return rows.map {
+            val stored =
                 RemoteExpense(
                     id = it.id,
                     ownerId = it.ownerId,
@@ -101,6 +106,8 @@ class FakeRemoteDataSource(
                     updatedAt = now,
                     deletedAt = it.deletedAt,
                 )
+            expenseRows[it.id] = stored
+            stored
         }
     }
 
@@ -154,6 +161,17 @@ class FakeRemoteDataSource(
     }
 
     private fun isVisible(ownerId: String) = visibleOwnerId == null || visibleOwnerId == ownerId
+
+    private fun isAfter(
+        updatedAt: String?,
+        updatedAfter: String?,
+    ): Boolean {
+        if (updatedAfter == null) return true
+        if (updatedAt == null) return false
+        val after = runCatching { parseSyncTimestamp(updatedAfter) }.getOrNull() ?: return false
+        val stamp = runCatching { parseSyncTimestamp(updatedAt) }.getOrNull() ?: return false
+        return stamp > after
+    }
 
     companion object {
         const val DEFAULT_SERVER_NOW = 1_800_000_000_000L

@@ -61,6 +61,7 @@ import com.oncheck.app.R
 import com.oncheck.app.domain.model.AuthProvider
 import com.oncheck.app.domain.model.GoogleAccountRules
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.model.SyncPhase
 import com.oncheck.app.domain.validation.ProfileName
 import com.oncheck.app.ui.common.ResendConfirmationButton
 import com.oncheck.app.ui.common.ResendFeedback
@@ -372,9 +373,30 @@ private fun SignedInContent(
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                text = lastSyncText(state.lastSyncAt),
+                text = syncPhaseText(state),
                 style = MaterialTheme.typography.bodyMedium,
+                color =
+                    if (state.syncPhase == SyncPhase.ERROR || state.errorRes != null) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
             )
+            if (state.lastSyncAt != null) {
+                Text(
+                    text = lastSyncText(state.lastSyncAt),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (state.syncPhase == SyncPhase.ERROR && state.errorRes == null) {
+                state.syncErrorRes?.let { error ->
+                    Text(
+                        text = stringResource(R.string.sync_status_error, stringResource(error)),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
             Button(
                 onClick = onSync,
                 enabled = !state.isSyncing,
@@ -383,7 +405,15 @@ private fun SignedInContent(
                 if (state.isSyncing) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 } else {
-                    Text(stringResource(R.string.profile_sync_now))
+                    Text(
+                        stringResource(
+                            if (state.syncPhase == SyncPhase.ERROR || state.errorRes != null) {
+                                R.string.sync_retry
+                            } else {
+                                R.string.profile_sync_now
+                            },
+                        ),
+                    )
                 }
             }
             Text(
@@ -782,6 +812,16 @@ private fun CropPhotoDialog(
         }
     }
 }
+
+@Composable
+private fun syncPhaseText(state: ProfileUiState): String =
+    when (state.syncPhase) {
+        SyncPhase.HIDDEN, SyncPhase.NEVER -> stringResource(R.string.profile_sync_never)
+        SyncPhase.SYNCING -> stringResource(R.string.sync_status_syncing)
+        SyncPhase.SYNCED -> stringResource(R.string.sync_status_synced)
+        SyncPhase.PENDING -> stringResource(R.string.sync_status_pending)
+        SyncPhase.ERROR -> stringResource(R.string.sync_status_failed)
+    }
 
 @Composable
 private fun lastSyncText(lastSyncAt: Long?): String {

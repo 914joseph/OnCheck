@@ -12,6 +12,7 @@ data class RemoteCategory(
     val label: String,
     @SerialName("is_default") val isDefault: Boolean = false,
     @SerialName("deleted_at") val deletedAt: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
 )
 
 @OptIn(ExperimentalSerializationApi::class)

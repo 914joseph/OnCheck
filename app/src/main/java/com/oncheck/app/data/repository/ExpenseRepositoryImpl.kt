@@ -16,6 +16,7 @@ import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseItem
 import com.oncheck.app.domain.model.ExpenseSearch
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.domain.repository.SyncTrigger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -29,6 +30,7 @@ class ExpenseRepositoryImpl
         private val expenseDao: ExpenseDao,
         private val categoryDao: CategoryDao,
         private val expenseItemDao: ExpenseItemDao,
+        private val syncTrigger: SyncTrigger = SyncTrigger.None,
     ) : ExpenseRepository {
         override fun observeCategories(): Flow<List<ExpenseCategory>> =
             categoryDao.observeAll().map { categories -> categories.map(CategoryEntity::toDomain) }
@@ -91,6 +93,7 @@ class ExpenseRepositoryImpl
                 expenseItemDao.deleteByExpense(expense.id)
                 expenseItemDao.insertAll(expense.items.toEntities(expense.id))
             }
+            syncTrigger.onLocalChange()
         }
 
         override suspend fun updateExpense(expense: Expense) {
@@ -120,6 +123,7 @@ class ExpenseRepositoryImpl
                 expenseItemDao.deleteByExpense(expense.id)
                 expenseItemDao.insertAll(expense.items.toEntities(expense.id))
             }
+            syncTrigger.onLocalChange()
         }
 
         override suspend fun deleteExpense(id: String) {
@@ -131,6 +135,7 @@ class ExpenseRepositoryImpl
                     expenseDao.markDeleted(id, System.currentTimeMillis())
                 }
             }
+            syncTrigger.onLocalChange()
         }
 
         override suspend fun deleteExpenses(ids: Collection<String>) {
@@ -138,6 +143,7 @@ class ExpenseRepositoryImpl
             database.withTransaction {
                 expenseDao.markDeleted(ids.toList(), System.currentTimeMillis())
             }
+            syncTrigger.onLocalChange()
         }
 
         override suspend fun restoreExpense(id: String) {
@@ -146,6 +152,7 @@ class ExpenseRepositoryImpl
                     ?: throw IllegalArgumentException("A despesa não existe mais.")
                 expenseDao.restore(id, System.currentTimeMillis())
             }
+            syncTrigger.onLocalChange()
         }
 
         override suspend fun restoreExpenses(ids: Collection<String>) {
@@ -153,6 +160,7 @@ class ExpenseRepositoryImpl
             database.withTransaction {
                 expenseDao.restore(ids.toList(), System.currentTimeMillis())
             }
+            syncTrigger.onLocalChange()
         }
 
         override suspend fun updateReceiptPhoto(
@@ -164,6 +172,7 @@ class ExpenseRepositoryImpl
                     ?: throw IllegalArgumentException("A despesa não existe mais.")
                 expenseDao.updatePhotoPath(id, path, System.currentTimeMillis())
             }
+            syncTrigger.onLocalChange()
         }
 
         override suspend fun addCategory(label: String) {
@@ -177,6 +186,7 @@ class ExpenseRepositoryImpl
                     ),
                 )
             }
+            syncTrigger.onLocalChange()
         }
 
         override suspend fun updateCategory(
@@ -191,6 +201,7 @@ class ExpenseRepositoryImpl
                 val normalizedLabel = validateCategoryLabel(label, excludingId = id)
                 categoryDao.update(current.copy(label = normalizedLabel))
             }
+            syncTrigger.onLocalChange()
         }
 
         override suspend fun deleteCategory(id: String) {
@@ -204,6 +215,7 @@ class ExpenseRepositoryImpl
                 categoryDao.reassignExpenses(id, fallbackCategory.id)
                 categoryDao.deleteById(id)
             }
+            syncTrigger.onLocalChange()
         }
 
         private suspend fun validateCategoryLabel(

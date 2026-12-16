@@ -474,6 +474,30 @@ class ExpenseRepositoryImplTest {
             }
         }
 
+    @Test
+    fun `a committed write notifies the sync trigger`() =
+        runBlocking {
+            val database = newDatabase()
+            try {
+                var calls = 0
+                val repository =
+                    ExpenseRepositoryImpl(
+                        database,
+                        database.expenseDao(),
+                        database.categoryDao(),
+                        database.expenseItemDao(),
+                        syncTrigger = { calls++ },
+                    )
+                database.expenseDao().insert(entity("e1"))
+
+                repository.deleteExpense("e1")
+
+                assertEquals(1, calls)
+            } finally {
+                database.close()
+            }
+        }
+
     private fun entity(
         id: String,
         deletedAt: Long? = null,
