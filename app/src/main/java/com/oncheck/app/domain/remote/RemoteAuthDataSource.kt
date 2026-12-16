@@ -45,6 +45,24 @@ interface RemoteAuthDataSource {
     /** Reenvia o e-mail de confirmação. Responde igual exista a conta ou não, para não revelar cadastros. */
     suspend fun resendConfirmationEmail(email: String)
 
+    /**
+     * Pede o e-mail de redefinição de senha. Responde igual exista a conta ou não, para não revelar
+     * cadastros.
+     */
+    suspend fun requestPasswordReset(email: String)
+
+    /**
+     * Troca o código do link por uma sessão de recuperação, sem gravá-la como login. O código é de
+     * uso único.
+     */
+    suspend fun openRecoveryCode(code: String)
+
+    /**
+     * Grava a senha nova com a sessão de recuperação aberta por [openRecoveryCode] e em seguida
+     * desfaz essa sessão. Não deixa a pessoa logada.
+     */
+    suspend fun completePasswordRecovery(newPassword: String)
+
     suspend fun refreshSession()
 
     /**

@@ -49,6 +49,15 @@ interface AuthRepository {
 
     suspend fun resendConfirmationEmail(email: String)
 
+    /** Pede o e-mail de redefinição. Não revela se o endereço tem conta. */
+    suspend fun requestPasswordReset(email: String)
+
+    /** Abre o código do link de redefinição, sem iniciar uma sessão de uso do app. */
+    suspend fun openRecoveryLink(code: String)
+
+    /** Define a senha nova a partir do link já aberto. A sessão de antes continua valendo. */
+    suspend fun completePasswordRecovery(newPassword: String)
+
     /** Renova a sessão agora para ler do servidor o estado novo da conta, como o e-mail verificado. */
     suspend fun refreshSession()
 

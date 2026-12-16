@@ -4,6 +4,7 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.FlowType
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.logging.LogLevel
 import io.github.jan.supabase.postgrest.Postgrest
@@ -28,6 +29,12 @@ class SupabaseClientProvider
                 defaultLogLevel = LogLevel.NONE
                 install(Auth) {
                     sessionManager = createSessionManager()
+                    // O link de redefinição chega com ?code= na query. O fluxo implícito usa
+                    // fragmento, e o Android descarta esse fragmento antes de abrir o app.
+                    // Cadastro, login e reenvio passam redirect nulo para continuar na Site URL.
+                    flowType = FlowType.PKCE
+                    scheme = "oncheck"
+                    host = "redefinir-senha"
                 }
                 install(Postgrest)
                 install(Storage)

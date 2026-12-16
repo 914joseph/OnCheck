@@ -11,6 +11,7 @@ import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.domain.validation.AccountValidation
 import com.oncheck.app.domain.validation.EmailValidator
 import com.oncheck.app.domain.validation.NewPasswordError
+import com.oncheck.app.domain.validation.PasswordPolicy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -93,6 +94,37 @@ class AuthRepositoryImpl
 
         override suspend fun resendConfirmationEmail(email: String) =
             remote.resendConfirmationEmail(EmailValidator.normalize(email))
+
+        override suspend fun requestPasswordReset(email: String) {
+            val normalized = EmailValidator.normalize(email)
+            require(EmailValidator.validate(normalized) == null) { "Informe um e-mail válido." }
+            try {
+                remote.requestPasswordReset(normalized)
+            } catch (e: RemoteException) {
+                // Rede e limite não dizem se a conta existe. O resto, inclusive "não encontrado",
+                // vira o mesmo sucesso para não revelar cadastros.
+                when (e.error) {
+                    RemoteError.NETWORK,
+                    RemoteError.RATE_LIMITED,
+                    RemoteError.INVALID_EMAIL,
+                    RemoteError.EMAIL_NOT_AUTHORIZED,
+                    RemoteError.SERVER_UNAVAILABLE,
+                    -> throw e
+                    else -> Unit
+                }
+            }
+        }
+
+        override suspend fun openRecoveryLink(code: String) {
+            require(code.isNotBlank()) { "O link de recuperação veio vazio." }
+            remote.openRecoveryCode(code)
+        }
+
+        override suspend fun completePasswordRecovery(newPassword: String) {
+            val check = PasswordPolicy.evaluate(newPassword)
+            require(check.isValid) { "A nova senha não cumpre os requisitos." }
+            remote.completePasswordRecovery(newPassword)
+        }
 
         override suspend fun refreshSession() = sessionManager.refresh()
 

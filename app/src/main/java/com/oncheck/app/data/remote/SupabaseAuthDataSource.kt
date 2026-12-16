@@ -1,6 +1,7 @@
 package com.oncheck.app.data.remote
 
 import com.oncheck.app.domain.model.AuthProvider
+import com.oncheck.app.domain.model.RecoveryLinkParser
 import com.oncheck.app.domain.remote.RemoteAuthDataSource
 import com.oncheck.app.domain.remote.RemoteAuthStatus
 import com.oncheck.app.domain.remote.RemoteError
@@ -8,12 +9,14 @@ import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteUser
 import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.auth.user.Identity
 import io.github.jan.supabase.auth.user.UserInfo
+import io.github.jan.supabase.auth.user.UserSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -28,8 +31,12 @@ class SupabaseAuthDataSource
     @Inject
     constructor(
         private val provider: SupabaseClientProvider,
+        private val recoveryGuard: RecoverySessionGuard,
     ) : RemoteAuthDataSource {
         private val auth get() = provider.client.auth
+
+        /** Sessão do link, só em memória. Não é o login do app. */
+        private var recoverySession: UserSession? = null
 
         // O cliente só é criado quando alguém começa a coletar.
         override val status: Flow<RemoteAuthStatus> =
@@ -60,7 +67,7 @@ class SupabaseAuthDataSource
             email: String,
             password: String,
         ) = remoteCall {
-            auth.signInWith(Email) {
+            auth.signInWith(Email, redirectUrl = null) {
                 this.email = email
                 this.password = password
             }
@@ -70,7 +77,7 @@ class SupabaseAuthDataSource
             email: String,
             password: String,
         ) = remoteCall {
-            auth.signUpWith(Email) {
+            auth.signUpWith(Email, redirectUrl = null) {
                 this.email = email
                 this.password = password
             }
@@ -78,7 +85,53 @@ class SupabaseAuthDataSource
         }
 
         override suspend fun resendConfirmationEmail(email: String) =
-            remoteCall { auth.resendEmail(OtpType.Email.SIGNUP, email) }
+            remoteCall { auth.resendEmail(OtpType.Email.SIGNUP, email, redirectUrl = null) }
+
+        override suspend fun requestPasswordReset(email: String) =
+            remoteCall {
+                require(email.isNotBlank()) { "Informe um e-mail." }
+                auth.resetPasswordForEmail(email, redirectUrl = RecoveryLinkParser.REDIRECT_URL)
+            }
+
+        override suspend fun openRecoveryCode(code: String) =
+            remoteCall {
+                require(code.isNotBlank()) { "O link de recuperação veio vazio." }
+                try {
+                    recoverySession = auth.exchangeCodeForSession(code, saveSession = false)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: IllegalArgumentException) {
+                    // Sem o verificador PKCE (link aberto em outro aparelho) o SDK recusa antes do HTTP.
+                    throw RemoteException(RemoteError.RECOVERY_LINK_INVALID)
+                } catch (e: AuthRestException) {
+                    throw mapRecoveryFailure(e)
+                }
+            }
+
+        override suspend fun completePasswordRecovery(newPassword: String) =
+            remoteCall {
+                require(newPassword.isNotEmpty()) { "Informe a nova senha." }
+                val recovered =
+                    recoverySession ?: throw RemoteException(RemoteError.RECOVERY_LINK_INVALID)
+                recoveryGuard.inRecovery {
+                    val previous = auth.currentSessionOrNull()
+                    try {
+                        auth.importSession(recovered, autoRefresh = false)
+                        try {
+                            auth.updateUser(redirectUrl = null) {
+                                password = newPassword
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: AuthRestException) {
+                            throw mapRecoveryFailure(e)
+                        }
+                        recoverySession = null
+                    } finally {
+                        restoreSessionAfterRecovery(previous)
+                    }
+                }
+            }
 
         override suspend fun refreshSession() = remoteCall { auth.refreshCurrentSession() }
 
@@ -88,7 +141,7 @@ class SupabaseAuthDataSource
         ) = remoteCall {
             require(idToken.isNotBlank()) { "O token do Google veio vazio." }
             require(rawNonce.isNotBlank()) { "O nonce do Google veio vazio." }
-            auth.signInWith(IDToken) {
+            auth.signInWith(IDToken, redirectUrl = null) {
                 this.idToken = idToken
                 provider = Google
                 nonce = rawNonce
@@ -121,7 +174,7 @@ class SupabaseAuthDataSource
         override suspend fun updateEmail(newEmail: String) =
             remoteCall {
                 require(newEmail.isNotBlank()) { "Informe o novo e-mail." }
-                auth.updateUser {
+                auth.updateUser(redirectUrl = null) {
                     email = newEmail
                 }
                 Unit
@@ -133,7 +186,7 @@ class SupabaseAuthDataSource
         ) = remoteCall {
             require(newPassword.isNotEmpty()) { "Informe a nova senha." }
             require(currentPassword.isNotEmpty()) { "Informe sua senha atual." }
-            auth.updateUser {
+            auth.updateUser(redirectUrl = null) {
                 password = newPassword
                 this.currentPassword = currentPassword
             }
@@ -150,7 +203,7 @@ class SupabaseAuthDataSource
                 auth.currentSessionOrNull() ?: throw RemoteException(RemoteError.NOT_AUTHENTICATED)
             val previousUserId =
                 auth.currentUserOrNull()?.id ?: throw RemoteException(RemoteError.NOT_AUTHENTICATED)
-            auth.signInWith(IDToken) {
+            auth.signInWith(IDToken, redirectUrl = null) {
                 this.idToken = idToken
                 provider = Google
                 nonce = rawNonce
@@ -180,7 +233,50 @@ class SupabaseAuthDataSource
                 auth.clearSession()
             }
         }
+
+        /**
+         * Tira a sessão de recuperação do cliente. Se a pessoa já estava logada, a sessão dela volta.
+         * [clearSession] apaga o verificador PKCE: um e-mail pedido no meio da troca precisa continuar
+         * válido, então o verificador que ainda existir é gravado de novo.
+         */
+        private suspend fun restoreSessionAfterRecovery(previous: UserSession?) {
+            if (previous != null) {
+                try {
+                    auth.importSession(previous, autoRefresh = true)
+                    return
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (ignored: Exception) {
+                    // A sessão anterior não voltou; segue o caminho de quem não estava logado.
+                }
+            }
+            val verifier =
+                try {
+                    auth.codeVerifierCache.loadCodeVerifier()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (ignored: Exception) {
+                    null
+                }
+            auth.clearSession()
+            if (!verifier.isNullOrBlank()) {
+                auth.codeVerifierCache.saveCodeVerifier(verifier)
+            }
+        }
     }
+
+private fun mapRecoveryFailure(error: AuthRestException): RemoteException {
+    val mapped = SupabaseErrorMapper.map(error)
+    return when (mapped.error) {
+        RemoteError.RATE_LIMITED,
+        RemoteError.SERVER_UNAVAILABLE,
+        RemoteError.WEAK_PASSWORD,
+        RemoteError.SAME_PASSWORD,
+        RemoteError.NETWORK,
+        -> mapped
+        else -> RemoteException(RemoteError.RECOVERY_LINK_INVALID)
+    }
+}
 
 private fun UserInfo.toRemoteUser(): RemoteUser {
     val linked = identities.orEmpty()

@@ -1,5 +1,6 @@
 package com.oncheck.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,16 +13,21 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.navigation.AppStartViewModel
 import com.oncheck.app.ui.navigation.OnCheckNavGraph
+import com.oncheck.app.ui.navigation.PendingRecoveryLink
 import com.oncheck.app.ui.theme.OnCheckTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val appStartViewModel: AppStartViewModel by viewModels()
 
+    @Inject lateinit var pendingRecoveryLink: PendingRecoveryLink
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        pendingRecoveryLink.offer(intent?.dataString)
         splashScreen.setKeepOnScreenCondition { appStartViewModel.start.value is UiState.Loading }
         enableEdgeToEdge()
         setContent {
@@ -31,5 +37,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingRecoveryLink.offer(intent.dataString)
     }
 }
