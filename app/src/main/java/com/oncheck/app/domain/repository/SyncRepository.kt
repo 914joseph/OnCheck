@@ -16,6 +16,12 @@ interface SyncRepository {
     /** [SyncMode.AUTOMATIC] não sobe dado de visitante antes do primeiro envio manual. */
     suspend fun syncNow(mode: SyncMode) = syncNow()
 
+    /**
+     * Despesas vivas deste aparelho que ainda não pertencem a uma conta.
+     * A pergunta do primeiro login mostra este número; excluídas não entram.
+     */
+    suspend fun countUnownedLiveExpenses(): Int = 0
+
     /** Estado para a Home e o Perfil. Emite de novo quando a corrida, a pendência ou a sessão mudam. */
     fun observeStatus(): Flow<SyncSnapshot> = flowOf(SyncSnapshot.SignedOut)
 

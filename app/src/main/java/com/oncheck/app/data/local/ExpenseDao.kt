@@ -93,6 +93,10 @@ interface ExpenseDao {
     @Query("SELECT COUNT(*) FROM expenses WHERE category = :categoryId AND deletedAt IS NULL")
     suspend fun countLiveByCategory(categoryId: String): Int
 
+    /** Despesas que a pessoa ainda vê e que não pertencem a nenhuma conta. */
+    @Query("SELECT COUNT(*) FROM expenses WHERE ownerId IS NULL AND deletedAt IS NULL")
+    suspend fun countUnownedLive(): Int
+
     @Query(
         "UPDATE expenses SET ownerId = :ownerId, syncStatus = 'SYNCED', updatedAt = :updatedAt WHERE id = :id",
     )

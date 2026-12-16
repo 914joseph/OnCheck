@@ -121,6 +121,11 @@ class SyncRepositoryImpl
 
         override fun lastSyncAt(): Long? = preferences.lastSyncAt()
 
+        override suspend fun countUnownedLiveExpenses(): Int =
+            withContext(Dispatchers.IO) {
+                expenseDao.countUnownedLive()
+            }
+
         private suspend fun doSync(mode: SyncMode) {
             val userId =
                 sessionManager.currentUserId()
