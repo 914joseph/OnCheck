@@ -3,12 +3,15 @@ package com.oncheck.app.ui.screens.home
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseFilter
+import com.oncheck.app.domain.model.SyncSnapshot
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.domain.repository.SyncRepository
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -39,7 +42,7 @@ class HomeViewModelTest {
     fun `toggle selection enters the mode and ends it when the last id is removed`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a"), expense("b")))
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, IdleSyncRepository)
             runCurrent()
 
             assertTrue(viewModel.selectedExpenseIds.value.isEmpty())
@@ -65,7 +68,7 @@ class HomeViewModelTest {
     fun `selection is cleared on filter change and drops ids missing from the list`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a")))
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, IdleSyncRepository)
             runCurrent()
 
             viewModel.toggleSelection("a")
@@ -83,7 +86,7 @@ class HomeViewModelTest {
     fun `deleteSelectedExpenses deletes only visible ids and clears the mode on success`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a"), expense("b")))
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, IdleSyncRepository)
             runCurrent()
 
             viewModel.toggleSelection("a")
@@ -105,7 +108,7 @@ class HomeViewModelTest {
     fun `deleteSelectedExpenses with no visible id is a no-op that clears the selection`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a")))
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, IdleSyncRepository)
             runCurrent()
 
             viewModel.toggleSelection("missing")
@@ -125,7 +128,7 @@ class HomeViewModelTest {
                     initialExpenses = listOf(expense("a")),
                     deleteError = IllegalStateException("Banco indisponível"),
                 )
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, IdleSyncRepository)
             runCurrent()
 
             viewModel.toggleSelection("a")
@@ -141,7 +144,7 @@ class HomeViewModelTest {
     fun `undo restores the whole deleted batch`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a"), expense("b")))
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, IdleSyncRepository)
             runCurrent()
 
             viewModel.toggleSelection("a")
@@ -166,7 +169,7 @@ class HomeViewModelTest {
                     initialExpenses = listOf(expense("a")),
                     restoreError = IllegalStateException("Não foi possível restaurar as despesas."),
                 )
-            val viewModel = HomeViewModel(repository)
+            val viewModel = HomeViewModel(repository, IdleSyncRepository)
             runCurrent()
 
             viewModel.restoreDeletedExpenses(listOf("a"))
@@ -176,6 +179,23 @@ class HomeViewModelTest {
 
             viewModel.consumeBatchRestoreError()
             assertNull(viewModel.batchRestoreError.value)
+        }
+
+    @Test
+    fun `pull to refresh asks for a manual sync only when signed in`() =
+        runTest(dispatcher) {
+            val sync = RecordingSyncRepository()
+            val viewModel = HomeViewModel(FakeExpenseRepository(), sync)
+            runCurrent()
+
+            viewModel.refresh()
+            runCurrent()
+            assertEquals(0, sync.calls)
+
+            sync.signedIn.value = true
+            viewModel.refresh()
+            runCurrent()
+            assertEquals(1, sync.calls)
         }
 
     private fun expense(id: String) =
@@ -247,4 +267,40 @@ class HomeViewModelTest {
 
         override suspend fun deleteCategory(id: String) = error("não usado no teste")
     }
+}
+
+private object IdleSyncRepository : SyncRepository {
+    override suspend fun syncNow() = Unit
+
+    override suspend fun clearLocalData() = Unit
+
+    override suspend fun keepLocalData() = Unit
+
+    override fun lastSyncAt(): Long? = null
+}
+
+private class RecordingSyncRepository : SyncRepository {
+    val signedIn = MutableStateFlow(false)
+    var calls: Int = 0
+
+    override fun observeStatus(): Flow<SyncSnapshot> =
+        signedIn.map { on ->
+            SyncSnapshot(
+                signedIn = on,
+                running = false,
+                pendingCount = 0,
+                lastSyncAt = null,
+                failure = null,
+            )
+        }
+
+    override suspend fun syncNow() {
+        calls++
+    }
+
+    override suspend fun clearLocalData() = Unit
+
+    override suspend fun keepLocalData() = Unit
+
+    override fun lastSyncAt(): Long? = null
 }
