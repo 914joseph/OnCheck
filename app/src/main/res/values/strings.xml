@@ -240,6 +240,23 @@
     <string name="home_chart_description">Gráfico de despesas por categoria: %1$s</string>
     <string name="home_add_manually">Adicionar manualmente</string>
     <string name="home_history">Histórico</string>
+    <string name="home_trash">Lixeira</string>
+    <string name="trash_title">Lixeira</string>
+    <string name="trash_empty">A lixeira está vazia.</string>
+    <string name="trash_deleted_on">Excluída em %1$s · %2$s</string>
+    <string name="trash_remaining_last_day">menos de 1 dia restante</string>
+    <plurals name="trash_remaining_days">
+        <item quantity="one">%1$d dia restante</item>
+        <item quantity="other">%1$d dias restantes</item>
+    </plurals>
+    <string name="trash_delete_permanent">Excluir permanentemente</string>
+    <string name="trash_delete_permanent_title">Excluir permanentemente?</string>
+    <plurals name="trash_delete_permanent_message">
+        <item quantity="one">Tem certeza que quer excluir permanentemente %1$d nota? Esta ação não pode ser desfeita.</item>
+        <item quantity="other">Tem certeza que quer excluir permanentemente %1$d notas? Esta ação não pode ser desfeita.</item>
+    </plurals>
+    <string name="trash_select">Selecionar %1$s</string>
+    <string name="trash_delete_error_title">Não foi possível excluir permanentemente</string>
     <string name="home_filter_by_category">Filtrar por categoria</string>
     <string name="home_filter_all">Todas</string>
     <string name="home_empty_month">Nenhuma despesa neste mês.</string>

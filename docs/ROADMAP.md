@@ -303,7 +303,7 @@ para a fase 3.
 | Tela de configurações | Dentro do Perfil, com ícone de engrenagem. Tema (Sistema / Claro / Escuro) salvo em DataStore. |
 | Splash screen | `core-splashscreen` com o logo. Depende do ícone. |
 | Ícone | Adaptativo com camada monocromática (ícones temáticos). Depende de você enviar o logo. |
-| Bottom navigation | Três abas (**Despesas**, **Família**, **Perfil**) mais botão central de **escanear**. Configurações dentro do Perfil. |
+| Bottom navigation | Três abas (**Despesas**, **Família**, **Perfil**). O botão de **escanear** aparece só na aba Despesas (M1.19); nas outras cobre o conteúdo, inclusive o **Sair** do Perfil. Configurações dentro do Perfil. |
 | Compartilhar por link | Precisa de conta e backend: link com token e validade, tela de visualização, "importar para minhas despesas". |
 | Centro de notificações | Sino no canto superior direito, lista por tipo, "Limpar tudo". Foco no que pede ação (convites, prazos, atividade da família); confirmações das próprias ações ficam em Snackbar. |
 | Dashboard | Total do mês, gráfico por categoria em Compose Canvas (sem biblioteca) e lista agrupada por dia, com navegação entre meses. |
@@ -452,10 +452,10 @@ para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
 | Fase | Milestone | Branches |
 |---|---|---|
 | M0 | Fundação e organização | `docs/instrucoes-para-agentes` · `chore/upgrade-toolchain` · `feat/categorias-personalizadas` · `fix/scanner-decodificacao-de-imagem` · `fix/ia/modelo-do-gemini` · `chore/limpeza-repositorio` · `ci/github-actions` · `chore/labels-e-milestones` · `refactor/modelo-de-dados-sync` · `fix/editar-despesa-rolagem` |
-| M1 | Estrutura do app | `feat/icone-adaptativo` · `feat/tema-material3` · `refactor/strings-recursos` · `feat/splash-screen` · `feat/navegacao-inferior` · `feat/cadastro-manual-despesa` · `feat/editar-excluir-despesa` · `feat/detalhe-despesa-voltar` |
+| M1 | Estrutura do app | `feat/icone-adaptativo` · `feat/tema-material3` · `refactor/strings-recursos` · `feat/splash-screen` · `feat/navegacao-inferior` · `feat/cadastro-manual-despesa` · `feat/editar-excluir-despesa` · `feat/detalhe-despesa-voltar` · `fix/navegacao-botao-escanear` |
 | M2 | IA de recibos (prioridade máxima) | `feat/ia/saida-estruturada` · `feat/ia/migracao-firebase-ai` · `feat/ia/ocr-ml-kit` · `feat/ia/pipeline-hibrido` · `spike/benchmark-extracao` · `feat/ia/revisao-inteligente` · `feat/ia/foto-do-recibo` · `feat/despesas/itens-da-nota` · `feat/ia/itens-da-nota` · `spike/ia/avaliar-modelos-llm` |
 | M3 | Despesas e dashboard | `feat/dashboard-home` · `feat/selecao-multipla-despesas` · `feat/detalhe-despesa-itens` · `feat/gps-localizacao` · `feat/busca-e-filtros` · `feat/exportar-csv` |
-| M4 | Contas, modo visitante e sincronização | `spike/contas-prova-de-conceito` · `feat/contas/schema-remoto` · `feat/contas/cliente-supabase` · `feat/contas/modo-visitante` · `feat/contas/cadastro-email-senha` · `feat/contas/login-google` · `feat/contas/perfil` · `feat/contas/gerenciar-conta` · `feat/contas/sincronizacao` · `feat/contas/migrar-dados-visitante` · `feat/contas/recuperar-senha` · `feat/contas/lixeira-despesas` |
+| M4 | Contas, modo visitante e sincronização | `spike/contas-prova-de-conceito` · `feat/contas/schema-remoto` · `feat/contas/cliente-supabase` · `feat/contas/modo-visitante` · `feat/contas/cadastro-email-senha` · `feat/contas/login-google` · `feat/contas/perfil` · `feat/contas/gerenciar-conta` · `feat/contas/sincronizacao` · `feat/contas/migrar-dados-visitante` · `feat/contas/recuperar-senha` · `feat/contas/lixeira-despesas` · `fix/contas/nome-e-foto-google` |
 | M5 | Central de notificações | `feat/notificacoes/centro` · `feat/notificacoes/canais-e-permissoes` |
 | M6 | Família | `feat/familia/modelo-de-dados` · `feat/familia/criar-gerenciar` · `feat/familia/convites` · `feat/familia/tela-familia` · `feat/familia/despesa-um-paga-por-todos` · `feat/familia/comprovantes-nuvem` · `feat/familia/despesa-cada-um-registra` · `feat/familia/prazos-notificacoes` · `feat/familia/recorrencia` |
 | M7 | Compartilhamento e configurações | `feat/compartilhar-nota-link` · `feat/compartilhar-imagem` · `feat/configuracoes/tema` · `feat/configuracoes/tela` |
@@ -626,7 +626,8 @@ P0 · M · depende de `feat/tema-material3`
 
 - M1.10 — `NavigationBar` com **Despesas**, **Família** e **Perfil**, mais botão central de
   **escanear** que abre o scanner em tela cheia fora das abas. *Aceita:* abas mantêm estado ao
-  alternar; scanner libera a câmera ao sair.
+  alternar; scanner libera a câmera ao sair. O botão em todas as abas fica restrito a Despesas
+  em M1.19.
 - M1.11 — Rotas tipadas (serializáveis) e um único `NavHost`. *Aceita:* navegação com argumentos
   sem strings montadas à mão.
 - M1.12 — Abas Família e Perfil com estado vazio informativo até seus épicos chegarem.
@@ -653,6 +654,13 @@ P1 · P · depende de `feat/editar-excluir-despesa`
 
 - M1.18 — Botão com chevron para voltar ao topo esquerdo do detalhe da despesa, navegando de volta
   dentro do app sem depender do botão ou gesto de voltar do dispositivo.
+
+#### `fix/navegacao-botao-escanear` — Botão de escanear só em Despesas
+P1 · P · depende de `feat/navegacao-inferior`
+
+- M1.19 — Mostrar o botão de escanear só na aba Despesas. Em Família e Perfil ele cobre o
+  conteúdo e, no Perfil, fica em cima do **Sair**. *Aceita:* em Despesas o scanner abre como
+  hoje; nas outras duas abas o botão não aparece e **Sair** fica legível e tocável.
 
 ### M2 — IA de recibos (prioridade máxima)
 
@@ -910,6 +918,14 @@ P1 · M · depende de `feat/contas/sincronizacao` e `feat/editar-excluir-despesa
 - M4.33 — Botão "Lixeira" na tela Despesas; listar despesas excluídas, permitir selecionar várias
   e excluí-las permanentemente com confirmação; remover automaticamente após 30 dias e sincronizar
   a exclusão permanente entre dispositivos sem ressuscitar registros.
+
+#### `fix/contas/nome-e-foto-google` — Nome e foto do perfil a partir do Google
+P1 · P · depende de `feat/contas/perfil` e `feat/contas/login-google`
+
+- M4.34 — Se a conta tem Google vinculado, preencher o nome e a foto do perfil com os da conta
+  Google quando ainda não houver valor salvo. Sem nome no Google, continua "Sem nome"; sem foto,
+  continua o ícone de pessoa. Nome ou foto que a pessoa já editou não são trocados. Conta só com
+  e-mail não muda.
 
 ### M5 — Central de notificações
 

@@ -30,6 +30,12 @@ class FakeRemoteDataSource(
     var deleteAccountCount: Int = 0
         private set
 
+    /**
+     * Quando verdadeiro, o upsert descarta `purged_at`, como um servidor que ainda não tem a coluna.
+     * O cliente não pode apagar a linha local nesse caso.
+     */
+    var stripPurgedAt: Boolean = false
+
     val categories: List<RemoteCategory> get() = categoryRows.values.toList()
     val expenses: List<RemoteExpense> get() = expenseRows.values.toList()
 
@@ -88,6 +94,8 @@ class FakeRemoteDataSource(
         beforeCall()
         val now = formatSyncTimestamp(serverNowMillis)
         return rows.map {
+            val existing = expenseRows[it.id]
+            val keepPurge = existing?.purgedAt != null && !stripPurgedAt
             val stored =
                 RemoteExpense(
                     id = it.id,
@@ -102,9 +110,10 @@ class FakeRemoteDataSource(
                     locationAddress = it.locationAddress,
                     locationLatitude = it.locationLatitude,
                     locationLongitude = it.locationLongitude,
-                    createdAt = expenseRows[it.id]?.createdAt ?: now,
+                    createdAt = existing?.createdAt ?: now,
                     updatedAt = now,
-                    deletedAt = it.deletedAt,
+                    deletedAt = if (keepPurge) checkNotNull(existing).deletedAt ?: it.deletedAt else it.deletedAt,
+                    purgedAt = if (stripPurgedAt) null else existing?.purgedAt ?: it.purgedAt,
                 )
             expenseRows[it.id] = stored
             stored

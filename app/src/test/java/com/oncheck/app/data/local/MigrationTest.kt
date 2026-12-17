@@ -231,6 +231,31 @@ class MigrationTest {
     }
 
     @Test
+    fun `migrate 7 para 8 preserva as despesas e deixa purgedAt nulo`() {
+        helper.createDatabase(7).use { connection ->
+            connection
+                .prepare(
+                    """
+                    INSERT INTO expenses (id, merchantName, amountCents, date, category, notes, deletedAt)
+                    VALUES ('$EXPENSE_ID', 'Mercado do Bairro', 4590, 1700000000000, 'ALIMENTACAO', NULL, 42)
+                    """.trimIndent(),
+                ).use { it.step() }
+        }
+
+        val connection = helper.runMigrationsAndValidate(8, listOf(AppDatabase.MIGRATION_7_8))
+
+        assertEquals(
+            mapOf(
+                "id" to EXPENSE_ID,
+                "merchantName" to "Mercado do Bairro",
+                "deletedAt" to 42L,
+                "purgedAt" to null,
+            ),
+            readExpenses(connection, "id", "merchantName", "deletedAt", "purgedAt").single(),
+        )
+    }
+
+    @Test
     fun `banco novo na versao 2 ja tem as categorias padrao`() {
         val database =
             Room
@@ -271,7 +296,7 @@ class MigrationTest {
         const val TEST_DATABASE = "migration-test.db"
         const val EXPENSE_ID = "3f3a8647-dde4-6632-2e00-a7de1f789762"
         val UUID_PATTERN = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-        val LONG_COLUMNS = setOf("amountCents", "date", "createdAt", "updatedAt", "deletedAt")
+        val LONG_COLUMNS = setOf("amountCents", "date", "createdAt", "updatedAt", "deletedAt", "purgedAt")
         val EXPENSE_COLUMNS =
             arrayOf(
                 "id",

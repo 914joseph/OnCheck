@@ -32,6 +32,7 @@ fun ExpenseEntity.toRemoteWrite(userId: String) =
         locationLatitude = locationLatitude,
         locationLongitude = locationLongitude,
         deletedAt = deletedAt?.let(::formatSyncTimestamp),
+        purgedAt = purgedAt?.let(::formatSyncTimestamp),
     )
 
 fun RemoteExpense.toEntity() =
@@ -46,6 +47,7 @@ fun RemoteExpense.toEntity() =
         createdAt = parseSyncTimestamp(createdAt),
         updatedAt = parseSyncTimestamp(updatedAt),
         deletedAt = deletedAt?.let(::parseSyncTimestamp),
+        purgedAt = purgedAt?.let(::parseSyncTimestamp),
         syncStatus = SyncStatus.SYNCED,
         receiptPhotoPath = null,
         source = source.toExpenseSource(),
@@ -65,6 +67,7 @@ fun RemoteExpense.mergeInto(local: ExpenseEntity) =
         createdAt = parseSyncTimestamp(createdAt),
         updatedAt = parseSyncTimestamp(updatedAt),
         deletedAt = deletedAt?.let(::parseSyncTimestamp),
+        purgedAt = purgedAt?.let(::parseSyncTimestamp),
         syncStatus = SyncStatus.SYNCED,
         source = source.toExpenseSource(),
         locationAddress = locationAddress,

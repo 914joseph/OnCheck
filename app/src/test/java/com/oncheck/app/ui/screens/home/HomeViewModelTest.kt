@@ -4,6 +4,7 @@ import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.SyncSnapshot
+import com.oncheck.app.domain.model.TrashedExpense
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.SyncRepository
 import com.oncheck.app.ui.common.UiState
@@ -257,6 +258,18 @@ class HomeViewModelTest {
             id: String,
             path: String,
         ) = error("não usado no teste")
+
+        override fun observeTrashed(): Flow<List<TrashedExpense>> = MutableStateFlow(emptyList())
+
+        override suspend fun purgeExpenses(
+            ids: Collection<String>,
+            scheduleSync: Boolean,
+        ) = Unit
+
+        override suspend fun purgeExpired(
+            now: Long,
+            scheduleSync: Boolean,
+        ) = Unit
 
         override suspend fun addCategory(label: String) = error("não usado no teste")
 

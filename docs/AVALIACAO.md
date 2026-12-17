@@ -141,6 +141,7 @@ do caso (por exemplo, `AV-12`).
 | AV-60 | Toque em "Buscar endereço", digite um endereço, escolha um resultado; depois toque em limpar e salve. | O resultado preenche o Local; uma busca sem resposta mostra "não encontrado" sem apagar o texto; limpar esvazia o campo; salvar sem local funciona. | ✅ |
 | AV-61 | Abra o detalhe de uma despesa com local por localização atual, de uma com local digitado e de outra sem local. | A primeira abre o app de mapas no ponto ao tocar no local; a segunda mostra o local sem ação de mapa; a terceira não mostra "Local". Sem app de mapas, aparece uma mensagem. | ✅ |
 | AV-63 | Toque e segure uma despesa na lista, marque outra e confirme a exclusão; depois use "Desfazer". Repita cancelando o diálogo, voltando pelo sistema, trocando de aba e mudando o filtro. | O modo mostra checkbox em cada linha e a lixeira alinhada ao botão de escanear; o diálogo mostra "1 nota" ou "2 notas" conforme a seleção; cancelar não altera nada; confirmar remove o lote e "Desfazer" restaura todas; sair ou filtrar encerra o modo. | ✅ |
+| AV-97 | Na aba Despesas, toque em **Lixeira**. Exclua uma despesa, abra a lixeira de novo, toque e segure, marque outra e cancele o diálogo. Repita confirmando **Excluir permanentemente**. Com a conta sincronizada, apague de vez no modo avião e depois sincronize. | A lixeira só mostra despesas já excluídas, com a data e os dias restantes. Cancelar não tira nada. Confirmar some com as selecionadas e elas não voltam para a lista. Sem rede, nada volta para a lista e o indicador fica pendente ou em erro; com rede, a exclusão permanente não reaparece depois de sincronizar de novo. | ✅ |
 
 ### 5.3 Escanear recibo e revisar com IA
 
@@ -248,6 +249,15 @@ novo." e o toque depois desse fechou o diálogo; a Home chegou a "Sincronizado" 
 na lista. Nos três casos a primeira tentativa de envio com rede falhou uma vez com essa frase
 genérica e a seguinte concluiu; a falha não apagou nada. Nenhum dos três foi repetido no APK de
 release.
+AV-97 passou no emulador em build de debug, com a conta já sincronizada e a migration
+`20261216190000_expense_purged_at.sql` aplicada. A lixeira mostrou só despesas já excluídas, com a
+data e "30 dias restantes". Marcar duas e cancelar **Excluir permanentemente** não tirou nenhuma.
+Confirmar uma só tirou essa da lixeira e da lista; as outras continuaram. No modo avião, a exclusão
+permanente de uma despesa que já estava na conta tirou o item da lixeira e da lista, e a Home ficou
+em "Pendente de sincronização". Com a rede de volta, a Home chegou a "Sincronizado" e a despesa não
+voltou. No banco remoto, as duas notas de teste ficaram com `deleted_at` e `purged_at`. A primeira
+tentativa de envio depois da migration e depois do modo avião falhou uma vez com "Não foi possível
+concluir. Tente de novo." e a seguinte concluiu. Não foi repetido no APK de release.
 Os casos AV-01, AV-02, AV-26, AV-31 e AV-67 a AV-69 mudaram com o modo visitante formal e passaram no
 emulador em build de debug; falta repeti-los no APK de release.
 Os casos AV-26 e AV-70 a AV-74 passaram no emulador em build de debug, com a confirmação de e-mail
@@ -381,6 +391,7 @@ custom ROM e se o erro apareceu com internet ou offline.
 - [ ] Instalei em um celular Android real com Google Play Services.
 - [ ] Testei o primeiro uso como visitante.
 - [ ] Cadastrei, editei, excluí e desfiz uma despesa.
+- [ ] Abri a Lixeira, conferi a data e o prazo, cancelei uma exclusão permanente e confirmei outra.
 - [ ] Adicionei, editei e removi itens de uma despesa, inclusive com quantidade fracionária.
 - [ ] Abri no detalhe os itens de uma despesa.
 - [ ] Preenchi o local de uma despesa pela localização atual e pela busca de endereço, e abri o local no app de mapas.

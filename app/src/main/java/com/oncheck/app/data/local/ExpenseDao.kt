@@ -62,17 +62,58 @@ interface ExpenseDao {
         at: Long,
     )
 
-    @Query("UPDATE expenses SET deletedAt = NULL, updatedAt = :at, syncStatus = 'PENDING' WHERE id = :id")
+    @Query(
+        "UPDATE expenses SET deletedAt = NULL, updatedAt = :at, syncStatus = 'PENDING' " +
+            "WHERE id = :id AND purgedAt IS NULL",
+    )
     suspend fun restore(
         id: String,
         at: Long,
     )
 
-    @Query("UPDATE expenses SET deletedAt = NULL, updatedAt = :at, syncStatus = 'PENDING' WHERE id IN (:ids)")
+    @Query(
+        "UPDATE expenses SET deletedAt = NULL, updatedAt = :at, syncStatus = 'PENDING' " +
+            "WHERE id IN (:ids) AND purgedAt IS NULL",
+    )
     suspend fun restore(
         ids: List<String>,
         at: Long,
     )
+
+    @Query(
+        """
+        SELECT * FROM expenses
+        WHERE deletedAt IS NOT NULL AND purgedAt IS NULL
+        ORDER BY deletedAt DESC
+        """,
+    )
+    fun observeTrashed(): Flow<List<ExpenseEntity>>
+
+    @Query("SELECT * FROM expenses WHERE id IN (:ids)")
+    suspend fun findByIds(ids: List<String>): List<ExpenseEntity>
+
+    @Query(
+        """
+        SELECT id FROM expenses
+        WHERE deletedAt IS NOT NULL AND purgedAt IS NULL AND deletedAt <= :cutoff
+        """,
+    )
+    suspend fun findExpiredIds(cutoff: Long): List<String>
+
+    @Query(
+        "UPDATE expenses SET purgedAt = :at, updatedAt = :at, syncStatus = 'PENDING' " +
+            "WHERE id IN (:ids) AND ownerId IS NOT NULL AND deletedAt IS NOT NULL AND purgedAt IS NULL",
+    )
+    suspend fun markPurged(
+        ids: List<String>,
+        at: Long,
+    )
+
+    @Query("DELETE FROM expenses WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM expenses WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
 
     @Query(
         "UPDATE expenses SET receiptPhotoPath = :path, updatedAt = :at, syncStatus = 'PENDING' WHERE id = :id",

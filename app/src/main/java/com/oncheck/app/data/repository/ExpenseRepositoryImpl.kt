@@ -15,11 +15,14 @@ import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseItem
 import com.oncheck.app.domain.model.ExpenseSearch
+import com.oncheck.app.domain.model.TrashRetention
+import com.oncheck.app.domain.model.TrashedExpense
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.SyncTrigger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import java.io.File
 import java.util.UUID
 import javax.inject.Inject
 
@@ -216,6 +219,53 @@ class ExpenseRepositoryImpl
                 categoryDao.deleteById(id)
             }
             syncTrigger.onLocalChange()
+        }
+
+        override fun observeTrashed(): Flow<List<TrashedExpense>> =
+            combine(expenseDao.observeTrashed(), observeCategories()) { expenses, categories ->
+                val categoriesById = categories.associateBy(ExpenseCategory::id)
+                expenses.mapNotNull { entity ->
+                    val deletedAt = entity.deletedAt ?: return@mapNotNull null
+                    val category =
+                        categoriesById[entity.categoryId] ?: ExpenseCategory.fromValue(entity.categoryId)
+                    TrashedExpense(expense = entity.toDomain(category), deletedAt = deletedAt)
+                }
+            }
+
+        override suspend fun purgeExpenses(
+            ids: Collection<String>,
+            scheduleSync: Boolean,
+        ) {
+            if (ids.isEmpty()) return
+            val photos = mutableListOf<String>()
+            var shouldSync = false
+            database.withTransaction {
+                val rows =
+                    expenseDao
+                        .findByIds(ids.distinct())
+                        .filter { it.deletedAt != null && it.purgedAt == null }
+                val ownedIds = rows.mapNotNull { row -> row.id.takeIf { row.ownerId != null } }
+                val localIds = rows.mapNotNull { row -> row.id.takeIf { row.ownerId == null } }
+                if (ownedIds.isNotEmpty()) {
+                    expenseDao.markPurged(ownedIds, System.currentTimeMillis())
+                    shouldSync = true
+                }
+                if (localIds.isNotEmpty()) {
+                    localIds.forEach { id -> expenseItemDao.deleteByExpense(id) }
+                    rows.filter { it.ownerId == null }.mapNotNullTo(photos) { it.receiptPhotoPath }
+                    expenseDao.deleteByIds(localIds)
+                }
+            }
+            photos.forEach { path -> File(path).delete() }
+            if (shouldSync && scheduleSync) syncTrigger.onLocalChange()
+        }
+
+        override suspend fun purgeExpired(
+            now: Long,
+            scheduleSync: Boolean,
+        ) {
+            val ids = expenseDao.findExpiredIds(now - TrashRetention.MILLIS)
+            purgeExpenses(ids, scheduleSync)
         }
 
         private suspend fun validateCategoryLabel(

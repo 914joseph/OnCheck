@@ -6,6 +6,7 @@ import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseHistoryItem
 import com.oncheck.app.domain.model.ExpensePeriod
 import com.oncheck.app.domain.model.ExpenseSort
+import com.oncheck.app.domain.model.TrashedExpense
 import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.ui.common.UiState
@@ -373,6 +374,18 @@ class HistoryViewModelTest {
         override suspend fun updateReceiptPhoto(
             id: String,
             path: String,
+        ) = error("não usado no teste")
+
+        override fun observeTrashed(): Flow<List<TrashedExpense>> = MutableStateFlow(emptyList())
+
+        override suspend fun purgeExpenses(
+            ids: Collection<String>,
+            scheduleSync: Boolean,
+        ) = error("não usado no teste")
+
+        override suspend fun purgeExpired(
+            now: Long,
+            scheduleSync: Boolean,
         ) = error("não usado no teste")
 
         override suspend fun addCategory(label: String) = error("não usado no teste")

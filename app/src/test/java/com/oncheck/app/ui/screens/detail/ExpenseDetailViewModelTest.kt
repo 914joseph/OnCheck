@@ -6,6 +6,7 @@ import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseLocation
 import com.oncheck.app.domain.model.GeoPoint
+import com.oncheck.app.domain.model.TrashedExpense
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.MapOpenResult
 import com.oncheck.app.domain.repository.MapOpener
@@ -157,6 +158,18 @@ class ExpenseDetailViewModelTest {
         override suspend fun updateReceiptPhoto(
             id: String,
             path: String,
+        ) = error("não usado no teste")
+
+        override fun observeTrashed(): Flow<List<TrashedExpense>> = flowOf(emptyList())
+
+        override suspend fun purgeExpenses(
+            ids: Collection<String>,
+            scheduleSync: Boolean,
+        ) = error("não usado no teste")
+
+        override suspend fun purgeExpired(
+            now: Long,
+            scheduleSync: Boolean,
         ) = error("não usado no teste")
 
         override suspend fun addCategory(label: String) = error("não usado no teste")
