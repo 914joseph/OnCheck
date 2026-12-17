@@ -307,6 +307,17 @@ senha antiga não entrou mais. A consulta ao banco remoto mostrou zero linhas em
 estão disponíveis, fechar o seletor Google não apagou nada, e escolher a mesma conta excluiu e
 voltou ao visitante; o caso de escolher outra conta Google ficou coberto só por teste unitário,
 porque o emulador tem uma única conta Google. Tudo precisa ser repetido no APK de release.
+AV-98 passou em parte no emulador, em build de debug deste branch. Na conta que só entra com
+Google, abrir o Perfil mostrou o nome e a foto dessa conta no lugar de "Sem nome" e do ícone de
+pessoa. Fechar o app e abrir de novo manteve os dois. Um nome editado na hora também continuou
+depois de reabrir, com a mesma foto; o nome da conta Google não voltou por cima. Uma conta só de
+e-mail, criada numa caixa pública e confirmada, abriu com "Sem nome", o ícone de pessoa e
+"Escolher foto", e o cartão Google continuou "Não vinculado.". Tentar vincular a única conta
+Google do emulador ficou na mesma tela, não preencheu nome nem foto e mostrou "Esta conta Google
+já está vinculada a outro usuário.". O preenchimento ao vincular um Google que ainda não pertence
+a ninguém, e o caso de uma conta Google sem foto, não rodaram: o emulador tem uma conta Google só,
+já usada como único login, e essa conta tem foto. A conta Google original continuou com nome, foto
+e vínculo depois disso. Não foi repetido no APK de release.
 
 ### 5.7 Notificações
 
