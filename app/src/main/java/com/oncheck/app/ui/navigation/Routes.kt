@@ -18,6 +18,9 @@ object ProfileRoute
 object HistoryRoute
 
 @Serializable
+object TrashRoute
+
+@Serializable
 object ScannerRoute
 
 @Serializable

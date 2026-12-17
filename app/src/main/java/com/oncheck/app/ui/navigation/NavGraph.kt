@@ -44,6 +44,7 @@ import com.oncheck.app.ui.screens.profile.ProfileScreen
 import com.oncheck.app.ui.screens.review.ExpenseEditScreen
 import com.oncheck.app.ui.screens.review.ReviewExpenseScreen
 import com.oncheck.app.ui.screens.scanner.ScannerScreen
+import com.oncheck.app.ui.screens.trash.TrashScreen
 import com.oncheck.app.ui.screens.welcome.WelcomeScreen
 
 private const val RECEIPT_DATA_KEY = "extracted_receipt"
@@ -124,6 +125,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onScan = { navController.navigate(ScannerRoute) },
                 onAddManually = { navController.navigate(ReviewRoute) },
                 onHistory = { navController.navigate(HistoryRoute) },
+                onTrash = { navController.navigate(TrashRoute) },
                 onSignIn = { navController.navigate(SignInRoute) },
                 onManageAccount = { navController.navigate(AccountSettingsRoute) },
                 onExpenseClick = { id -> navController.navigate(ExpenseDetailRoute(id)) },
@@ -140,6 +142,9 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onBack = { navController.popBackStack() },
                 onExpenseClick = { id -> navController.navigate(ExpenseDetailRoute(id)) },
             )
+        }
+        composable<TrashRoute> {
+            TrashScreen(onBack = { navController.popBackStack() })
         }
         composable<ScannerRoute> {
             ScannerScreen(
@@ -261,6 +266,7 @@ private fun MainScreen(
     onScan: () -> Unit,
     onAddManually: () -> Unit,
     onHistory: () -> Unit,
+    onTrash: () -> Unit,
     onSignIn: () -> Unit,
     onManageAccount: () -> Unit,
     onExpenseClick: (String) -> Unit,
@@ -328,6 +334,7 @@ private fun MainScreen(
                 HomeScreen(
                     onAddManually = onAddManually,
                     onHistory = onHistory,
+                    onTrash = onTrash,
                     onExpenseClick = onExpenseClick,
                     deletedExpenseId = deletedExpenseId,
                     onUndoConsumed = onUndoConsumed,

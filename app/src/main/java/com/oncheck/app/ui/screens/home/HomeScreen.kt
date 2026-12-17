@@ -84,6 +84,7 @@ import kotlin.math.abs
 fun HomeScreen(
     onAddManually: () -> Unit,
     onHistory: () -> Unit,
+    onTrash: () -> Unit,
     onExpenseClick: (String) -> Unit,
     deletedExpenseId: String?,
     onUndoConsumed: () -> Unit,
@@ -208,6 +209,9 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
+                    TextButton(onClick = onTrash) {
+                        Text(stringResource(R.string.home_trash))
+                    }
                     TextButton(onClick = onHistory) {
                         Text(stringResource(R.string.home_history))
                     }
