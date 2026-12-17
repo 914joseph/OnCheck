@@ -93,6 +93,15 @@ class HomeViewModel
 
         init {
             viewModelScope.launch {
+                try {
+                    repository.purgeExpired()
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    // A lixeira tenta de novo ao abrir e mostra o erro.
+                }
+            }
+            viewModelScope.launch {
                 categories.collect { availableCategories ->
                     val selectedId = selectedCategoryId.value
                     if (selectedId != null && availableCategories.none { it.id == selectedId }) {

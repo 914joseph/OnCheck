@@ -13,6 +13,7 @@ import com.oncheck.app.domain.model.ExpenseItem
 import com.oncheck.app.domain.model.ExpenseLocation
 import com.oncheck.app.domain.model.ExpensePeriod
 import com.oncheck.app.domain.model.GeoPoint
+import com.oncheck.app.domain.model.TrashRetention
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -22,6 +23,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
@@ -493,6 +495,99 @@ class ExpenseRepositoryImplTest {
                 repository.deleteExpense("e1")
 
                 assertEquals(1, calls)
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun `the trash lists only soft deleted expenses and permanent delete follows ownership`() =
+        runBlocking {
+            val database = newDatabase()
+            try {
+                val repository =
+                    ExpenseRepositoryImpl(
+                        database,
+                        database.expenseDao(),
+                        database.categoryDao(),
+                        database.expenseItemDao(),
+                    )
+                val dao = database.expenseDao()
+                val photo =
+                    File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "guest.jpg")
+                photo.writeText("foto")
+                dao.insert(entity("live"))
+                dao.insert(entity("guest", deletedAt = 10L).copy(ownerId = null, receiptPhotoPath = photo.path))
+                dao.insert(entity("owned", deletedAt = 20L))
+                dao.insert(entity("older", deletedAt = 5L))
+                database.expenseItemDao().insertAll(
+                    listOf(
+                        com.oncheck.app.data.local.ExpenseItemEntity(
+                            id = "item-guest",
+                            expenseId = "guest",
+                            name = "Pão",
+                            quantity = "1",
+                            unitPriceCents = 100,
+                            position = 0,
+                        ),
+                    ),
+                )
+
+                val trashed = repository.observeTrashed().first()
+                assertEquals(listOf("owned", "guest", "older"), trashed.map { it.expense.id })
+                assertEquals(20L, trashed.first().deletedAt)
+                assertTrue(repository.observeExpenses().first().none { it.id == "owned" })
+
+                repository.purgeExpenses(listOf("live", "guest", "missing"), scheduleSync = false)
+
+                assertNull(dao.findById("guest"))
+                assertTrue(database.expenseItemDao().findByExpense("guest").isEmpty())
+                assertFalse(photo.exists())
+                assertNull(dao.findById("live")?.deletedAt)
+                assertNotNull(dao.findById("owned")?.deletedAt)
+
+                repository.purgeExpenses(listOf("owned"), scheduleSync = false)
+
+                val purged = checkNotNull(dao.findById("owned"))
+                assertEquals(20L, purged.deletedAt)
+                assertNotNull(purged.purgedAt)
+                assertEquals(SyncStatus.PENDING, purged.syncStatus)
+                assertTrue(repository.observeTrashed().first().none { it.expense.id == "owned" })
+                assertTrue(repository.observeExpenses().first().none { it.id == "owned" })
+
+                repository.restoreExpense("owned")
+                val restored = checkNotNull(dao.findById("owned"))
+                assertEquals(20L, restored.deletedAt)
+                assertNotNull(restored.purgedAt)
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun `only expenses deleted at least 30 days ago are purged`() =
+        runBlocking {
+            val database = newDatabase()
+            try {
+                val repository =
+                    ExpenseRepositoryImpl(
+                        database,
+                        database.expenseDao(),
+                        database.categoryDao(),
+                        database.expenseItemDao(),
+                    )
+                val dao = database.expenseDao()
+                val now = 1_800_000_000_000L
+                dao.insert(entity("due-owned", deletedAt = now - TrashRetention.MILLIS))
+                dao.insert(entity("due-guest", deletedAt = now - TrashRetention.MILLIS).copy(ownerId = null))
+                dao.insert(entity("soon", deletedAt = now - TrashRetention.MILLIS + 1L))
+
+                repository.purgeExpired(now, scheduleSync = false)
+
+                assertNotNull(dao.findById("due-owned")?.purgedAt)
+                assertNull(dao.findById("due-guest"))
+                assertNull(dao.findById("soon")?.purgedAt)
+                assertNotNull(dao.findById("soon")?.deletedAt)
             } finally {
                 database.close()
             }

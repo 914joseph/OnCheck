@@ -29,6 +29,8 @@ data class ExpenseEntity(
     val locationAddress: String? = null,
     val locationLatitude: Double? = null,
     val locationLongitude: Double? = null,
+    /** Exclusão permanente. A linha local só sai depois que o servidor confirma este instante. */
+    val purgedAt: Long? = null,
 ) {
     fun toDomain(
         category: ExpenseCategory,

@@ -3,6 +3,7 @@ package com.oncheck.app.domain.repository
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseFilter
+import com.oncheck.app.domain.model.TrashedExpense
 import kotlinx.coroutines.flow.Flow
 
 interface ExpenseRepository {
@@ -48,4 +49,22 @@ interface ExpenseRepository {
     )
 
     suspend fun deleteCategory(id: String)
+
+    /** Despesas excluídas que ainda não foram apagadas de vez, da exclusão mais recente para a mais antiga. */
+    fun observeTrashed(): Flow<List<TrashedExpense>>
+
+    /**
+     * Apaga de vez despesas que já estão na lixeira. Sem dono, some na hora. Com dono, fica pendente
+     * até a sincronização confirmar. Ids vivos, desconhecidos ou já apagados são ignorados.
+     */
+    suspend fun purgeExpenses(
+        ids: Collection<String>,
+        scheduleSync: Boolean = true,
+    )
+
+    /** Apaga de vez o que já passou de trinta dias desde a exclusão. */
+    suspend fun purgeExpired(
+        now: Long = System.currentTimeMillis(),
+        scheduleSync: Boolean = true,
+    )
 }
