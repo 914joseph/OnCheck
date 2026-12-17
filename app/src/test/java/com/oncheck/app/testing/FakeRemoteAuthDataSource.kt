@@ -1,6 +1,7 @@
 package com.oncheck.app.testing
 
 import com.oncheck.app.domain.model.AuthProvider
+import com.oncheck.app.domain.model.GoogleAccountProfile
 import com.oncheck.app.domain.model.GoogleAccountRules
 import com.oncheck.app.domain.remote.RemoteAuthDataSource
 import com.oncheck.app.domain.remote.RemoteAuthStatus
@@ -20,6 +21,7 @@ class FakeRemoteAuthDataSource(
     RemoteAuthDataSource {
     private val accounts = mutableMapOf<String, Account>()
     private val googleTokens = mutableMapOf<String, String>()
+    private val googleProfiles = mutableMapOf<String, GoogleAccountProfile>()
     private val state = MutableStateFlow(initialStatus)
 
     override val status: Flow<RemoteAuthStatus> = state
@@ -84,6 +86,7 @@ class FakeRemoteAuthDataSource(
         email: String,
         id: String = "user-${accounts.size + 1}",
         password: String? = null,
+        profile: GoogleAccountProfile? = null,
     ) {
         val normalized = email.normalized()
         val providers =
@@ -102,6 +105,15 @@ class FakeRemoteAuthDataSource(
                 googleIdentityId = "google-$id",
             )
         googleTokens[idToken] = id
+        if (profile != null) googleProfiles[id] = profile
+    }
+
+    /** Perfil Google da conta, usado quando ela tem o provedor. `null` tira o que estava guardado. */
+    fun setGoogleAccountProfile(
+        userId: String,
+        profile: GoogleAccountProfile?,
+    ) {
+        if (profile == null) googleProfiles.remove(userId) else googleProfiles[userId] = profile
     }
 
     /** O clique no link do e-mail: a sessão aberta só vê a mudança depois de [refreshSession]. */
@@ -127,6 +139,12 @@ class FakeRemoteAuthDataSource(
     }
 
     override fun currentUser(): RemoteUser? = (state.value as? RemoteAuthStatus.Authenticated)?.user
+
+    override fun googleAccountProfile(): GoogleAccountProfile? {
+        val user = currentUser() ?: return null
+        if (AuthProvider.GOOGLE !in user.providers) return null
+        return googleProfiles[user.id]
+    }
 
     override suspend fun signInWithEmail(
         email: String,

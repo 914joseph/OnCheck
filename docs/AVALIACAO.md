@@ -207,7 +207,8 @@ do caso (por exemplo, `AV-12`).
 | AV-78 | Entre só com Google e abra o Perfil. | O cartão explica que não dá para desvincular, porque seria a única forma de entrar. Não há botão de desvincular. | ✅ |
 | AV-79 | Numa conta com e-mail e Google, toque em **Desvincular Google**. Cancele. Repita, digite a senha errada e depois a certa. | Cancelar não muda nada. A senha errada mostra "E-mail ou senha incorretos." e o Google continua vinculado. A senha certa desvincula, e a conta ainda entra com e-mail e senha. | ✅ |
 | AV-80 | Ative o modo avião e toque em **Entrar com Google** (com o seletor já concluído, se ele abrir). | A mensagem é em português, o app não fecha e o formulário continua na tela. | ✅ |
-| AV-81 | Entre na conta e abra o Perfil sem ter definido nome nem foto. | Aparecem "Sem nome", o ícone de pessoa, o e-mail da conta e a data da última sincronização (ou "Ainda não sincronizado."). A tela não quebra. | ⏳ |
+| AV-81 | Entre com e-mail e senha, sem Google vinculado, e abra o Perfil sem ter definido nome nem foto. | Aparecem "Sem nome", o ícone de pessoa, o e-mail da conta e a data da última sincronização (ou "Ainda não sincronizado."). A tela não quebra. | ⏳ |
+| AV-98 | Entre com Google numa conta sem nome e sem foto salvos e abra o Perfil. Feche e abra o app. Repita vinculando o Google a uma conta de e-mail ainda vazia; com nome ou foto já editados; com uma conta Google sem foto; e com uma conta só de e-mail. | A conta Google mostra o nome dela e, se houver foto, a foto no lugar do ícone. Os dois continuam depois de reabrir. Vincular preenche o que ainda estava vazio sem sair da tela. Nome ou foto já editados não mudam. Sem nome no Google, continua "Sem nome"; sem foto, continua o ícone. A conta só de e-mail não ganha nenhum dos dois. | ⏳ |
 | AV-82 | Toque em **Editar nome**, salve em branco e depois salve um nome. | O branco mostra "Informe um nome." e o nome anterior continua. O nome válido passa a aparecer no lugar de "Sem nome". | ⏳ |
 | AV-83 | Toque em **Escolher foto** (ou **Alterar foto**), ajuste o recorte e confirme. Repita em modo avião. | A foto nova aparece no círculo. Sem rede, a foto anterior permanece, a mensagem é em português e dá para tentar de novo. | ⏳ |
 | AV-84 | Abra o Perfil como visitante. Depois entre, corte a rede e abra o Perfil de novo (ou toque em **Tentar novamente** se o carregamento falhou). | O visitante vê "Modo visitante" e **Entrar ou criar conta**, sem **Tentar novamente**. Logado, a falha mostra "Não foi possível carregar o perfil" e **Tentar novamente**, e você continua na conta. Enquanto carrega, não aparece o nome da conta anterior. | ⏳ |
@@ -403,4 +404,5 @@ custom ROM e se o erro apareceu com internet ou offline.
 - [ ] Testei o app sem internet.
 - [ ] Testei criar conta, entrar, sincronizar e sair, quando a release tiver conta.
 - [ ] No Perfil logado, conferi nome, e-mail e foto (ou os textos de ausência) e editei o nome e a foto.
+- [ ] Entrei com Google e conferi que nome e foto vazios passam a ser os da conta, e que o que eu já tinha editado permanece.
 - [ ] Reportei cada problema com o ID do caso de teste e a versão.

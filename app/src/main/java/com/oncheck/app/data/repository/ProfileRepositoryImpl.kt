@@ -1,14 +1,17 @@
 package com.oncheck.app.data.repository
 
 import com.oncheck.app.domain.model.AvatarPath
+import com.oncheck.app.domain.model.GoogleProfileClaims
 import com.oncheck.app.domain.model.ProfilePhoto
 import com.oncheck.app.domain.model.ProfilePhotoException
 import com.oncheck.app.domain.model.UserProfile
+import com.oncheck.app.domain.remote.RemoteAuthDataSource
 import com.oncheck.app.domain.remote.RemoteDataSource
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteProfile
 import com.oncheck.app.domain.remote.RemoteStorageDataSource
+import com.oncheck.app.domain.repository.GoogleAvatarFetcher
 import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.domain.validation.ProfileName
@@ -27,10 +30,12 @@ class ProfileRepositoryImpl
         private val remote: RemoteDataSource,
         private val storage: RemoteStorageDataSource,
         private val sessionManager: SessionManager,
+        private val auth: RemoteAuthDataSource,
+        private val googleAvatars: GoogleAvatarFetcher,
     ) : ProfileRepository {
         override suspend fun load(): UserProfile {
             val userId = requireUserId()
-            val row = remote.fetchProfile(userId)
+            val row = fillFromGoogle(userId, remote.fetchProfile(userId))
             val path = row?.avatarPath
             val jpeg =
                 if (path != null && AvatarPath.belongsTo(userId, path)) {
@@ -62,6 +67,85 @@ class ProfileRepositoryImpl
             if (jpeg.isEmpty() || jpeg.size > ProfilePhoto.MAX_BYTES) throw ProfilePhotoException()
             val userId = requireUserId()
             val existing = remote.fetchProfile(userId)
+            storeAvatar(userId, existing, jpeg)
+        }
+
+        /**
+         * Copia só o campo que ainda está vazio. A releitura imediatamente antes de gravar evita
+         * trocar um nome ou uma foto que a pessoa salvou enquanto a foto do Google baixava.
+         */
+        private suspend fun fillFromGoogle(
+            userId: String,
+            row: RemoteProfile?,
+        ): RemoteProfile? {
+            val google = auth.googleAccountProfile() ?: return row
+            var current = row
+            val name = googleName(google.displayName)
+            if (current?.displayName.isNullOrBlank() && name != null) {
+                current = writeNameIfMissing(userId, name) ?: current
+            }
+            val picture = google.pictureUrl?.let(GoogleProfileClaims::pictureUrl)
+            if (current?.avatarPath.isNullOrBlank() && picture != null) {
+                current = writeAvatarIfMissing(userId, picture) ?: current
+            }
+            return current
+        }
+
+        private suspend fun writeNameIfMissing(
+            userId: String,
+            name: String,
+        ): RemoteProfile? =
+            try {
+                val latest = remote.fetchProfile(userId)
+                if (!latest?.displayName.isNullOrBlank()) {
+                    latest
+                } else if (latest == null) {
+                    val created = RemoteProfile(id = userId, displayName = name, avatarPath = null)
+                    remote.insertProfile(created)
+                    created
+                } else {
+                    remote.updateProfileDisplayName(userId, name)
+                    latest.copy(displayName = name)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+
+        private suspend fun writeAvatarIfMissing(
+            userId: String,
+            pictureUrl: String,
+        ): RemoteProfile? {
+            val jpeg =
+                try {
+                    googleAvatars.fetchJpeg(pictureUrl)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+            if (jpeg == null || jpeg.isEmpty() || jpeg.size > ProfilePhoto.MAX_BYTES) return null
+            return try {
+                val latest = remote.fetchProfile(userId)
+                if (!latest?.avatarPath.isNullOrBlank()) {
+                    latest
+                } else {
+                    val path = storeAvatar(userId, latest, jpeg)
+                    RemoteProfile(id = userId, displayName = latest?.displayName, avatarPath = path)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+        private suspend fun storeAvatar(
+            userId: String,
+            existing: RemoteProfile?,
+            jpeg: ByteArray,
+        ): String {
             val path = AvatarPath.create(userId, "${UUID.randomUUID()}.jpg")
             storage.upload(
                 bucket = ProfilePhoto.BUCKET,
@@ -86,6 +170,12 @@ class ProfileRepositoryImpl
             if (previous != null && previous != path && AvatarPath.belongsTo(userId, previous)) {
                 deleteQuietly(previous)
             }
+            return path
+        }
+
+        private fun googleName(raw: String?): String? {
+            val name = raw?.let(ProfileName::normalize) ?: return null
+            return name.takeIf { ProfileName.validate(name) == null }
         }
 
         private suspend fun downloadAvatar(path: String): ByteArray? =

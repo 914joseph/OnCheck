@@ -2,6 +2,7 @@ package com.oncheck.app.di
 
 import com.oncheck.app.BuildConfig
 import com.oncheck.app.data.remote.CredentialManagerGoogleIdTokenRequester
+import com.oncheck.app.data.remote.GoogleAvatarFetcherImpl
 import com.oncheck.app.data.remote.GoogleIdTokenRequester
 import com.oncheck.app.data.remote.GoogleWebClientId
 import com.oncheck.app.data.remote.SessionManagerImpl
@@ -12,6 +13,7 @@ import com.oncheck.app.data.remote.SupabaseStorageDataSource
 import com.oncheck.app.domain.remote.RemoteAuthDataSource
 import com.oncheck.app.domain.remote.RemoteDataSource
 import com.oncheck.app.domain.remote.RemoteStorageDataSource
+import com.oncheck.app.domain.repository.GoogleAvatarFetcher
 import com.oncheck.app.domain.repository.SessionManager
 import dagger.Binds
 import dagger.Module
@@ -43,6 +45,9 @@ abstract class RemoteModule {
     abstract fun bindGoogleIdTokenRequester(
         implementation: CredentialManagerGoogleIdTokenRequester,
     ): GoogleIdTokenRequester
+
+    @Binds
+    abstract fun bindGoogleAvatarFetcher(implementation: GoogleAvatarFetcherImpl): GoogleAvatarFetcher
 
     companion object {
         /** A chave é a publicável do projeto (pública por desenho); nunca a `service_role`. */

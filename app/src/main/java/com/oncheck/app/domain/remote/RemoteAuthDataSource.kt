@@ -1,6 +1,7 @@
 package com.oncheck.app.domain.remote
 
 import com.oncheck.app.domain.model.AuthProvider
+import com.oncheck.app.domain.model.GoogleAccountProfile
 import kotlinx.coroutines.flow.Flow
 
 data class RemoteUser(
@@ -30,6 +31,13 @@ interface RemoteAuthDataSource {
     val status: Flow<RemoteAuthStatus>
 
     fun currentUser(): RemoteUser?
+
+    /**
+     * Nome e foto públicos da identidade Google já vinculada à sessão.
+     * `null` quando a conta não tem Google. Campos internos nulos quando o Google não os tem.
+     * Não chama a rede: lê o usuário que a sessão já carregou.
+     */
+    fun googleAccountProfile(): GoogleAccountProfile?
 
     suspend fun signInWithEmail(
         email: String,
