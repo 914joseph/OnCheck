@@ -323,7 +323,8 @@ class ProfileViewModel
                         GoogleCredentialResult.Cancelled -> Unit
                         is GoogleCredentialResult.Token -> {
                             authRepository.linkGoogle(result.idToken, result.rawNonce)
-                            operation.update { it.copy(messageRes = R.string.profile_message_google_linked) }
+                            // O vínculo não troca o userId, então a leitura inicial não roda de novo.
+                            reloadAfterGoogleLink(session.userId)
                         }
                     }
                 } catch (e: CancellationException) {
@@ -380,6 +381,44 @@ class ProfileViewModel
 
         fun dismissMessage() {
             operation.update { it.copy(messageRes = null) }
+        }
+
+        /**
+         * Publica o perfil já com o que o Google preencheu, sem passar de novo por "Carregando perfil…".
+         * Se a leitura falhar e ainda não havia perfil pronto, a falha fica na tela e o vínculo permanece.
+         */
+        private suspend fun reloadAfterGoogleLink(userId: String) {
+            val generation = ++loadGeneration
+            loadJob?.cancel()
+            var loadError: Exception? = null
+            val profile =
+                try {
+                    profileRepository.load()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    loadError = e
+                    null
+                }
+            val error = loadError
+            operation.update { current ->
+                if (generation != loadGeneration || current.ownerId != userId) {
+                    current
+                } else {
+                    val details =
+                        when {
+                            profile != null -> ProfileDetails.Ready(profile.displayName, profile.avatarJpeg)
+                            current.details is ProfileDetails.Ready -> current.details
+                            error != null -> ProfileDetails.Failed(error.toAccountMessageRes())
+                            else -> current.details
+                        }
+                    current.copy(
+                        details = details,
+                        messageRes = R.string.profile_message_google_linked,
+                        errorRes = null,
+                    )
+                }
+            }
         }
 
         /**

@@ -454,6 +454,28 @@ class ProfileViewModelTest {
         }
 
     @Test
+    fun `linking google reloads the profile already on screen`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            profiles.current = UserProfile(displayName = null, avatarJpeg = null)
+            val viewModel = newViewModel()
+            runCurrent()
+            assertNull((viewModel.uiState.value.details as ProfileDetails.Ready).displayName)
+
+            profiles.current = UserProfile(displayName = "Ana Google", avatarJpeg = byteArrayOf(4, 5))
+            google.next = GoogleCredentialResult.Token(idToken = "google-token", rawNonce = "nonce-raw")
+            viewModel.linkGoogle()
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            val ready = state.details as ProfileDetails.Ready
+            assertEquals("Ana Google", ready.displayName)
+            assertArrayEquals(byteArrayOf(4, 5), ready.avatarJpeg)
+            assertEquals(R.string.profile_message_google_linked, state.messageRes)
+            assertFalse(state.isSubmitting)
+        }
+
+    @Test
     fun `a wrong password does not unlink google and the right one does`() =
         runTest(dispatcher) {
             auth.addGoogleAccount(

@@ -1,6 +1,7 @@
 package com.oncheck.app.data.remote
 
 import com.oncheck.app.domain.model.AuthProvider
+import com.oncheck.app.domain.model.GoogleAccountProfile
 import com.oncheck.app.domain.model.RecoveryLinkParser
 import com.oncheck.app.domain.remote.RemoteAuthDataSource
 import com.oncheck.app.domain.remote.RemoteAuthStatus
@@ -62,6 +63,17 @@ class SupabaseAuthDataSource
             }.distinctUntilChanged()
 
         override fun currentUser(): RemoteUser? = auth.currentUserOrNull()?.toRemoteUser()
+
+        override fun googleAccountProfile(): GoogleAccountProfile? {
+            val identity =
+                auth
+                    .currentUserOrNull()
+                    ?.identities
+                    .orEmpty()
+                    .firstOrNull { it.provider == GOOGLE_PROVIDER }
+                    ?: return null
+            return identity.identityData.toGoogleAccountProfile()
+        }
 
         override suspend fun signInWithEmail(
             email: String,
