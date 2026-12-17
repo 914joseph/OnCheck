@@ -15,6 +15,7 @@ import com.oncheck.app.data.remote.SessionManagerImpl
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.SyncPhase
 import com.oncheck.app.domain.model.SyncWinner
+import com.oncheck.app.domain.model.TrashRetention
 import com.oncheck.app.domain.remote.RemoteCategory
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
@@ -35,6 +36,7 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class SyncRepositoryImplTest {
@@ -43,6 +45,7 @@ class SyncRepositoryImplTest {
     private lateinit var remote: FakeRemoteDataSource
     private lateinit var auth: FakeRemoteAuthDataSource
     private lateinit var repository: SyncRepositoryImpl
+    private lateinit var expenses: ExpenseRepositoryImpl
 
     @Before
     fun setUp() {
@@ -57,15 +60,25 @@ class SyncRepositoryImplTest {
         preferences.clear()
         remote = FakeRemoteDataSource(visibleOwnerId = USER_ID)
         auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa", id = USER_ID) }
+        val photos = ReceiptPhotoStore(context)
+        expenses =
+            ExpenseRepositoryImpl(
+                database,
+                database.expenseDao(),
+                database.categoryDao(),
+                database.expenseItemDao(),
+            )
         repository =
             SyncRepositoryImpl(
                 remote = remote,
                 sessionManager = SessionManagerImpl(auth, FakeGuestModeStore(chosen = true)),
                 database = database,
                 expenseDao = database.expenseDao(),
+                expenseItemDao = database.expenseItemDao(),
                 categoryDao = database.categoryDao(),
                 preferences = preferences,
-                receiptPhotoStore = ReceiptPhotoStore(context),
+                receiptPhotoStore = photos,
+                expenseRepository = expenses,
             )
     }
 
@@ -317,7 +330,7 @@ class SyncRepositoryImplTest {
         runBlocking {
             signIn()
             remote.seed(
-                remoteExpense("e1", updatedAt = "2026-12-01T00:00:00Z").copy(deletedAt = "2026-12-02T00:00:00Z"),
+                remoteExpense("e1", updatedAt = "2026-12-01T00:00:00Z").copy(deletedAt = "2099-12-02T00:00:00Z"),
             )
 
             repository.syncNow()
@@ -418,6 +431,216 @@ class SyncRepositoryImplTest {
             assertNull(after.failure)
         }
 
+    @Test
+    fun `a confirmed permanent delete is removed locally and does not come back`() =
+        runBlocking {
+            signIn()
+            val photo = File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "owned.jpg")
+            photo.writeText("foto")
+            database.expenseDao().insert(
+                localExpense("e1", synced = true).copy(
+                    ownerId = USER_ID,
+                    deletedAt = 50L,
+                    receiptPhotoPath = photo.path,
+                ),
+            )
+            database.expenseItemDao().insertAll(listOf(item("i1", "e1")))
+            expenses.purgeExpenses(listOf("e1"), scheduleSync = false)
+            assertTrue(photo.exists())
+
+            repository.syncNow()
+
+            assertNull(database.expenseDao().findById("e1"))
+            assertTrue(database.expenseItemDao().findByExpense("e1").isEmpty())
+            assertFalse(photo.exists())
+            assertNotNull(remote.expenses.single().purgedAt)
+            assertTrue(expenses.observeTrashed().first().isEmpty())
+
+            preferences.setExpenseCursor(null)
+            repository.syncNow()
+
+            assertNull(database.expenseDao().findById("e1"))
+            assertTrue(
+                database
+                    .expenseDao()
+                    .observeAll()
+                    .first()
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `an offline permanent delete stays pending and a full pull does not resurrect it`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(
+                localExpense("e1", synced = true).copy(ownerId = USER_ID, deletedAt = 50L),
+            )
+            expenses.purgeExpenses(listOf("e1"), scheduleSync = false)
+            remote.offline = true
+
+            assertFailsWith(RemoteError.NETWORK) { repository.syncNow() }
+
+            val kept = checkNotNull(database.expenseDao().findById("e1"))
+            assertNotNull(kept.purgedAt)
+            assertEquals(SyncStatus.PENDING, kept.syncStatus)
+            assertNotNull(kept.deletedAt)
+            assertTrue(
+                database
+                    .expenseDao()
+                    .observeAll()
+                    .first()
+                    .isEmpty(),
+            )
+            assertTrue(remote.expenses.isEmpty())
+
+            remote.offline = false
+            repository.syncNow()
+            preferences.setExpenseCursor(null)
+            repository.syncNow()
+
+            assertNull(database.expenseDao().findById("e1"))
+            assertNotNull(remote.expenses.single().purgedAt)
+            assertTrue(
+                database
+                    .expenseDao()
+                    .observeAll()
+                    .first()
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `a remote purge removes the local expense even when the local edit is newer`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(
+                localExpense("e1", merchant = "Editado", updatedAt = 2_000_000_000_000L).copy(
+                    ownerId = USER_ID,
+                    syncStatus = SyncStatus.PENDING,
+                ),
+            )
+            remote.seed(
+                remoteExpense(
+                    "e1",
+                    merchant = "Remoto",
+                    updatedAt = "2026-06-01T00:00:00Z",
+                    deletedAt = "2026-06-01T00:00:00Z",
+                    purgedAt = "2026-06-01T00:00:00Z",
+                ),
+            )
+
+            repository.syncNow()
+
+            assertNull(database.expenseDao().findById("e1"))
+            assertEquals("Remoto", remote.expenses.single().merchantName)
+            assertNotNull(remote.expenses.single().purgedAt)
+            assertTrue(
+                database
+                    .expenseDao()
+                    .observeAll()
+                    .first()
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `a local purge wins over a newer remote edit and survives a later restore attempt`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(
+                localExpense("e1", synced = true).copy(ownerId = USER_ID, deletedAt = 50L),
+            )
+            remote.seed(remoteExpense("e1", merchant = "Viva", updatedAt = "2030-01-01T00:00:00Z"))
+            expenses.purgeExpenses(listOf("e1"), scheduleSync = false)
+
+            repository.syncNow()
+
+            assertNull(database.expenseDao().findById("e1"))
+            assertNotNull(remote.expenses.single().purgedAt)
+            remote.upsertExpenses(
+                listOf(
+                    remote.expenses.single().let { row ->
+                        com.oncheck.app.domain.remote.RemoteExpenseWrite(
+                            id = row.id,
+                            ownerId = row.ownerId,
+                            merchantName = "Restaurada",
+                            amountCents = row.amountCents,
+                            date = row.date,
+                            categoryId = row.categoryId,
+                            source = row.source,
+                            deletedAt = null,
+                            purgedAt = null,
+                        )
+                    },
+                ),
+            )
+            preferences.setExpenseCursor(null)
+            repository.syncNow()
+
+            assertNull(database.expenseDao().findById("e1"))
+            assertNotNull(remote.expenses.single().purgedAt)
+            assertTrue(
+                database
+                    .expenseDao()
+                    .observeAll()
+                    .first()
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `a purge response without purged_at keeps the local row pending`() =
+        runBlocking {
+            signIn()
+            database.expenseDao().insert(
+                localExpense("e1", synced = true).copy(ownerId = USER_ID, deletedAt = 50L),
+            )
+            expenses.purgeExpenses(listOf("e1"), scheduleSync = false)
+            remote.stripPurgedAt = true
+
+            repository.syncNow()
+
+            val kept = checkNotNull(database.expenseDao().findById("e1"))
+            assertNotNull(kept.purgedAt)
+            assertEquals(SyncStatus.PENDING, kept.syncStatus)
+            assertNull(remote.expenses.single().purgedAt)
+
+            remote.stripPurgedAt = false
+            repository.syncNow()
+
+            assertNull(database.expenseDao().findById("e1"))
+            assertNotNull(remote.expenses.single().purgedAt)
+        }
+
+    @Test
+    fun `sync purges expenses deleted at least 30 days ago and leaves the newer ones`() =
+        runBlocking {
+            signIn()
+            val now = System.currentTimeMillis()
+            database.expenseDao().insert(
+                localExpense("old", synced = true).copy(
+                    ownerId = USER_ID,
+                    deletedAt = now - TrashRetention.MILLIS,
+                ),
+            )
+            database.expenseDao().insert(
+                localExpense("fresh", synced = true).copy(ownerId = USER_ID, deletedAt = now),
+            )
+            database.expenseDao().insert(
+                localExpense("guest-old").copy(deletedAt = now - TrashRetention.MILLIS),
+            )
+
+            repository.syncNow()
+
+            assertNull(database.expenseDao().findById("old"))
+            assertNull(database.expenseDao().findById("guest-old"))
+            assertNotNull(database.expenseDao().findById("fresh")?.deletedAt)
+            assertNull(database.expenseDao().findById("fresh")?.purgedAt)
+            assertNotNull(remote.expenses.single { it.id == "old" }.purgedAt)
+            assertTrue(remote.expenses.none { it.id == "guest-old" })
+        }
+
     private suspend fun signIn() = auth.signInWithEmail("a@example.test", "senha-boa")
 
     private fun item(
@@ -453,6 +676,8 @@ class SyncRepositoryImplTest {
         id: String,
         merchant: String = "Padaria",
         updatedAt: String,
+        deletedAt: String? = null,
+        purgedAt: String? = null,
     ) = RemoteExpense(
         id = id,
         ownerId = USER_ID,
@@ -462,6 +687,8 @@ class SyncRepositoryImplTest {
         categoryId = ExpenseCategory.ALIMENTACAO.id,
         createdAt = "2026-12-01T12:00:00Z",
         updatedAt = updatedAt,
+        deletedAt = deletedAt,
+        purgedAt = purgedAt,
     )
 
     private suspend fun assertFailsWith(

@@ -101,8 +101,18 @@ class ExpenseSyncMappingTest {
         val json = Json.encodeToString(expenseEntity(ownerId = null).toRemoteWrite("user-1"))
 
         assertTrue(json.contains("\"deleted_at\":null"))
+        assertTrue(json.contains("\"purged_at\":null"))
         assertTrue(json.contains("\"receipt_photo_path\":null"))
         assertTrue(json.contains("\"notes\":null"))
+    }
+
+    @Test
+    fun `a purged expense sends the purge timestamp`() {
+        val purgedAt = 1_700_000_000_000L
+
+        val remote = expenseEntity(ownerId = "user-1").copy(purgedAt = purgedAt).toRemoteWrite("user-1")
+
+        assertEquals(formatSyncTimestamp(purgedAt), remote.purgedAt)
     }
 
     private fun expenseEntity(

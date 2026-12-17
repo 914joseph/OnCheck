@@ -5,6 +5,8 @@ import com.oncheck.app.data.local.AppDatabase
 import com.oncheck.app.data.local.CategoryDao
 import com.oncheck.app.data.local.CategoryEntity
 import com.oncheck.app.data.local.ExpenseDao
+import com.oncheck.app.data.local.ExpenseEntity
+import com.oncheck.app.data.local.ExpenseItemDao
 import com.oncheck.app.data.local.ReceiptPhotoStore
 import com.oncheck.app.data.local.SyncPreferences
 import com.oncheck.app.data.local.SyncStatus
@@ -25,6 +27,7 @@ import com.oncheck.app.domain.remote.RemoteDataSource
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteExpense
+import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.domain.repository.SyncMode
 import com.oncheck.app.domain.repository.SyncRepository
@@ -36,6 +39,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 
 class SyncRepositoryImpl
@@ -45,9 +49,11 @@ class SyncRepositoryImpl
         private val sessionManager: SessionManager,
         private val database: AppDatabase,
         private val expenseDao: ExpenseDao,
+        private val expenseItemDao: ExpenseItemDao,
         private val categoryDao: CategoryDao,
         private val preferences: SyncPreferences,
         private val receiptPhotoStore: ReceiptPhotoStore,
+        private val expenseRepository: ExpenseRepository,
     ) : SyncRepository {
         private val mutex = Mutex()
         private val runState = MutableStateFlow<RunState>(RunState.Idle)
@@ -130,6 +136,7 @@ class SyncRepositoryImpl
             val userId =
                 sessionManager.currentUserId()
                     ?: throw IllegalStateException("Entre na sua conta para sincronizar.")
+            expenseRepository.purgeExpired(scheduleSync = false)
             val previouslySynced = preferences.syncedCategoryIds()
             val deletedLocally = previouslySynced - categoryDao.getAll().map { it.id }.toSet()
             val conflicts = mutableListOf<SyncConflict>()
@@ -152,33 +159,41 @@ class SyncRepositoryImpl
         private suspend fun pullExpenses(conflicts: MutableList<SyncConflict>) {
             val cursor = preferences.expenseCursor()
             val remoteRows = remote.fetchExpenses(cursor)
+            val discarded = mutableListOf<DiscardedReceipt>()
             database.withTransaction {
-                remoteRows.forEach { row -> conflicts.addAll(applyRemoteExpense(row)) }
+                remoteRows.forEach { row ->
+                    val applied = applyRemoteExpense(row)
+                    conflicts.addAll(applied.conflicts)
+                    applied.discarded?.let { discarded += it }
+                }
             }
+            discarded.forEach { receipt -> deleteReceiptFiles(receipt.id, receipt.path) }
             preferences.setExpenseCursor(laterCursor(cursor, remoteRows.map { it.updatedAt }))
         }
 
-        private suspend fun applyRemoteExpense(row: RemoteExpense): List<SyncConflict> {
+        private suspend fun applyRemoteExpense(row: RemoteExpense): RemoteApply {
             val remoteUpdatedAt = parseSyncTimestamp(row.updatedAt)
             val local = expenseDao.findById(row.id)
+            if (row.purgedAt != null) {
+                if (local != null) discardPurgedRow(local.id)
+                return RemoteApply(
+                    conflicts = listOfNotNull(local?.toConflict(remoteUpdatedAt, SyncWinner.REMOTE)),
+                    discarded = local?.let { DiscardedReceipt(it.id, it.receiptPhotoPath) },
+                )
+            }
+            if (local?.purgedAt != null) {
+                if (local.syncStatus == SyncStatus.SYNCED) {
+                    expenseDao.update(local.copy(syncStatus = SyncStatus.PENDING))
+                }
+                return RemoteApply(conflicts = listOfNotNull(local.toConflict(remoteUpdatedAt, SyncWinner.LOCAL)))
+            }
             if (local == null) {
                 expenseDao.insert(row.toEntity())
-                return emptyList()
+                return RemoteApply()
             }
-            val conflict =
-                if (local.syncStatus != SyncStatus.SYNCED && remoteUpdatedAt != local.updatedAt) {
-                    SyncConflict(
-                        entity = ENTITY_EXPENSE,
-                        id = local.id,
-                        localUpdatedAt = local.updatedAt,
-                        remoteUpdatedAt = remoteUpdatedAt,
-                        winner = if (remoteUpdatedAt > local.updatedAt) SyncWinner.REMOTE else SyncWinner.LOCAL,
-                    )
-                } else {
-                    null
-                }
+            val conflict = local.toConflict(remoteUpdatedAt, winner = null)
             if (remoteUpdatedAt > local.updatedAt) expenseDao.update(row.mergeInto(local))
-            return listOfNotNull(conflict)
+            return RemoteApply(conflicts = listOfNotNull(conflict))
         }
 
         private suspend fun pullCategories(deletedLocally: Set<String>) {
@@ -236,13 +251,52 @@ class SyncRepositoryImpl
             val pending = expenseDao.getPendingForSync().filter { shouldPush(it.ownerId, userId, mode) }
             if (pending.isEmpty()) return
             val returned = remote.upsertExpenses(pending.map { it.toRemoteWrite(userId) }).associateBy { it.id }
-            pending.forEach { expense ->
-                val serverUpdatedAt =
-                    returned[expense.id]?.updatedAt?.let { raw ->
-                        runCatching { parseSyncTimestamp(raw) }.getOrNull()
-                    } ?: expense.updatedAt
-                expenseDao.markSynced(expense.id, userId, serverUpdatedAt)
+            val discarded = mutableListOf<DiscardedReceipt>()
+            database.withTransaction {
+                pending.forEach { expense ->
+                    val returnedRow = returned[expense.id]
+                    if (expense.purgedAt != null) {
+                        if (returnedRow?.purgedAt != null) {
+                            discardPurgedRow(expense.id)
+                            discarded += DiscardedReceipt(expense.id, expense.receiptPhotoPath)
+                        }
+                        return@forEach
+                    }
+                    val serverUpdatedAt =
+                        returnedRow?.updatedAt?.let { raw ->
+                            runCatching { parseSyncTimestamp(raw) }.getOrNull()
+                        } ?: expense.updatedAt
+                    expenseDao.markSynced(expense.id, userId, serverUpdatedAt)
+                }
             }
+            discarded.forEach { receipt -> deleteReceiptFiles(receipt.id, receipt.path) }
+        }
+
+        private suspend fun discardPurgedRow(id: String) {
+            expenseItemDao.deleteByExpense(id)
+            expenseDao.deleteById(id)
+        }
+
+        private fun deleteReceiptFiles(
+            id: String,
+            path: String?,
+        ) {
+            receiptPhotoStore.delete(id)
+            if (!path.isNullOrBlank()) File(path).delete()
+        }
+
+        private fun ExpenseEntity.toConflict(
+            remoteUpdatedAt: Long,
+            winner: SyncWinner?,
+        ): SyncConflict? {
+            if (syncStatus == SyncStatus.SYNCED || remoteUpdatedAt == updatedAt) return null
+            return SyncConflict(
+                entity = ENTITY_EXPENSE,
+                id = id,
+                localUpdatedAt = updatedAt,
+                remoteUpdatedAt = remoteUpdatedAt,
+                winner = winner ?: if (remoteUpdatedAt > updatedAt) SyncWinner.REMOTE else SyncWinner.LOCAL,
+            )
         }
 
         private fun shouldPush(
@@ -261,6 +315,16 @@ class SyncRepositoryImpl
                 is IllegalStateException -> RemoteError.NOT_AUTHENTICATED
                 else -> RemoteError.UNKNOWN
             }
+
+        private data class RemoteApply(
+            val conflicts: List<SyncConflict> = emptyList(),
+            val discarded: DiscardedReceipt? = null,
+        )
+
+        private data class DiscardedReceipt(
+            val id: String,
+            val path: String?,
+        )
 
         private sealed interface RunState {
             data object Idle : RunState

@@ -43,6 +43,7 @@ data class RemoteExpense(
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String,
     @SerialName("deleted_at") val deletedAt: String? = null,
+    @SerialName("purged_at") val purgedAt: String? = null,
 )
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -61,5 +62,6 @@ data class RemoteExpenseWrite(
     @SerialName("location_latitude") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val locationLatitude: Double? = null,
     @SerialName("location_longitude") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val locationLongitude: Double? = null,
     @SerialName("deleted_at") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val deletedAt: String? = null,
+    @SerialName("purged_at") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val purgedAt: String? = null,
     @SerialName("sync_status") val syncStatus: String = "SYNCED",
 )
