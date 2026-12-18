@@ -23,8 +23,11 @@ import com.oncheck.app.data.notification.AndroidSystemNotifier
 import com.oncheck.app.data.repository.AccountRepositoryImpl
 import com.oncheck.app.data.repository.AuthRepositoryImpl
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
+import com.oncheck.app.data.repository.FamilyInviteRepositoryImpl
+import com.oncheck.app.data.repository.FamilyRepositoryImpl
 import com.oncheck.app.data.repository.NotificationRepositoryImpl
 import com.oncheck.app.data.repository.ProfileRepositoryImpl
+import com.oncheck.app.data.repository.SharedExpenseRepositoryImpl
 import com.oncheck.app.data.repository.SyncRepositoryImpl
 import com.oncheck.app.data.sync.SyncCoordinator
 import com.oncheck.app.data.sync.SyncScheduler
@@ -34,11 +37,14 @@ import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.AvatarEncoder
 import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.domain.repository.FamilyInviteRepository
+import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.domain.repository.GuestModeStore
 import com.oncheck.app.domain.repository.NotificationPermission
 import com.oncheck.app.domain.repository.NotificationRepository
 import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.domain.repository.ReminderPreferences
+import com.oncheck.app.domain.repository.SharedExpenseRepository
 import com.oncheck.app.domain.repository.SyncRepository
 import com.oncheck.app.domain.repository.SyncTrigger
 import com.oncheck.app.domain.repository.SystemNotifier
@@ -107,6 +113,18 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindAvatarEncoder(implementation: AvatarEncoderImpl): AvatarEncoder
+
+    @Binds
+    @Singleton
+    abstract fun bindFamilyRepository(implementation: FamilyRepositoryImpl): FamilyRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFamilyInviteRepository(implementation: FamilyInviteRepositoryImpl): FamilyInviteRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSharedExpenseRepository(implementation: SharedExpenseRepositoryImpl): SharedExpenseRepository
 }
 
 @Module

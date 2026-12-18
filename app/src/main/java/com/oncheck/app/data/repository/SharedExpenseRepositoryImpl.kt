@@ -1,0 +1,261 @@
+package com.oncheck.app.data.repository
+
+import androidx.room.withTransaction
+import com.oncheck.app.data.local.AppDatabase
+import com.oncheck.app.data.local.FamilyDao
+import com.oncheck.app.data.local.FamilyMemberDao
+import com.oncheck.app.data.local.PaymentDao
+import com.oncheck.app.data.local.PaymentEntity
+import com.oncheck.app.data.local.ShareDao
+import com.oncheck.app.data.local.ShareEntity
+import com.oncheck.app.data.local.SharedExpenseCycleDao
+import com.oncheck.app.data.local.SharedExpenseCycleEntity
+import com.oncheck.app.data.local.SharedExpenseDao
+import com.oncheck.app.data.local.SharedExpenseEntity
+import com.oncheck.app.data.local.SyncStatus
+import com.oncheck.app.domain.model.CycleRules
+import com.oncheck.app.domain.model.FamilyRules
+import com.oncheck.app.domain.model.Payment
+import com.oncheck.app.domain.model.RegistrationMode
+import com.oncheck.app.domain.model.Share
+import com.oncheck.app.domain.model.SharedExpense
+import com.oncheck.app.domain.model.SharedExpenseCycle
+import com.oncheck.app.domain.repository.SharedExpenseRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+
+class SharedExpenseRepositoryImpl
+    @Inject
+    constructor(
+        private val database: AppDatabase,
+        private val expenseDao: SharedExpenseDao,
+        private val cycleDao: SharedExpenseCycleDao,
+        private val shareDao: ShareDao,
+        private val paymentDao: PaymentDao,
+        private val memberDao: FamilyMemberDao,
+        private val familyDao: FamilyDao,
+    ) : SharedExpenseRepository {
+        override fun observeExpenses(familyId: String): Flow<List<SharedExpense>> =
+            expenseDao.observeByFamily(familyId).map { expenses -> expenses.map(SharedExpenseEntity::toDomain) }
+
+        override fun observeExpense(id: String): Flow<SharedExpense?> =
+            expenseDao.observeById(id).map { expense -> expense?.toDomain() }
+
+        override suspend fun saveExpense(
+            expense: SharedExpense,
+            now: Long,
+        ) {
+            val stored = expense.validated()
+            requireFamily(stored.familyId)
+            expenseDao.insert(SharedExpenseEntity.fromDomain(stored, now))
+        }
+
+        override suspend fun updateExpense(
+            expense: SharedExpense,
+            now: Long,
+        ) {
+            val stored = expense.validated()
+            requireFamily(stored.familyId)
+            val existing = requireExpense(stored.id)
+            require(existing.familyId == stored.familyId && existing.createdBy == stored.createdBy) {
+                "Despesa não encontrada."
+            }
+            expenseDao.update(
+                existing.copy(
+                    title = stored.title,
+                    amountCents = stored.amountCents,
+                    recurrence = stored.recurrence,
+                    dueDay = stored.dueDay,
+                    registrationMode = stored.registrationMode,
+                    recordingPermission = stored.recordingPermission,
+                    splitMethod = stored.splitMethod,
+                    updatedAt = now,
+                    syncStatus = SyncStatus.PENDING,
+                ),
+            )
+        }
+
+        override suspend fun deleteExpense(
+            id: String,
+            now: Long,
+        ) {
+            expenseDao.markDeleted(id, now)
+        }
+
+        override fun observeCycles(expenseId: String): Flow<List<SharedExpenseCycle>> =
+            cycleDao.observeByExpense(expenseId).map { cycles -> cycles.map(SharedExpenseCycleEntity::toDomain) }
+
+        override suspend fun saveCycle(
+            cycle: SharedExpenseCycle,
+            now: Long,
+        ) {
+            val stored = cycle.validated()
+            requireExpense(stored.sharedExpenseId)
+            val duplicate =
+                cycleDao.findByCompetence(
+                    stored.sharedExpenseId,
+                    stored.competenceYear,
+                    stored.competenceMonth,
+                )
+            require(duplicate == null || duplicate.id == stored.id) { "Informe a competência." }
+            cycleDao.insert(SharedExpenseCycleEntity.fromDomain(stored, now))
+        }
+
+        override suspend fun updateCycle(
+            cycle: SharedExpenseCycle,
+            now: Long,
+        ) {
+            val stored = cycle.validated()
+            val existing = cycleDao.findById(stored.id)
+            require(existing != null && existing.deletedAt == null) { "Ciclo não encontrado." }
+            require(existing.sharedExpenseId == stored.sharedExpenseId) { "Ciclo não encontrado." }
+            val duplicate =
+                cycleDao.findByCompetence(
+                    stored.sharedExpenseId,
+                    stored.competenceYear,
+                    stored.competenceMonth,
+                )
+            require(duplicate == null || duplicate.id == stored.id) { "Informe a competência." }
+            cycleDao.update(
+                existing.copy(
+                    competenceYear = stored.competenceYear,
+                    competenceMonth = stored.competenceMonth,
+                    dueAt = stored.dueAt,
+                    status = stored.status,
+                    updatedAt = now,
+                    syncStatus = SyncStatus.PENDING,
+                ),
+            )
+        }
+
+        override fun observeShares(cycleId: String): Flow<List<Share>> =
+            shareDao.observeByCycle(cycleId).map { shares -> shares.map(ShareEntity::toDomain) }
+
+        override suspend fun replaceShares(
+            cycleId: String,
+            shares: List<Share>,
+            now: Long,
+        ) {
+            val cycle = cycleDao.findById(cycleId)
+            require(cycle != null && cycle.deletedAt == null) { "Ciclo não encontrado." }
+            val expense = requireExpense(cycle.sharedExpenseId)
+            require(shares.all { it.cycleId == cycleId }) { "A cota não pertence ao ciclo." }
+            require(shares.map(Share::memberId).distinct().size == shares.size) {
+                "Participante repetido na divisão."
+            }
+            require(shares.all { it.amountCents >= 0 }) { "O valor não pode ser negativo." }
+            shares.forEach { share -> requireMember(share.memberId, expense.familyId) }
+            if (shares.isNotEmpty()) {
+                when (expense.registrationMode) {
+                    RegistrationMode.ONE_PAYS_FOR_ALL ->
+                        require(shares.sumOf(Share::amountCents) == expense.amountCents) {
+                            "A soma das cotas deve ser igual ao total."
+                        }
+                    RegistrationMode.EACH_PAYS_OWN ->
+                        require(shares.all { it.amountCents == expense.amountCents }) {
+                            "Cada cota deve ter o valor definido por pessoa."
+                        }
+                }
+            }
+            database.withTransaction {
+                val current = shareDao.findByCycle(cycleId).associateBy { it.memberId }
+                val incoming = shares.map(Share::memberId).toSet()
+                current.values
+                    .filter { it.deletedAt == null && it.memberId !in incoming }
+                    .forEach { shareDao.markDeleted(it.id, now) }
+                shares.forEach { share ->
+                    val existing = current[share.memberId]
+                    if (existing == null) {
+                        shareDao.insert(ShareEntity.fromDomain(share, now))
+                    } else {
+                        shareDao.update(
+                            existing.copy(
+                                amountCents = share.amountCents,
+                                status = share.status,
+                                deletedAt = null,
+                                updatedAt = now,
+                                syncStatus = SyncStatus.PENDING,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+        override fun observePayments(cycleId: String): Flow<List<Payment>> =
+            paymentDao.observeByCycle(cycleId).map { payments -> payments.map(PaymentEntity::toDomain) }
+
+        override suspend fun savePayment(
+            payment: Payment,
+            now: Long,
+        ) {
+            val stored = payment.validated()
+            val cycle = cycleDao.findById(stored.cycleId)
+            require(cycle != null && cycle.deletedAt == null) { "Ciclo não encontrado." }
+            val expense = requireExpense(cycle.sharedExpenseId)
+            requireMember(stored.memberId, expense.familyId)
+            paymentDao.insert(PaymentEntity.fromDomain(stored, now))
+        }
+
+        override suspend fun updatePayment(
+            payment: Payment,
+            now: Long,
+        ) {
+            val stored = payment.validated()
+            val existing = paymentDao.findById(stored.id)
+            require(existing != null && existing.deletedAt == null) { "Ciclo não encontrado." }
+            require(existing.cycleId == stored.cycleId && existing.memberId == stored.memberId) {
+                "Ciclo não encontrado."
+            }
+            paymentDao.update(
+                existing.copy(
+                    amountCents = stored.amountCents,
+                    paidAt = stored.paidAt,
+                    receiptPhotoPath = stored.receiptPhotoPath,
+                    updatedAt = now,
+                    syncStatus = SyncStatus.PENDING,
+                ),
+            )
+        }
+
+        private suspend fun requireFamily(id: String) {
+            val family = familyDao.findById(id)
+            require(family != null && family.deletedAt == null) { "Família não encontrada." }
+        }
+
+        private suspend fun requireExpense(id: String): SharedExpenseEntity {
+            val expense = expenseDao.findById(id)
+            require(expense != null && expense.deletedAt == null) { "Despesa não encontrada." }
+            return expense
+        }
+
+        private suspend fun requireMember(
+            memberId: String,
+            familyId: String,
+        ) {
+            val member = memberDao.findById(memberId)
+            require(member != null && member.deletedAt == null && member.familyId == familyId) {
+                "Membro não encontrado."
+            }
+        }
+    }
+
+private fun SharedExpense.validated(): SharedExpense {
+    require(createdBy.isNotBlank()) { "Informe o criador da família." }
+    require(amountCents >= 0) { "O valor não pode ser negativo." }
+    FamilyRules.validateSchedule(recurrence, dueDay)
+    return copy(title = FamilyRules.normalizeTitle(title))
+}
+
+private fun SharedExpenseCycle.validated(): SharedExpenseCycle {
+    CycleRules.validateCompetence(competenceYear, competenceMonth)
+    require(dueAt > 0L) { "Informe um prazo válido." }
+    return this
+}
+
+private fun Payment.validated(): Payment {
+    require(amountCents >= 0) { "O valor não pode ser negativo." }
+    require(paidAt > 0L) { "Informe a data do pagamento." }
+    return copy(receiptPhotoPath = receiptPhotoPath.blankToNull())
+}
