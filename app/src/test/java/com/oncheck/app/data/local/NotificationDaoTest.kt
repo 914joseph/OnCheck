@@ -65,6 +65,21 @@ class NotificationDaoTest {
         }
 
     @Test
+    fun `markAllRead marks every unread row and keeps previous timestamps`() =
+        runBlocking {
+            dao.insert(entity("read", createdAt = 100, eventKey = "read").copy(readAt = 50))
+            dao.insert(entity("a", createdAt = 200, eventKey = "a"))
+            dao.insert(entity("b", createdAt = 300, eventKey = "b"))
+
+            dao.markAllRead(900)
+
+            assertEquals(50L, dao.findById("read")?.readAt)
+            assertEquals(900L, dao.findById("a")?.readAt)
+            assertEquals(900L, dao.findById("b")?.readAt)
+            assertEquals(0, dao.observeUnreadCount().first())
+        }
+
+    @Test
     fun `remove deletes one row and clearAll empties the table`() =
         runBlocking {
             dao.insert(entity("a", createdAt = 100, eventKey = "a"))

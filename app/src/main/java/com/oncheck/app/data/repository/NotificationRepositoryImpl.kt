@@ -29,6 +29,10 @@ class NotificationRepositoryImpl
             notificationDao.markRead(id, at)
         }
 
+        override suspend fun markAllAsRead(at: Long) {
+            notificationDao.markAllRead(at)
+        }
+
         override suspend fun remove(id: String) {
             notificationDao.deleteById(id)
         }

@@ -53,6 +53,11 @@ notificações.
 - O contador de não lidas vem de `COUNT(*) WHERE readAt IS NULL` no Room. Nunca é subtraído em
   memória, então não fica negativo.
 - O sino fica no `TopAppBar` da Home, à direita dos botões existentes, para não sobrepor o título.
+- O sino não abre a lista direto. Ele abre um painel lateral, à direita, com as cinco notificações
+  mais recentes. No painel há **Marcar tudo como lido** e, no rodapé, **Ver todas as notificações**,
+  que abre a tela completa. Tocar num item marca só ele como lido (a bolinha some) e abre o destino
+  da referência: a despesa, a aba Família (convite e família) ou, na falha de sincronização, a lista
+  completa, onde fica **Tentar novamente**.
 - Textos de interface novos ficam em `strings.xml`. Título e corpo das notificações são dados
   gravados no banco; os eventos locais criam esses textos em português no repositório.
 - O sino é um `NotificationBellViewModel` próprio, para não mudar a assinatura de `HomeViewModel`.
@@ -111,7 +116,9 @@ notificações.
   tipo, estado vazio e erro.
 - **Arquivos:** criar `ui/screens/notifications/NotificationBellViewModel.kt`,
   `ui/screens/notifications/NotificationsViewModel.kt`,
-  `ui/screens/notifications/NotificationsScreen.kt`; alterar `ui/screens/home/HomeScreen.kt`,
+  `ui/screens/notifications/NotificationsScreen.kt`,
+  `ui/screens/notifications/NotificationDrawer.kt`,
+  `ui/screens/notifications/NotificationVisuals.kt`; alterar `ui/screens/home/HomeScreen.kt`,
   `ui/navigation/Routes.kt`, `ui/navigation/NavGraph.kt`, `ui/common/Formatters.kt`,
   `res/values/strings.xml` e `ArchitectureTest.kt`.
 - **Como:**
@@ -119,9 +126,12 @@ notificações.
      para 0 em erro de leitura.
   2. Na `TopAppBar` da Home, adicionar `IconButton` com `Icons.Outlined.Notifications` e
      `BadgedBox`. O badge só aparece com contador maior que zero. A descrição de acessibilidade
-     informa o número de não lidas. A Home ganha o parâmetro `onNotifications`.
-  3. `NotificationsRoute` entra no grafo externo. `onNotifications` navega para ela; voltar usa
-     `popBackStack()`. Tocar em notificação com referência `EXPENSE` abre `ExpenseDetailRoute(id)`.
+     informa o número de não lidas. Tocar no sino abre o painel lateral com as cinco mais recentes,
+     **Marcar tudo como lido** e, no rodapé, **Ver todas as notificações**.
+  3. `NotificationsRoute` entra no grafo externo. **Ver todas as notificações** navega para ela;
+     voltar usa `popBackStack()`. Tocar numa notificação marca só ela como lida e abre o destino:
+     `EXPENSE` vai para `ExpenseDetailRoute(id)`, `FAMILY` e `INVITE` abrem a aba Família, e
+     `SYNC` abre a lista completa.
   4. `NotificationsViewModel` combina `observeNotifications()` com o filtro selecionado
      (`NotificationFilter`: todas, convite, prazo, atividade e sincronização) em `UiState`.
      O estado de sucesso carrega também `hasAny` para distinguir lista vazia de filtro vazio.
@@ -132,7 +142,7 @@ notificações.
      carregamento mostra a mensagem em português vinda do `UiState.Error`.
   7. Textos novos em `strings.xml`; nenhum literal de interface em composable.
 - **Critérios de aceitação:**
-  - [ ] O sino mostra o contador de não lidas e abre a lista.
+  - [ ] O sino mostra o contador de não lidas, abre o painel lateral e, por **Ver todas as notificações**, a lista.
   - [ ] A lista agrupa ou filtra por tipo.
   - [ ] Estado vazio e erro têm conteúdo.
   - [ ] O contador atualiza ao marcar como lida.
@@ -244,7 +254,9 @@ docs(avaliacao): roteiro do centro de notificações         refs #180
 ## 8. Para a pessoa revisar
 
 - Home: o sino fica no canto direito sem cobrir o título; com uma notificação não lida o badge
-  mostra `1`. Abrir o centro e marcar como lida faz o badge sumir ao voltar.
+  mostra `1`. Tocar no sino abre o painel pela direita. **Marcar tudo como lido** tira as bolinhas
+  e zera o badge. **Ver todas as notificações** abre a lista. Tocar num prazo tira a bolinha
+  daquele item e abre a despesa; ao voltar, o badge reflete a leitura.
 - Centro: filtrar por convite, prazo, atividade e sincronização; lista vazia e filtro vazio têm
   textos distintos; deslizar da direita para a esquerda remove e o Snackbar permite desfazer;
   "Limpar tudo" só apaga depois de confirmar e não apaga nada ao cancelar.

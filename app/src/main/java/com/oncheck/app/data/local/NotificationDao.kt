@@ -29,6 +29,9 @@ interface NotificationDao {
         at: Long,
     )
 
+    @Query("UPDATE notifications SET readAt = :at WHERE readAt IS NULL")
+    suspend fun markAllRead(at: Long)
+
     @Query("DELETE FROM notifications WHERE id = :id")
     suspend fun deleteById(id: String)
 

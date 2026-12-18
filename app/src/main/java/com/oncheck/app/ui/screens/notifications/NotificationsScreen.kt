@@ -17,12 +17,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -55,7 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.AppNotification
 import com.oncheck.app.domain.model.NotificationNavigation
+import com.oncheck.app.domain.model.NotificationTarget
 import com.oncheck.app.domain.model.NotificationType
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDateTime
@@ -77,6 +73,7 @@ import kotlinx.coroutines.launch
 fun NotificationsScreen(
     onBack: () -> Unit,
     onOpenExpense: (String) -> Unit,
+    onOpenFamily: () -> Unit,
     viewModel: NotificationsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -195,7 +192,11 @@ fun NotificationsScreen(
                                     retryingSync = retryingSync,
                                     onClick = {
                                         viewModel.markAsRead(notification.id)
-                                        NotificationNavigation.expenseIdToOpen(notification)?.let(onOpenExpense)
+                                        when (val target = NotificationNavigation.target(notification)) {
+                                            is NotificationTarget.Expense -> onOpenExpense(target.id)
+                                            NotificationTarget.Family -> onOpenFamily()
+                                            NotificationTarget.Sync, null -> Unit
+                                        }
                                     },
                                     onRemove = { viewModel.remove(notification) },
                                     onRetrySync = viewModel::retrySync,
@@ -370,22 +371,6 @@ private fun NotificationCard(
         }
     }
 }
-
-private fun NotificationType.icon(): ImageVector =
-    when (this) {
-        NotificationType.INVITE -> Icons.Outlined.Email
-        NotificationType.DEADLINE -> Icons.Outlined.DateRange
-        NotificationType.EXPENSE_ACTIVITY -> Icons.AutoMirrored.Outlined.ReceiptLong
-        NotificationType.SYNC_FAILURE -> Icons.Outlined.Warning
-    }
-
-private fun NotificationType.labelRes(): Int =
-    when (this) {
-        NotificationType.INVITE -> R.string.notifications_type_invite
-        NotificationType.DEADLINE -> R.string.notifications_type_deadline
-        NotificationType.EXPENSE_ACTIVITY -> R.string.notifications_type_activity
-        NotificationType.SYNC_FAILURE -> R.string.notifications_type_sync
-    }
 
 private fun NotificationFilter.labelRes(): Int =
     when (this) {

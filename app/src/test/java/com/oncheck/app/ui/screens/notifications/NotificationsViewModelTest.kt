@@ -314,6 +314,14 @@ class NotificationsViewModelTest {
             }
         }
 
+        override suspend fun markAllAsRead(at: Long) {
+            items.update { list ->
+                list.map { item ->
+                    if (item.readAt == null) item.copy(readAt = at) else item
+                }
+            }
+        }
+
         override suspend fun remove(id: String) {
             removeError?.let { throw it }
             removed += id

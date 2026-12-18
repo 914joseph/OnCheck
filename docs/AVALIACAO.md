@@ -334,15 +334,20 @@ sincronização em modo avião sem duplicar, o erro em português ao tentar nova
 remoção da notificação ao sincronizar com sucesso e a exclusão de despesa terminando em
 Snackbar sem criar notificação. O estado de erro de carregamento da lista foi coberto só por
 teste unitário. Não foi repetido no APK de release; AV-33 e o agendamento real de prazos
-dependem dos branches seguintes.
+dependem dos branches seguintes. O sino deixou de abrir a lista direto: ele abre o painel lateral
+do roteiro de AV-32 e AV-34. No emulador, esse painel mostrou as cinco mais recentes; o toque num
+prazo tirou a bolinha e abriu a despesa; convite abriu a aba Família; falha de sincronização abriu
+a lista com **Tentar novamente**; **Marcar tudo como lido** zerou as bolinhas; **Ver todas as
+notificações** abriu a lista completa. Deslizar, desfazer e limpar tudo não foram repetidos nessa
+passagem.
 
 ### 5.7 Notificações
 
 | ID | Passos | Resultado esperado | Estado |
 |---|---|---|---|
-| AV-32 | Na Home, confira o sino com o contador de não lidas e abra o centro. Filtre por convites, prazos, atividade e sincronização; deslize uma notificação da direita para a esquerda e toque em **Desfazer**; repita sem desfazer. Tente **Limpar tudo**, cancele e depois confirme. | O sino mostra o contador só enquanto houver não lidas; cada filtro mostra só o seu tipo e o filtro sem itens tem texto próprio; tocar numa notificação a marca como lida e o contador diminui; deslizar remove com Snackbar **Desfazer**, que restaura a notificação, e **Limpar tudo** só apaga todas depois de confirmar. | ⏳ |
+| AV-32 | Na Home, confira o sino com o contador de não lidas e toque nele. No painel lateral, confira as recentes, toque em **Marcar tudo como lido** e depois em **Ver todas as notificações**. Na lista completa, filtre por convites, prazos, atividade e sincronização; deslize uma notificação da direita para a esquerda e toque em **Desfazer**; repita sem desfazer. Tente **Limpar tudo**, cancele e depois confirme. | O sino abre um painel pela direita com as notificações mais recentes e mostra o contador só enquanto houver não lidas. **Marcar tudo como lido** tira a bolinha de todas e zera o contador. **Ver todas as notificações** abre a lista completa; cada filtro mostra só o seu tipo e o filtro sem itens tem texto próprio; tocar numa notificação tira a bolinha dela e abre o destino (despesa ou a aba Família); deslizar remove com Snackbar **Desfazer**, que restaura a notificação, e **Limpar tudo** só apaga todas depois de confirmar. | ⏳ |
 | AV-33 | Negue a permissão de notificações (Android 13+) e depois tente ativar um lembrete. | O app explica o que não funciona e oferece o atalho para as configurações do sistema. | ⏳ |
-| AV-34 | Toque em uma notificação de prazo. | O app marca a notificação como lida e abre a despesa ou o ciclo correspondente. | ⏳ |
+| AV-34 | No painel do sino ou na lista completa, toque em uma notificação de prazo ainda não lida. | A bolinha dessa notificação some, o contador diminui e o app abre a despesa correspondente. | ⏳ |
 | AV-100 | Numa conta logada, ative o modo avião e toque em **Sincronizar agora** mais de uma vez; abra o centro e toque em **Tentar novamente** ainda sem rede. Depois desligue o modo avião e toque em **Tentar novamente**. | As tentativas offline geram uma única notificação de falha de sincronização, com o botão **Tentar novamente**; sem rede, o botão mostra o erro em português sem criar outra notificação; com a rede de volta, a sincronização conclui e a notificação some, zerando o contador. | ⏳ |
 | AV-101 | Exclua uma despesa e confirme. | A exclusão continua aparecendo em Snackbar com **Desfazer** e não cria notificação no sino. | ⏳ |
 

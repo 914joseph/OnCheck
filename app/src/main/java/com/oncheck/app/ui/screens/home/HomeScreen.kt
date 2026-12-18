@@ -81,7 +81,6 @@ import com.oncheck.app.ui.common.formatDate
 import com.oncheck.app.ui.common.formatMonthName
 import com.oncheck.app.ui.common.formatPercent
 import com.oncheck.app.ui.common.toAccountMessageRes
-import com.oncheck.app.ui.screens.notifications.NotificationBellViewModel
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,15 +89,14 @@ fun HomeScreen(
     onAddManually: () -> Unit,
     onHistory: () -> Unit,
     onTrash: () -> Unit,
+    unreadNotifications: Int,
     onNotifications: () -> Unit,
     onExpenseClick: (String) -> Unit,
     deletedExpenseId: String?,
     onUndoConsumed: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
-    bellViewModel: NotificationBellViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val unreadNotifications by bellViewModel.unreadCount.collectAsStateWithLifecycle()
     val sync by viewModel.syncStatus.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val selectedCategoryId by viewModel.selectedCategoryIdState.collectAsStateWithLifecycle()

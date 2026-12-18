@@ -71,6 +71,21 @@ class NotificationRepositoryImplTest {
         }
 
     @Test
+    fun `markAllAsRead marks every unread notification without rewriting earlier reads`() =
+        runBlocking {
+            repository.restore(notification(id = "a", createdAt = 100))
+            repository.restore(notification(id = "b", createdAt = 200))
+            repository.markAsRead("a", at = 50)
+
+            repository.markAllAsRead(at = 900)
+
+            val byId = repository.observeNotifications().first().associateBy { it.id }
+            assertEquals(50L, byId.getValue("a").readAt)
+            assertEquals(900L, byId.getValue("b").readAt)
+            assertEquals(0, repository.observeUnreadCount().first())
+        }
+
+    @Test
     fun `sync failure is grouped by event and a later failure gets a new id`() =
         runBlocking {
             repository.notifySyncFailure(RemoteError.NETWORK)

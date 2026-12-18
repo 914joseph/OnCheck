@@ -14,6 +14,8 @@ interface NotificationRepository {
         at: Long = System.currentTimeMillis(),
     )
 
+    suspend fun markAllAsRead(at: Long = System.currentTimeMillis())
+
     suspend fun remove(id: String)
 
     suspend fun restore(notification: AppNotification)

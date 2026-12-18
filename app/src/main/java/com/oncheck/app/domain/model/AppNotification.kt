@@ -33,9 +33,26 @@ data class AppNotification(
         get() = readAt != null
 }
 
+sealed interface NotificationTarget {
+    data class Expense(
+        val id: String,
+    ) : NotificationTarget
+
+    data object Family : NotificationTarget
+
+    data object Sync : NotificationTarget
+}
+
 object NotificationNavigation {
-    fun expenseIdToOpen(notification: AppNotification): String? =
-        notification.reference.id?.takeIf {
-            notification.reference.type == NotificationReferenceType.EXPENSE
+    fun target(notification: AppNotification): NotificationTarget? =
+        when (notification.reference.type) {
+            NotificationReferenceType.EXPENSE ->
+                notification.reference.id
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let(NotificationTarget::Expense)
+            NotificationReferenceType.FAMILY,
+            NotificationReferenceType.INVITE,
+            -> NotificationTarget.Family
+            NotificationReferenceType.SYNC -> NotificationTarget.Sync
         }
 }

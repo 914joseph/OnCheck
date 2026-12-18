@@ -1,17 +1,25 @@
 package com.oncheck.app.ui.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -25,6 +33,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.ExtractedReceiptData
+import com.oncheck.app.domain.model.NotificationTarget
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.screens.account.AccountSettingsScreen
 import com.oncheck.app.ui.screens.account.ChangeEmailScreen
@@ -40,6 +49,8 @@ import com.oncheck.app.ui.screens.guestmigration.GuestMigrationDialog
 import com.oncheck.app.ui.screens.guestmigration.GuestMigrationViewModel
 import com.oncheck.app.ui.screens.history.HistoryScreen
 import com.oncheck.app.ui.screens.home.HomeScreen
+import com.oncheck.app.ui.screens.notifications.NotificationBellViewModel
+import com.oncheck.app.ui.screens.notifications.NotificationDrawer
 import com.oncheck.app.ui.screens.notifications.NotificationsScreen
 import com.oncheck.app.ui.screens.profile.ProfileScreen
 import com.oncheck.app.ui.screens.review.ExpenseEditScreen
@@ -51,6 +62,7 @@ import com.oncheck.app.ui.screens.welcome.WelcomeScreen
 private const val RECEIPT_DATA_KEY = "extracted_receipt"
 private const val DELETED_EXPENSE_ID_KEY = "deleted_expense_id"
 private const val OFFER_GUEST_MIGRATION_KEY = "offer_guest_migration"
+private const val OPEN_FAMILY_TAB_KEY = "open_family_tab"
 
 @Composable
 fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
@@ -122,6 +134,10 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 backStackEntry.savedStateHandle
                     .getStateFlow(OFFER_GUEST_MIGRATION_KEY, false)
                     .collectAsStateWithLifecycle()
+            val openFamilyTab by
+                backStackEntry.savedStateHandle
+                    .getStateFlow(OPEN_FAMILY_TAB_KEY, false)
+                    .collectAsStateWithLifecycle()
             MainScreen(
                 onScan = { navController.navigate(ScannerRoute) },
                 onAddManually = { navController.navigate(ReviewRoute) },
@@ -136,6 +152,10 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 offerGuestMigration = offerGuestMigration,
                 onGuestMigrationOfferConsumed = {
                     backStackEntry.savedStateHandle[OFFER_GUEST_MIGRATION_KEY] = false
+                },
+                openFamilyTab = openFamilyTab,
+                onFamilyTabConsumed = {
+                    backStackEntry.savedStateHandle[OPEN_FAMILY_TAB_KEY] = false
                 },
             )
         }
@@ -152,6 +172,10 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
             NotificationsScreen(
                 onBack = { navController.popBackStack() },
                 onOpenExpense = { id -> navController.navigate(ExpenseDetailRoute(id)) },
+                onOpenFamily = {
+                    navController.getBackStackEntry<MainRoute>().savedStateHandle[OPEN_FAMILY_TAB_KEY] = true
+                    navController.popBackStack()
+                },
             )
         }
         composable<ScannerRoute> {
@@ -283,9 +307,17 @@ private fun MainScreen(
     onUndoConsumed: () -> Unit,
     offerGuestMigration: Boolean,
     onGuestMigrationOfferConsumed: () -> Unit,
+    openFamilyTab: Boolean,
+    onFamilyTabConsumed: () -> Unit,
 ) {
     val migrationViewModel: GuestMigrationViewModel = hiltViewModel()
     val migrationPrompt by migrationViewModel.prompt.collectAsStateWithLifecycle()
+    val bellViewModel: NotificationBellViewModel = hiltViewModel()
+    val unreadNotifications by bellViewModel.unreadCount.collectAsStateWithLifecycle()
+    val recentNotifications by bellViewModel.recentNotifications.collectAsStateWithLifecycle()
+    val openTarget by bellViewModel.openTarget.collectAsStateWithLifecycle()
+    val notificationActionError by bellViewModel.actionError.collectAsStateWithLifecycle()
+    var notificationsDrawerOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(offerGuestMigration) {
         if (offerGuestMigration) {
             migrationViewModel.onSignedIn()
@@ -308,54 +340,111 @@ private fun MainScreen(
             backStackEntry?.destination?.hasRoute<ProfileRoute>() == true -> TopTab.Profile
             else -> TopTab.Home
         }
-
-    Scaffold(
-        bottomBar = {
-            OnCheckBottomBar(
-                selected = selectedTab,
-                onSelect = { tab ->
-                    tabNavController.navigate(tab.route) {
-                        popUpTo(tabNavController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
+    LaunchedEffect(openTarget) {
+        val target = openTarget ?: return@LaunchedEffect
+        bellViewModel.consumeOpenTarget()
+        notificationsDrawerOpen = false
+        when (target) {
+            is NotificationTarget.Expense -> onExpenseClick(target.id)
+            NotificationTarget.Family ->
+                tabNavController.navigate(FamilyRoute) {
+                    popUpTo(tabNavController.graph.findStartDestination().id) {
+                        saveState = true
                     }
-                },
-            )
-        },
-        floatingActionButton = {
-            if (selectedTab == TopTab.Home) {
-                FloatingActionButton(onClick = onScan) {
-                    Icon(
-                        Icons.Filled.PhotoCamera,
-                        contentDescription = stringResource(R.string.action_scan),
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            NotificationTarget.Sync -> onNotifications()
+        }
+    }
+    LaunchedEffect(openFamilyTab) {
+        if (!openFamilyTab) return@LaunchedEffect
+        tabNavController.navigate(FamilyRoute) {
+            popUpTo(tabNavController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+        onFamilyTabConsumed()
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            bottomBar = {
+                OnCheckBottomBar(
+                    selected = selectedTab,
+                    onSelect = { tab ->
+                        tabNavController.navigate(tab.route) {
+                            popUpTo(tabNavController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                )
+            },
+            floatingActionButton = {
+                if (selectedTab == TopTab.Home) {
+                    FloatingActionButton(onClick = onScan) {
+                        Icon(
+                            Icons.Filled.PhotoCamera,
+                            contentDescription = stringResource(R.string.action_scan),
+                        )
+                    }
+                }
+            },
+            floatingActionButtonPosition = FabPosition.Center,
+        ) { padding ->
+            NavHost(
+                navController = tabNavController,
+                startDestination = HomeRoute,
+                modifier = Modifier.padding(padding),
+            ) {
+                composable<HomeRoute> {
+                    HomeScreen(
+                        onAddManually = onAddManually,
+                        onHistory = onHistory,
+                        onTrash = onTrash,
+                        unreadNotifications = unreadNotifications,
+                        onNotifications = { notificationsDrawerOpen = true },
+                        onExpenseClick = onExpenseClick,
+                        deletedExpenseId = deletedExpenseId,
+                        onUndoConsumed = onUndoConsumed,
                     )
                 }
-            }
-        },
-        floatingActionButtonPosition = FabPosition.Center,
-    ) { padding ->
-        NavHost(
-            navController = tabNavController,
-            startDestination = HomeRoute,
-            modifier = Modifier.padding(padding),
-        ) {
-            composable<HomeRoute> {
-                HomeScreen(
-                    onAddManually = onAddManually,
-                    onHistory = onHistory,
-                    onTrash = onTrash,
-                    onNotifications = onNotifications,
-                    onExpenseClick = onExpenseClick,
-                    deletedExpenseId = deletedExpenseId,
-                    onUndoConsumed = onUndoConsumed,
-                )
-            }
-            composable<FamilyRoute> { FamilyScreen() }
-            composable<ProfileRoute> {
-                ProfileScreen(onSignIn = onSignIn, onManageAccount = onManageAccount)
+                composable<FamilyRoute> { FamilyScreen() }
+                composable<ProfileRoute> {
+                    ProfileScreen(onSignIn = onSignIn, onManageAccount = onManageAccount)
+                }
             }
         }
+        NotificationDrawer(
+            visible = notificationsDrawerOpen,
+            unreadCount = unreadNotifications,
+            notifications = recentNotifications,
+            onDismiss = { notificationsDrawerOpen = false },
+            onMarkAllRead = bellViewModel::markAllAsRead,
+            onNotificationClick = bellViewModel::openNotification,
+            onViewAll = {
+                notificationsDrawerOpen = false
+                onNotifications()
+            },
+        )
+    }
+
+    notificationActionError?.let { message ->
+        AlertDialog(
+            onDismissRequest = bellViewModel::consumeActionError,
+            title = { Text(stringResource(R.string.notifications_action_error_title)) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = bellViewModel::consumeActionError) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            },
+        )
     }
 }

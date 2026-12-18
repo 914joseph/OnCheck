@@ -418,6 +418,10 @@
     <string name="receipt_error_unknown">Não foi possível analisar o recibo.</string>
 
     <string name="notifications_title">Notificações</string>
+    <string name="notifications_drawer_recent">Recentes</string>
+    <string name="notifications_drawer_mark_all_read">Marcar tudo como lido</string>
+    <string name="notifications_drawer_view_all">Ver todas as notificações</string>
+    <string name="notifications_drawer_close">Fechar notificações</string>
     <string name="notifications_bell_description">Notificações</string>
     <plurals name="notifications_bell_unread_description">
         <item quantity="one">Notificações, %1$d não lida</item>
