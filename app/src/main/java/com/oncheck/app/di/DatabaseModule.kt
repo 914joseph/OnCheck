@@ -10,6 +10,9 @@ import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ExpenseItemDao
 import com.oncheck.app.data.local.GuestModePreferences
 import com.oncheck.app.data.local.NotificationDao
+import com.oncheck.app.data.local.ReminderPreferencesStore
+import com.oncheck.app.data.notification.AndroidNotificationPermission
+import com.oncheck.app.data.notification.AndroidSystemNotifier
 import com.oncheck.app.data.repository.AccountRepositoryImpl
 import com.oncheck.app.data.repository.AuthRepositoryImpl
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
@@ -25,10 +28,13 @@ import com.oncheck.app.domain.repository.AvatarEncoder
 import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.GuestModeStore
+import com.oncheck.app.domain.repository.NotificationPermission
 import com.oncheck.app.domain.repository.NotificationRepository
 import com.oncheck.app.domain.repository.ProfileRepository
+import com.oncheck.app.domain.repository.ReminderPreferences
 import com.oncheck.app.domain.repository.SyncRepository
 import com.oncheck.app.domain.repository.SyncTrigger
+import com.oncheck.app.domain.repository.SystemNotifier
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -63,6 +69,18 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindNotificationRepository(implementation: NotificationRepositoryImpl): NotificationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindReminderPreferences(implementation: ReminderPreferencesStore): ReminderPreferences
+
+    @Binds
+    @Singleton
+    abstract fun bindNotificationPermission(implementation: AndroidNotificationPermission): NotificationPermission
+
+    @Binds
+    @Singleton
+    abstract fun bindSystemNotifier(implementation: AndroidSystemNotifier): SystemNotifier
 
     @Binds
     @Singleton

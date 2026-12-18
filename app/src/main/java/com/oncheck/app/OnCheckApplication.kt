@@ -3,6 +3,7 @@ package com.oncheck.app
 import android.app.Application
 import android.os.Build
 import com.google.firebase.FirebaseApp
+import com.oncheck.app.data.notification.NotificationChannels
 import com.oncheck.app.data.sync.SyncStartup
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -14,6 +15,8 @@ import dagger.hilt.components.SingletonComponent
 class OnCheckApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Canais existem antes de qualquer notificação. A permissão só é pedida na tela de lembretes.
+        NotificationChannels.ensure(this)
         FirebaseApp.initializeApp(this)
         AppCheckInitializer.install()
         // O Robolectric inicializa o WorkManager nos testes; agendar aqui disputa com esse init.
