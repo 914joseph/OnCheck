@@ -452,10 +452,24 @@ private fun MainScreen(
                     )
                 }
                 composable<FamilyRoute> {
-                    FamilyScreen(onCreateFamily = onCreateFamily, onOpenFamily = onOpenFamily)
+                    FamilyScreen(
+                        onCreateFamily = onCreateFamily,
+                        onOpenFamily = onOpenFamily,
+                        onHistory = onHistory,
+                        onTrash = onTrash,
+                        unreadNotifications = unreadNotifications,
+                        onNotifications = { notificationsDrawerOpen = true },
+                    )
                 }
                 composable<ProfileRoute> {
-                    ProfileScreen(onSignIn = onSignIn, onManageAccount = onManageAccount)
+                    ProfileScreen(
+                        onSignIn = onSignIn,
+                        onManageAccount = onManageAccount,
+                        onHistory = onHistory,
+                        onTrash = onTrash,
+                        unreadNotifications = unreadNotifications,
+                        onNotifications = { notificationsDrawerOpen = true },
+                    )
                 }
             }
         }

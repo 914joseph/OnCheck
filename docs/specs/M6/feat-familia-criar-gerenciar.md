@@ -33,6 +33,7 @@ Não redecida estas escolhas.
 
 - **Quem entra.** Só sessão `Authenticated` cria e gerencia. Visitante e `Undecided` continuam no placeholder. O texto explicando que família exige conta, com atalho para entrar, é a M6.13.
 - **Lista mínima.** A aba de quem está logado mostra as famílias em que a pessoa está `ACTIVE`, em ordem alfabética, e o botão "Criar Nova Família". Sem filtro "Criadas por Mim" / "Criadas por Outros" (M6.11) e sem despesas (M6.12).
+- **Seleção na lista.** Toque longo entra no modo, com a família segurada já marcada. No modo, toque e checkbox alternam a seleção sem abrir a família. "Selecionar tudo" só aparece no modo, à direita, entre "Criar Nova Família" e a lista, e marca as visíveis. Fora do modo esse espaço some. A barra traz Lixeira, Histórico e notificações, como em Despesas. "Excluir selecionadas" pede confirmação. Cancelar não muda nada. Só entra na exclusão a família em que a pessoa é dono; as outras permanecem e a tela explica. Voltar pelo sistema ou sair da aba encerra o modo. Não há desfazer: apagar família continua sem restauração neste aparelho.
 - **Papéis na tela:** Dono, Admin, Membro. No código continuam `OWNER`, `ADMIN`, `MEMBER`.
 - **Editar** é nome e foto. Dono e admin editam; membro não.
 - **Promover e rebaixar.** O dono muda outro membro entre `ADMIN` e `MEMBER`. Ninguém vira dono: `canChangeRole` já recusa `OWNER`. A issue pede a promoção; o rebaixamento é a mesma regra, no outro sentido.

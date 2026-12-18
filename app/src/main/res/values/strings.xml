@@ -45,6 +45,16 @@
     <string name="family_delete_title">Apagar a família?</string>
     <string name="family_delete_message">A família some para todo mundo. Esta ação não pode ser desfeita neste aparelho.</string>
     <string name="family_error_load">Não foi possível carregar a família.</string>
+    <string name="action_select_all">Selecionar tudo</string>
+    <string name="family_delete_selected">Excluir selecionadas</string>
+    <string name="family_delete_selected_title">Excluir famílias?</string>
+    <plurals name="family_delete_selected_message">
+        <item quantity="one">Tem certeza que quer excluir %1$d família?</item>
+        <item quantity="other">Tem certeza que quer excluir %1$d famílias?</item>
+    </plurals>
+    <string name="family_delete_selected_partial">Só o dono pode apagar a família. As outras continuam na lista.</string>
+    <string name="family_select">Selecionar %1$s</string>
+    <string name="family_delete_selected_error_title">Não foi possível excluir as famílias</string>
     <string name="profile_placeholder">Seu perfil vai aparecer aqui.</string>
     <string name="profile_sign_in_title">Entre para sincronizar</string>
     <string name="profile_sign_in_description">Sua conta guarda as despesas na nuvem e permite continuar em outro aparelho. Sem entrar, o app continua funcionando só neste aparelho.</string>

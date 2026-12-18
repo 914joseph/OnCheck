@@ -1,5 +1,8 @@
 package com.oncheck.app.ui.screens.family
 
+import com.oncheck.app.domain.model.FamilyMember
+import com.oncheck.app.domain.model.FamilyRole
+import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.testing.FakeFamilyRepository
 import com.oncheck.app.testing.FakeSessionManager
@@ -7,6 +10,7 @@ import com.oncheck.app.testing.authenticatedSession
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -58,6 +62,93 @@ class FamilyListViewModelTest {
 
             assertTrue(home.signedIn)
             assertEquals(listOf(alfa.id, zeta.id), home.families.map { it.id })
+            assertTrue(home.families.all { it.canDelete })
+        }
+
+    @Test
+    fun `selecting one family and then all of them marks every visible family`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val first = repository.createFamily("Alfa", "user-1")
+            val second = repository.createFamily("Beta", "user-1")
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            collectHome(viewModel)
+
+            viewModel.toggleSelection(first.id)
+            assertEquals(setOf(first.id), viewModel.selectedIds.value)
+
+            viewModel.toggleSelection(first.id)
+            assertTrue(viewModel.selectedIds.value.isEmpty())
+
+            viewModel.toggleSelection(second.id)
+            viewModel.selectAll()
+            assertEquals(setOf(first.id, second.id), viewModel.selectedIds.value)
+        }
+
+    @Test
+    fun `deleting the selection removes only families the user owns`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val owned = repository.createFamily("Minha", "user-1")
+            val other = repository.createFamily("Deles", "owner")
+            repository.saveMember(
+                FamilyMember(
+                    familyId = other.id,
+                    userId = "user-1",
+                    role = FamilyRole.MEMBER,
+                    status = MemberStatus.ACTIVE,
+                ),
+            )
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            val home = collectHome(viewModel)
+
+            assertEquals(setOf(true, false), home.families.map { it.canDelete }.toSet())
+            viewModel.selectAll()
+            viewModel.deleteSelected()
+            runCurrent()
+
+            assertEquals(listOf(other.id), repository.observeFamilies("user-1").first().map { it.id })
+            assertEquals(setOf(other.id), viewModel.selectedIds.value)
+            assertTrue(viewModel.batchDeleteState.value is UiState.Success)
+        }
+
+    @Test
+    fun `a family that disappears leaves the selection`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val family = repository.createFamily("Casa", "user-1")
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            collectHome(viewModel)
+
+            viewModel.toggleSelection(family.id)
+            repository.deleteFamily(family.id)
+            runCurrent()
+
+            assertTrue(viewModel.selectedIds.value.isEmpty())
+        }
+
+    @Test
+    fun `someone who is not the owner cannot delete the family`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val family = repository.createFamily("Casa", "owner")
+            repository.saveMember(
+                FamilyMember(
+                    familyId = family.id,
+                    userId = "user-1",
+                    role = FamilyRole.ADMIN,
+                    status = MemberStatus.ACTIVE,
+                ),
+            )
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            collectHome(viewModel)
+
+            viewModel.selectAll()
+            viewModel.deleteSelected()
+
+            assertEquals(listOf(family.id), repository.observeFamilies("user-1").first().map { it.id })
+            assertEquals(setOf(family.id), viewModel.selectedIds.value)
+            assertTrue(viewModel.batchDeleteState.value is UiState.Error)
         }
 
     @Test

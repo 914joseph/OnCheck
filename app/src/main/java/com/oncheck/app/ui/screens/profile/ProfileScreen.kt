@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -65,6 +66,7 @@ import com.oncheck.app.domain.model.SyncPhase
 import com.oncheck.app.domain.validation.ProfileName
 import com.oncheck.app.ui.common.ResendConfirmationButton
 import com.oncheck.app.ui.common.ResendFeedback
+import com.oncheck.app.ui.common.TopBarActions
 import com.oncheck.app.ui.screens.auth.PasswordField
 import java.text.DateFormat
 import java.util.Date
@@ -74,6 +76,10 @@ import java.util.Date
 fun ProfileScreen(
     onSignIn: () -> Unit,
     onManageAccount: () -> Unit,
+    onHistory: () -> Unit,
+    onTrash: () -> Unit,
+    unreadNotifications: Int,
+    onNotifications: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -101,7 +107,20 @@ fun ProfileScreen(
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_profile)) }) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.tab_profile)) },
+                actions = {
+                    TopBarActions(
+                        unreadNotifications = unreadNotifications,
+                        onTrash = onTrash,
+                        onHistory = onHistory,
+                        onNotifications = onNotifications,
+                    )
+                },
+            )
+        },
     ) { padding ->
         Column(
             modifier =
