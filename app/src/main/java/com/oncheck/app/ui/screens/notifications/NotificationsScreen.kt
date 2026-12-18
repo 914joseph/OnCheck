@@ -74,6 +74,7 @@ fun NotificationsScreen(
     onBack: () -> Unit,
     onOpenExpense: (String) -> Unit,
     onOpenFamily: () -> Unit,
+    onOpenReminders: () -> Unit,
     viewModel: NotificationsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -113,6 +114,9 @@ fun NotificationsScreen(
                 },
                 title = { Text(stringResource(R.string.notifications_title)) },
                 actions = {
+                    TextButton(onClick = onOpenReminders) {
+                        Text(stringResource(R.string.reminders_open))
+                    }
                     TextButton(
                         onClick = { showClearDialog = true },
                         enabled = canClear,
