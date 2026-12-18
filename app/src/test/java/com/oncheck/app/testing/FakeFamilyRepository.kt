@@ -1,0 +1,240 @@
+package com.oncheck.app.testing
+
+import com.oncheck.app.domain.model.Family
+import com.oncheck.app.domain.model.FamilyInvite
+import com.oncheck.app.domain.model.FamilyMember
+import com.oncheck.app.domain.model.FamilyRole
+import com.oncheck.app.domain.model.FamilyRules
+import com.oncheck.app.domain.model.MemberStatus
+import com.oncheck.app.domain.model.Payment
+import com.oncheck.app.domain.model.RegistrationMode
+import com.oncheck.app.domain.model.Share
+import com.oncheck.app.domain.model.SharedExpense
+import com.oncheck.app.domain.model.SharedExpenseCycle
+import com.oncheck.app.domain.repository.FamilyInviteRepository
+import com.oncheck.app.domain.repository.FamilyRepository
+import com.oncheck.app.domain.repository.SharedExpenseRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+
+class FakeFamilyRepository : FamilyRepository {
+    private val families = MutableStateFlow<List<Family>>(emptyList())
+    private val members = MutableStateFlow<List<FamilyMember>>(emptyList())
+
+    override fun observeFamilies(userId: String): Flow<List<Family>> =
+        combine(families, members) { familyRows, memberRows ->
+            familyRows.filter { family ->
+                memberRows.any { member ->
+                    member.familyId == family.id &&
+                        member.userId == userId &&
+                        member.status == MemberStatus.ACTIVE
+                }
+            }
+        }
+
+    override fun observeFamily(id: String): Flow<Family?> = families.map { rows -> rows.find { it.id == id } }
+
+    override fun observeMembers(familyId: String): Flow<List<FamilyMember>> =
+        members.map { rows -> rows.filter { it.familyId == familyId } }
+
+    override suspend fun createFamily(
+        name: String,
+        creatorUserId: String,
+        photoPath: String?,
+        now: Long,
+    ): Family {
+        val family =
+            Family(
+                name = FamilyRules.normalizeName(name),
+                photoPath = photoPath?.trim()?.ifEmpty { null },
+                creatorId = creatorUserId.trim(),
+            )
+        require(family.creatorId.isNotEmpty()) { "Informe o criador da família." }
+        families.value = families.value + family
+        members.value =
+            members.value +
+            FamilyMember(
+                familyId = family.id,
+                userId = family.creatorId,
+                role = FamilyRole.OWNER,
+                status = MemberStatus.ACTIVE,
+            )
+        return family
+    }
+
+    override suspend fun updateFamily(
+        family: Family,
+        now: Long,
+    ) {
+        require(families.value.any { it.id == family.id }) { "Família não encontrada." }
+        val normalized = family.copy(name = FamilyRules.normalizeName(family.name))
+        families.value = families.value.map { if (it.id == family.id) normalized else it }
+    }
+
+    override suspend fun deleteFamily(
+        id: String,
+        now: Long,
+    ) {
+        families.value = families.value.filterNot { it.id == id }
+    }
+
+    override suspend fun saveMember(
+        member: FamilyMember,
+        now: Long,
+    ) {
+        require(families.value.any { it.id == member.familyId }) { "Família não encontrada." }
+        require(members.value.none { it.familyId == member.familyId && it.userId == member.userId }) {
+            "Este usuário já faz parte da família."
+        }
+        members.value = members.value + member
+    }
+
+    override suspend fun updateMember(
+        member: FamilyMember,
+        now: Long,
+    ) {
+        require(members.value.any { it.id == member.id }) { "Família não encontrada." }
+        members.value = members.value.map { if (it.id == member.id) member else it }
+    }
+}
+
+class FakeFamilyInviteRepository : FamilyInviteRepository {
+    private val invites = MutableStateFlow<List<FamilyInvite>>(emptyList())
+
+    override fun observeInvites(familyId: String): Flow<List<FamilyInvite>> =
+        invites.map { rows -> rows.filter { it.familyId == familyId } }
+
+    override suspend fun findByCode(code: String): FamilyInvite? {
+        val normalized = FamilyRules.normalizeInviteCode(code)
+        return invites.value.find { it.code == normalized }
+    }
+
+    override suspend fun saveInvite(
+        invite: FamilyInvite,
+        now: Long,
+    ) {
+        val stored = invite.copy(code = FamilyRules.normalizeInviteCode(invite.code))
+        require(invites.value.none { it.code == stored.code && it.id != stored.id }) {
+            "Já existe um convite com esse código."
+        }
+        invites.value = invites.value + stored
+    }
+
+    override suspend fun updateInvite(
+        invite: FamilyInvite,
+        now: Long,
+    ) {
+        val stored = invite.copy(code = FamilyRules.normalizeInviteCode(invite.code))
+        require(invites.value.any { it.id == stored.id }) { "Família não encontrada." }
+        invites.value = invites.value.map { if (it.id == stored.id) stored else it }
+    }
+}
+
+class FakeSharedExpenseRepository : SharedExpenseRepository {
+    private val expenses = MutableStateFlow<List<SharedExpense>>(emptyList())
+    private val cycles = MutableStateFlow<List<SharedExpenseCycle>>(emptyList())
+    private val shares = MutableStateFlow<List<Share>>(emptyList())
+    private val payments = MutableStateFlow<List<Payment>>(emptyList())
+
+    override fun observeExpenses(familyId: String): Flow<List<SharedExpense>> =
+        expenses.map { rows -> rows.filter { it.familyId == familyId } }
+
+    override fun observeExpense(id: String): Flow<SharedExpense?> = expenses.map { rows -> rows.find { it.id == id } }
+
+    override suspend fun saveExpense(
+        expense: SharedExpense,
+        now: Long,
+    ) {
+        expenses.value = expenses.value + expense.checked()
+    }
+
+    override suspend fun updateExpense(
+        expense: SharedExpense,
+        now: Long,
+    ) {
+        require(expenses.value.any { it.id == expense.id }) { "Despesa não encontrada." }
+        val stored = expense.checked()
+        expenses.value = expenses.value.map { if (it.id == expense.id) stored else it }
+    }
+
+    override suspend fun deleteExpense(
+        id: String,
+        now: Long,
+    ) {
+        expenses.value = expenses.value.filterNot { it.id == id }
+    }
+
+    override fun observeCycles(expenseId: String): Flow<List<SharedExpenseCycle>> =
+        cycles.map { rows -> rows.filter { it.sharedExpenseId == expenseId } }
+
+    override suspend fun saveCycle(
+        cycle: SharedExpenseCycle,
+        now: Long,
+    ) {
+        require(cycle.dueAt > 0L) { "Informe um prazo válido." }
+        cycles.value = cycles.value + cycle
+    }
+
+    override suspend fun updateCycle(
+        cycle: SharedExpenseCycle,
+        now: Long,
+    ) {
+        require(cycles.value.any { it.id == cycle.id }) { "Ciclo não encontrado." }
+        cycles.value = cycles.value.map { if (it.id == cycle.id) cycle else it }
+    }
+
+    override fun observeShares(cycleId: String): Flow<List<Share>> =
+        shares.map { rows -> rows.filter { it.cycleId == cycleId } }
+
+    override suspend fun replaceShares(
+        cycleId: String,
+        shares: List<Share>,
+        now: Long,
+    ) {
+        val cycle = cycles.value.find { it.id == cycleId } ?: throw IllegalArgumentException("Ciclo não encontrado.")
+        val expense =
+            expenses.value.find { it.id == cycle.sharedExpenseId }
+                ?: throw IllegalArgumentException("Despesa não encontrada.")
+        if (shares.isNotEmpty()) {
+            when (expense.registrationMode) {
+                RegistrationMode.ONE_PAYS_FOR_ALL ->
+                    require(shares.sumOf(Share::amountCents) == expense.amountCents) {
+                        "A soma das cotas deve ser igual ao total."
+                    }
+                RegistrationMode.EACH_PAYS_OWN ->
+                    require(shares.all { it.amountCents == expense.amountCents }) {
+                        "Cada cota deve ter o valor definido por pessoa."
+                    }
+            }
+        }
+        val kept = this.shares.value.filterNot { it.cycleId == cycleId }
+        this.shares.value = kept + shares
+    }
+
+    override fun observePayments(cycleId: String): Flow<List<Payment>> =
+        payments.map { rows -> rows.filter { it.cycleId == cycleId } }
+
+    override suspend fun savePayment(
+        payment: Payment,
+        now: Long,
+    ) {
+        require(payment.amountCents >= 0) { "O valor não pode ser negativo." }
+        payments.value = payments.value + payment
+    }
+
+    override suspend fun updatePayment(
+        payment: Payment,
+        now: Long,
+    ) {
+        require(payments.value.any { it.id == payment.id }) { "Ciclo não encontrado." }
+        payments.value = payments.value.map { if (it.id == payment.id) payment else it }
+    }
+
+    private fun SharedExpense.checked(): SharedExpense {
+        FamilyRules.validateSchedule(recurrence, dueDay)
+        require(amountCents >= 0) { "O valor não pode ser negativo." }
+        return copy(title = FamilyRules.normalizeTitle(title))
+    }
+}

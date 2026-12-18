@@ -7,8 +7,20 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.oncheck.app.domain.model.ExpenseCategory
 
 @Database(
-    entities = [ExpenseEntity::class, CategoryEntity::class, ExpenseItemEntity::class, NotificationEntity::class],
-    version = 9,
+    entities = [
+        ExpenseEntity::class,
+        CategoryEntity::class,
+        ExpenseItemEntity::class,
+        NotificationEntity::class,
+        FamilyEntity::class,
+        FamilyMemberEntity::class,
+        FamilyInviteEntity::class,
+        SharedExpenseEntity::class,
+        SharedExpenseCycleEntity::class,
+        ShareEntity::class,
+        PaymentEntity::class,
+    ],
+    version = 10,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -19,6 +31,20 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun expenseItemDao(): ExpenseItemDao
 
     abstract fun notificationDao(): NotificationDao
+
+    abstract fun familyDao(): FamilyDao
+
+    abstract fun familyMemberDao(): FamilyMemberDao
+
+    abstract fun familyInviteDao(): FamilyInviteDao
+
+    abstract fun sharedExpenseDao(): SharedExpenseDao
+
+    abstract fun sharedExpenseCycleDao(): SharedExpenseCycleDao
+
+    abstract fun shareDao(): ShareDao
+
+    abstract fun paymentDao(): PaymentDao
 
     companion object {
         val MIGRATION_1_2 =
@@ -125,6 +151,183 @@ abstract class AppDatabase : RoomDatabase() {
             object : Migration(7, 8) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE expenses ADD COLUMN purgedAt INTEGER")
+                }
+            }
+
+        val MIGRATION_9_10 =
+            object : Migration(9, 10) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `families` (
+                            `id` TEXT NOT NULL,
+                            `name` TEXT NOT NULL,
+                            `photoPath` TEXT,
+                            `creatorId` TEXT NOT NULL,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `index_families_creatorId` ON `families` (`creatorId`)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `index_families_updatedAt` ON `families` (`updatedAt`)")
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `family_members` (
+                            `id` TEXT NOT NULL,
+                            `familyId` TEXT NOT NULL,
+                            `userId` TEXT NOT NULL,
+                            `role` TEXT NOT NULL,
+                            `status` TEXT NOT NULL,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`),
+                            FOREIGN KEY(`familyId`) REFERENCES `families`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS `index_family_members_familyId_userId` " +
+                            "ON `family_members` (`familyId`, `userId`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_family_members_userId` ON `family_members` (`userId`)",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `family_invites` (
+                            `id` TEXT NOT NULL,
+                            `familyId` TEXT NOT NULL,
+                            `code` TEXT NOT NULL,
+                            `expiresAt` INTEGER NOT NULL,
+                            `createdBy` TEXT NOT NULL,
+                            `status` TEXT NOT NULL,
+                            `acceptedBy` TEXT,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`),
+                            FOREIGN KEY(`familyId`) REFERENCES `families`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS `index_family_invites_code` ON `family_invites` (`code`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_family_invites_familyId` ON `family_invites` (`familyId`)",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `shared_expenses` (
+                            `id` TEXT NOT NULL,
+                            `familyId` TEXT NOT NULL,
+                            `title` TEXT NOT NULL,
+                            `amountCents` INTEGER NOT NULL,
+                            `recurrence` TEXT NOT NULL,
+                            `dueDay` INTEGER,
+                            `registrationMode` TEXT NOT NULL,
+                            `recordingPermission` TEXT NOT NULL,
+                            `splitMethod` TEXT NOT NULL,
+                            `createdBy` TEXT NOT NULL,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`),
+                            FOREIGN KEY(`familyId`) REFERENCES `families`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_shared_expenses_familyId` " +
+                            "ON `shared_expenses` (`familyId`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_shared_expenses_updatedAt` " +
+                            "ON `shared_expenses` (`updatedAt`)",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `shared_expense_cycles` (
+                            `id` TEXT NOT NULL,
+                            `sharedExpenseId` TEXT NOT NULL,
+                            `competenceYear` INTEGER NOT NULL,
+                            `competenceMonth` INTEGER NOT NULL,
+                            `dueAt` INTEGER NOT NULL,
+                            `status` TEXT NOT NULL,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`),
+                            FOREIGN KEY(`sharedExpenseId`) REFERENCES `shared_expenses`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                            "`index_shared_expense_cycles_sharedExpenseId_competenceYear_competenceMonth` " +
+                            "ON `shared_expense_cycles` (`sharedExpenseId`, `competenceYear`, `competenceMonth`)",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `shares` (
+                            `id` TEXT NOT NULL,
+                            `cycleId` TEXT NOT NULL,
+                            `memberId` TEXT NOT NULL,
+                            `amountCents` INTEGER NOT NULL,
+                            `status` TEXT NOT NULL,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`),
+                            FOREIGN KEY(`cycleId`) REFERENCES `shared_expense_cycles`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(`memberId`) REFERENCES `family_members`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS `index_shares_cycleId_memberId` " +
+                            "ON `shares` (`cycleId`, `memberId`)",
+                    )
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `index_shares_memberId` ON `shares` (`memberId`)")
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `payments` (
+                            `id` TEXT NOT NULL,
+                            `cycleId` TEXT NOT NULL,
+                            `memberId` TEXT NOT NULL,
+                            `amountCents` INTEGER NOT NULL,
+                            `paidAt` INTEGER NOT NULL,
+                            `receiptPhotoPath` TEXT,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`),
+                            FOREIGN KEY(`cycleId`) REFERENCES `shared_expense_cycles`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(`memberId`) REFERENCES `family_members`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `index_payments_cycleId` ON `payments` (`cycleId`)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `index_payments_memberId` ON `payments` (`memberId`)")
                 }
             }
 

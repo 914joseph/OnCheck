@@ -54,6 +54,8 @@ npx --yes supabase@3.5.0 <comando>
 2. `20261209120100_enable_rls.sql`: Ativa RLS e cria as políticas de autorização por usuário (`authenticated`) para `select`, `insert`, `update` e `delete`. Revoga acessos de `anon`.
 3. `20261209120200_keys_indexes_updated_at.sql`: Adiciona Foreign Keys (`on delete cascade`/`restrict`), índice de unicidade de rótulo `categories_owner_label_unique`, índices compostos `(owner_id, updated_at)` e gatilho `set_updated_at()`.
 4. `20261214120000_avatars_bucket.sql`: Bucket privado `avatars` (JPEG, até 512 KB) e policies de `select`, `insert` e `delete` na pasta `<uid>/`. Não há policy de `update`: a foto nova usa outro caminho.
+5. `20261218120000_family_schema.sql`: Tabelas da família (`families`, `family_members`, `family_invites`, `shared_expenses`, `shared_expense_cycles`, `shares`, `payments`), FKs e o gatilho `set_updated_at()`.
+6. `20261218120100_family_rls.sql`: RLS por membro ativo. As funções ficam no schema `private`, fora da API, para a policy de `family_members` não consultar a própria tabela com o RLS do chamador.
 
 ---
 
@@ -63,6 +65,7 @@ O RLS é a barreira de autorização do backend.
 - Cada tabela possui RLS ativado (`alter table ... enable row level security`).
 - O papel `authenticated` possui 4 políticas por tabela (`select`, `insert`, `update`, `delete`).
 - Apenas linhas com `owner_id = (select auth.uid())` (ou `id = (select auth.uid())` para `profiles`) são acessíveis.
+- Nas tabelas da família, quem lê e escreve é membro ativo. Dono e admin editam a família; só o dono apaga. Um estranho não vê a família dos outros.
 - O papel `anon` não possui permissão alguma e não consegue acessar dados (`42501`).
 
 ### Conferência Manual no SQL

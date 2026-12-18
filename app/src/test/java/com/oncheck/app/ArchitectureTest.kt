@@ -89,6 +89,19 @@ class ArchitectureTest {
     }
 
     @Test
+    fun `family rules do not depend on android or the cloud`() {
+        val forbidden =
+            Regex("""import (android|androidx|dagger|javax\.inject|io\.github\.jan\.supabase)\b|\bR\.string""")
+        val rules =
+            mainSources.filter { file ->
+                file.name in setOf("FamilyRules.kt", "ShareSplit.kt", "CycleRules.kt")
+            }
+        assertTrue("não achei as regras da família", rules.size == 3)
+        val offenders = rules.filter { forbidden.containsMatchIn(it.readText()) }.map { it.invariantPath() }
+        assertTrue("regras da família têm de ser Kotlin puro: $offenders", offenders.isEmpty())
+    }
+
+    @Test
     fun `the validators are pure kotlin without android or the cloud`() {
         val forbidden =
             Regex("""import (android|androidx|dagger|javax\.inject|io\.github\.jan\.supabase)\b|\bR\.string""")

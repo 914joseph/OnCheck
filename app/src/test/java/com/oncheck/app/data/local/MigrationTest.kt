@@ -280,6 +280,39 @@ class MigrationTest {
     }
 
     @Test
+    fun `migrate 9 para 10 preserva as despesas e cria as tabelas da familia`() {
+        helper.createDatabase(9).use { connection ->
+            connection
+                .prepare(
+                    """
+                    INSERT INTO expenses (id, merchantName, amountCents, date, category, notes)
+                    VALUES ('$EXPENSE_ID', 'Mercado do Bairro', 4590, 1700000000000, 'ALIMENTACAO', NULL)
+                    """.trimIndent(),
+                ).use { it.step() }
+        }
+
+        val connection = helper.runMigrationsAndValidate(10, listOf(AppDatabase.MIGRATION_9_10))
+
+        assertEquals(
+            mapOf("id" to EXPENSE_ID, "merchantName" to "Mercado do Bairro", "amountCents" to 4590L),
+            readExpenses(connection, "id", "merchantName", "amountCents").single(),
+        )
+        connection
+            .prepare("INSERT INTO families (id, name, creatorId) VALUES ('$FAMILY_ID', 'Casa', 'user-1')")
+            .use { it.step() }
+        connection.prepare("SELECT name, creatorId, syncStatus FROM families").use { statement ->
+            assertTrue(statement.step())
+            assertEquals("Casa", statement.getText(0))
+            assertEquals("user-1", statement.getText(1))
+            assertEquals("LOCAL", statement.getText(2))
+        }
+        connection.prepare("SELECT COUNT(*) FROM family_members").use { statement ->
+            assertTrue(statement.step())
+            assertEquals(0, statement.getInt(0))
+        }
+    }
+
+    @Test
     fun `banco novo na versao 2 ja tem as categorias padrao`() {
         val database =
             Room
@@ -319,6 +352,7 @@ class MigrationTest {
     private companion object {
         const val TEST_DATABASE = "migration-test.db"
         const val EXPENSE_ID = "3f3a8647-dde4-6632-2e00-a7de1f789762"
+        const val FAMILY_ID = "b7c1a9e2-4d55-4a1e-9c33-0a6f2b8d4e71"
         val UUID_PATTERN = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
         val LONG_COLUMNS = setOf("amountCents", "date", "createdAt", "updatedAt", "deletedAt", "purgedAt")
         val EXPENSE_COLUMNS =
