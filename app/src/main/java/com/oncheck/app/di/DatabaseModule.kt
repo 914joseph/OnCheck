@@ -9,9 +9,11 @@ import com.oncheck.app.data.local.ContentResolverCsvWriter
 import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ExpenseItemDao
 import com.oncheck.app.data.local.GuestModePreferences
+import com.oncheck.app.data.local.NotificationDao
 import com.oncheck.app.data.repository.AccountRepositoryImpl
 import com.oncheck.app.data.repository.AuthRepositoryImpl
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
+import com.oncheck.app.data.repository.NotificationRepositoryImpl
 import com.oncheck.app.data.repository.ProfileRepositoryImpl
 import com.oncheck.app.data.repository.SyncRepositoryImpl
 import com.oncheck.app.data.sync.SyncCoordinator
@@ -23,6 +25,7 @@ import com.oncheck.app.domain.repository.AvatarEncoder
 import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.GuestModeStore
+import com.oncheck.app.domain.repository.NotificationRepository
 import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.domain.repository.SyncRepository
 import com.oncheck.app.domain.repository.SyncTrigger
@@ -56,6 +59,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindSyncRepository(implementation: SyncRepositoryImpl): SyncRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindNotificationRepository(implementation: NotificationRepositoryImpl): NotificationRepository
 
     @Binds
     @Singleton
@@ -95,6 +102,7 @@ object DatabaseModule {
                 AppDatabase.MIGRATION_5_6,
                 AppDatabase.MIGRATION_6_7,
                 AppDatabase.MIGRATION_7_8,
+                AppDatabase.MIGRATION_8_9,
             ).addCallback(AppDatabase.CALLBACK)
             .build()
 
@@ -106,4 +114,7 @@ object DatabaseModule {
 
     @Provides
     fun provideExpenseItemDao(database: AppDatabase): ExpenseItemDao = database.expenseItemDao()
+
+    @Provides
+    fun provideNotificationDao(database: AppDatabase): NotificationDao = database.notificationDao()
 }

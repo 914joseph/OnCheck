@@ -28,6 +28,7 @@ import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteExpense
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.domain.repository.NotificationRepository
 import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.domain.repository.SyncMode
 import com.oncheck.app.domain.repository.SyncRepository
@@ -54,6 +55,7 @@ class SyncRepositoryImpl
         private val preferences: SyncPreferences,
         private val receiptPhotoStore: ReceiptPhotoStore,
         private val expenseRepository: ExpenseRepository,
+        private val notificationRepository: NotificationRepository,
     ) : SyncRepository {
         private val mutex = Mutex()
         private val runState = MutableStateFlow<RunState>(RunState.Idle)
@@ -69,11 +71,14 @@ class SyncRepositoryImpl
                         doSync(mode)
                         lastSync.value = preferences.lastSyncAt()
                         runState.value = RunState.Idle
+                        resolveSyncFailureNotification()
                     } catch (e: CancellationException) {
                         runState.value = RunState.Idle
                         throw e
                     } catch (e: Exception) {
-                        runState.value = RunState.Failed(e.toRemoteError())
+                        val error = e.toRemoteError()
+                        runState.value = RunState.Failed(error)
+                        notifySyncFailure(error)
                         throw e
                     }
                 }
@@ -315,6 +320,27 @@ class SyncRepositoryImpl
                 is IllegalStateException -> RemoteError.NOT_AUTHENTICATED
                 else -> RemoteError.UNKNOWN
             }
+
+        private suspend fun notifySyncFailure(error: RemoteError) {
+            if (sessionManager.currentUserId() == null) return
+            try {
+                notificationRepository.notifySyncFailure(error)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // O centro de notificações não pode esconder a falha original do sync.
+            }
+        }
+
+        private suspend fun resolveSyncFailureNotification() {
+            try {
+                notificationRepository.resolveSyncFailure()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // O sync em si já deu certo; a notificação tenta ser limpa no próximo.
+            }
+        }
 
         private data class RemoteApply(
             val conflicts: List<SyncConflict> = emptyList(),

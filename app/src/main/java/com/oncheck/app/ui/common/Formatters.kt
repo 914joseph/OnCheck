@@ -10,6 +10,7 @@ import java.util.Locale
 
 private val ptBrLocale = Locale.forLanguageTag("pt-BR")
 private val expenseDateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", ptBrLocale)
+private val dateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", ptBrLocale)
 private val monthNameFormatter = DateTimeFormatter.ofPattern("MMMM", ptBrLocale)
 private val weekdayFormatter = DateTimeFormatter.ofPattern("EEEE", ptBrLocale)
 private val percentFormatter = NumberFormat.getPercentInstance(ptBrLocale)
@@ -21,6 +22,12 @@ fun formatDate(epochMillis: Long): String =
         .format(expenseDateFormatter)
 
 fun formatDate(date: LocalDate): String = date.format(expenseDateFormatter)
+
+fun formatDateTime(epochMillis: Long): String =
+    Instant
+        .ofEpochMilli(epochMillis)
+        .atZone(ZoneId.systemDefault())
+        .format(dateTimeFormatter)
 
 fun formatWeekday(date: LocalDate): String =
     date

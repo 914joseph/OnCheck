@@ -256,6 +256,30 @@ class MigrationTest {
     }
 
     @Test
+    fun `migrate 8 para 9 preserva as despesas e cria a tabela de notificacoes`() {
+        helper.createDatabase(8).use { connection ->
+            connection
+                .prepare(
+                    """
+                    INSERT INTO expenses (id, merchantName, amountCents, date, category, notes)
+                    VALUES ('$EXPENSE_ID', 'Mercado do Bairro', 4590, 1700000000000, 'ALIMENTACAO', NULL)
+                    """.trimIndent(),
+                ).use { it.step() }
+        }
+
+        val connection = helper.runMigrationsAndValidate(9, listOf(AppDatabase.MIGRATION_8_9))
+
+        assertEquals(
+            mapOf("id" to EXPENSE_ID, "merchantName" to "Mercado do Bairro", "amountCents" to 4590L),
+            readExpenses(connection, "id", "merchantName", "amountCents").single(),
+        )
+        connection.prepare("SELECT COUNT(*) FROM notifications").use { statement ->
+            assertTrue(statement.step())
+            assertEquals(0, statement.getInt(0))
+        }
+    }
+
+    @Test
     fun `banco novo na versao 2 ja tem as categorias padrao`() {
         val database =
             Room
