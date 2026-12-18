@@ -52,6 +52,7 @@ import com.oncheck.app.ui.screens.home.HomeScreen
 import com.oncheck.app.ui.screens.notifications.NotificationBellViewModel
 import com.oncheck.app.ui.screens.notifications.NotificationDrawer
 import com.oncheck.app.ui.screens.notifications.NotificationsScreen
+import com.oncheck.app.ui.screens.notifications.ReminderPreferencesScreen
 import com.oncheck.app.ui.screens.profile.ProfileScreen
 import com.oncheck.app.ui.screens.review.ExpenseEditScreen
 import com.oncheck.app.ui.screens.review.ReviewExpenseScreen
@@ -176,7 +177,11 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                     navController.getBackStackEntry<MainRoute>().savedStateHandle[OPEN_FAMILY_TAB_KEY] = true
                     navController.popBackStack()
                 },
+                onOpenReminders = { navController.navigate(ReminderPreferencesRoute) },
             )
+        }
+        composable<ReminderPreferencesRoute> {
+            ReminderPreferencesScreen(onBack = { navController.popBackStack() })
         }
         composable<ScannerRoute> {
             ScannerScreen(

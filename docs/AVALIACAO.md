@@ -341,12 +341,25 @@ a lista com **Tentar novamente**; **Marcar tudo como lido** zerou as bolinhas; *
 notificações** abriu a lista completa. Deslizar, desfazer e limpar tudo não foram repetidos nessa
 passagem.
 
+AV-33 e AV-102 passaram no emulador API 37, em build de debug deste branch. O schema do banco
+não mudou (continua na versão 9) e as categorias que já estavam na Home continuaram lá. Em
+**Notificações**, **Lembretes** abriu com antecedência **1 dia** e os canais Prazos, Família e
+Atividade desligados. Ligar **Prazos** mostrou a explicação, com **Permitir**, **Configurações de
+notificação** e **Agora não**. **Permitir** abriu o pedido do sistema; negar deixou o canal
+desligado e o app utilizável. Ligar de novo repetiu a explicação e o atalho. O atalho abriu as
+notificações do OnCheck no sistema. Com a permissão concedida, **7 dias** e **Prazos** ligado
+sobreviveram a fechar e abrir o app; **Família** e **Atividade** continuaram desligadas. Desligar
+e ligar **Prazos** refletiu na hora. Os três canais já existiam no sistema (`oncheck_deadlines`,
+`oncheck_family`, `oncheck_activity`), com descrição. Não foi repetido no APK de release. O
+agendamento real continua em M6.23.
+
 ### 5.7 Notificações
 
 | ID | Passos | Resultado esperado | Estado |
 |---|---|---|---|
 | AV-32 | Na Home, confira o sino com o contador de não lidas e toque nele. No painel lateral, confira as recentes, toque em **Marcar tudo como lido** e depois em **Ver todas as notificações**. Na lista completa, filtre por convites, prazos, atividade e sincronização; deslize uma notificação da direita para a esquerda e toque em **Desfazer**; repita sem desfazer. Tente **Limpar tudo**, cancele e depois confirme. | O sino abre um painel pela direita com as notificações mais recentes e mostra o contador só enquanto houver não lidas. **Marcar tudo como lido** tira a bolinha de todas e zera o contador. **Ver todas as notificações** abre a lista completa; cada filtro mostra só o seu tipo e o filtro sem itens tem texto próprio; tocar numa notificação tira a bolinha dela e abre o destino (despesa ou a aba Família); deslizar remove com Snackbar **Desfazer**, que restaura a notificação, e **Limpar tudo** só apaga todas depois de confirmar. | ⏳ |
-| AV-33 | Negue a permissão de notificações (Android 13+) e depois tente ativar um lembrete. | O app explica o que não funciona e oferece o atalho para as configurações do sistema. | ⏳ |
+| AV-33 | No Android 13 ou mais novo, abra **Notificações**, toque em **Lembretes** e ligue **Prazos**. Se o sistema pedir permissão, negue. Ligue **Prazos** de novo. | O app explica que os lembretes não aparecem fora dele e oferece **Configurações de notificação**. Negar não impede de usar o resto do app. | ⏳ |
+| AV-102 | Em **Lembretes**, escolha **7 dias**, ligue **Prazos** com a permissão concedida e deixe **Família** desligada. Feche o app e abra de novo. Toque em **Configurações de notificação**. | A antecedência continua **7 dias**, **Prazos** segue ligado e **Família** desligado. O atalho abre as notificações do OnCheck nas configurações do sistema. | ⏳ |
 | AV-34 | No painel do sino ou na lista completa, toque em uma notificação de prazo ainda não lida. | A bolinha dessa notificação some, o contador diminui e o app abre a despesa correspondente. | ⏳ |
 | AV-100 | Numa conta logada, ative o modo avião e toque em **Sincronizar agora** mais de uma vez; abra o centro e toque em **Tentar novamente** ainda sem rede. Depois desligue o modo avião e toque em **Tentar novamente**. | As tentativas offline geram uma única notificação de falha de sincronização, com o botão **Tentar novamente**; sem rede, o botão mostra o erro em português sem criar outra notificação; com a rede de volta, a sincronização conclui e a notificação some, zerando o contador. | ⏳ |
 | AV-101 | Exclua uma despesa e confirme. | A exclusão continua aparecendo em Snackbar com **Desfazer** e não cria notificação no sino. | ⏳ |

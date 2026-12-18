@@ -24,6 +24,9 @@ object TrashRoute
 object NotificationsRoute
 
 @Serializable
+object ReminderPreferencesRoute
+
+@Serializable
 object ScannerRoute
 
 @Serializable
