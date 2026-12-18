@@ -13,6 +13,8 @@ import com.oncheck.app.data.local.SyncPreferences
 import com.oncheck.app.data.local.SyncStatus
 import com.oncheck.app.data.remote.SessionManagerImpl
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.NotificationReferenceType
+import com.oncheck.app.domain.model.NotificationType
 import com.oncheck.app.domain.model.SyncPhase
 import com.oncheck.app.domain.model.SyncWinner
 import com.oncheck.app.domain.model.TrashRetention
@@ -20,6 +22,7 @@ import com.oncheck.app.domain.remote.RemoteCategory
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteExpense
+import com.oncheck.app.domain.repository.NotificationRepository
 import com.oncheck.app.domain.repository.SyncMode
 import com.oncheck.app.testing.FakeGuestModeStore
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
@@ -44,6 +47,9 @@ class SyncRepositoryImplTest {
     private lateinit var preferences: SyncPreferences
     private lateinit var remote: FakeRemoteDataSource
     private lateinit var auth: FakeRemoteAuthDataSource
+    private lateinit var sessionManager: SessionManagerImpl
+    private lateinit var photos: ReceiptPhotoStore
+    private lateinit var notifications: NotificationRepositoryImpl
     private lateinit var repository: SyncRepositoryImpl
     private lateinit var expenses: ExpenseRepositoryImpl
 
@@ -60,7 +66,8 @@ class SyncRepositoryImplTest {
         preferences.clear()
         remote = FakeRemoteDataSource(visibleOwnerId = USER_ID)
         auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa", id = USER_ID) }
-        val photos = ReceiptPhotoStore(context)
+        sessionManager = SessionManagerImpl(auth, FakeGuestModeStore(chosen = true))
+        photos = ReceiptPhotoStore(context)
         expenses =
             ExpenseRepositoryImpl(
                 database,
@@ -68,19 +75,23 @@ class SyncRepositoryImplTest {
                 database.categoryDao(),
                 database.expenseItemDao(),
             )
-        repository =
-            SyncRepositoryImpl(
-                remote = remote,
-                sessionManager = SessionManagerImpl(auth, FakeGuestModeStore(chosen = true)),
-                database = database,
-                expenseDao = database.expenseDao(),
-                expenseItemDao = database.expenseItemDao(),
-                categoryDao = database.categoryDao(),
-                preferences = preferences,
-                receiptPhotoStore = photos,
-                expenseRepository = expenses,
-            )
+        notifications = NotificationRepositoryImpl(database.notificationDao())
+        repository = createSyncRepository(notifications)
     }
+
+    private fun createSyncRepository(notificationRepository: NotificationRepository) =
+        SyncRepositoryImpl(
+            remote = remote,
+            sessionManager = sessionManager,
+            database = database,
+            expenseDao = database.expenseDao(),
+            expenseItemDao = database.expenseItemDao(),
+            categoryDao = database.categoryDao(),
+            preferences = preferences,
+            receiptPhotoStore = photos,
+            expenseRepository = expenses,
+            notificationRepository = notificationRepository,
+        )
 
     @After
     fun tearDown() {
@@ -166,6 +177,59 @@ class SyncRepositoryImplTest {
             assertFalse(preferences.uploadsEnabled())
             assertNull(repository.lastSyncAt())
             assertTrue(remote.expenses.isEmpty())
+        }
+
+    @Test
+    fun `offline sync creates one failure notification and success clears it`() =
+        runBlocking {
+            signIn()
+            remote.offline = true
+
+            assertFailsWith(RemoteError.NETWORK) { repository.syncNow() }
+            assertFailsWith(RemoteError.NETWORK) { repository.syncNow() }
+
+            val failures = notifications.observeNotifications().first()
+            assertEquals(1, failures.size)
+            val failure = failures.single()
+            assertEquals(NotificationType.SYNC_FAILURE, failure.type)
+            assertEquals(NotificationReferenceType.SYNC, failure.reference.type)
+            assertNull(failure.reference.id)
+            assertEquals("sync-failure", failure.eventKey)
+            assertEquals(RemoteError.NETWORK.message, failure.body)
+            assertEquals(1, notifications.observeUnreadCount().first())
+
+            remote.offline = false
+            repository.syncNow()
+
+            assertTrue(notifications.observeNotifications().first().isEmpty())
+            assertEquals(0, notifications.observeUnreadCount().first())
+        }
+
+    @Test
+    fun `sync without a session does not create a notification`() =
+        runBlocking {
+            val error = runCatching { repository.syncNow() }.exceptionOrNull()
+
+            assertTrue(error is IllegalStateException)
+            assertTrue(notifications.observeNotifications().first().isEmpty())
+        }
+
+    @Test
+    fun `a notification write failure does not hide the sync error`() =
+        runBlocking {
+            signIn()
+            remote.offline = true
+            val failing =
+                object : NotificationRepository by notifications {
+                    override suspend fun notifySyncFailure(error: RemoteError) =
+                        throw IllegalStateException("Banco de notificações indisponível")
+                }
+            val failingSync = createSyncRepository(failing)
+
+            val error = runCatching { failingSync.syncNow() }.exceptionOrNull()
+
+            assertTrue(error is RemoteException)
+            assertEquals(RemoteError.NETWORK, (error as RemoteException).error)
         }
 
     @Test

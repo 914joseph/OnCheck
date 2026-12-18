@@ -4,9 +4,13 @@ import com.oncheck.app.domain.model.AppNotification
 import com.oncheck.app.domain.model.NotificationReference
 import com.oncheck.app.domain.model.NotificationReferenceType
 import com.oncheck.app.domain.model.NotificationType
+import com.oncheck.app.domain.model.SyncSnapshot
 import com.oncheck.app.domain.remote.RemoteError
+import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.repository.NotificationRepository
+import com.oncheck.app.domain.repository.SyncRepository
 import com.oncheck.app.ui.common.UiState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -53,7 +57,7 @@ class NotificationsViewModelTest {
                             notification("invite", NotificationType.INVITE),
                         ),
                 )
-            val viewModel = NotificationsViewModel(repository)
+            val viewModel = NotificationsViewModel(repository, FakeSyncRepository())
             backgroundScope.launch { viewModel.uiState.collect { } }
             runCurrent()
 
@@ -77,7 +81,7 @@ class NotificationsViewModelTest {
     @Test
     fun `empty repository reports hasAny false`() =
         runTest(dispatcher) {
-            val viewModel = NotificationsViewModel(FakeNotificationRepository())
+            val viewModel = NotificationsViewModel(FakeNotificationRepository(), FakeSyncRepository())
             backgroundScope.launch { viewModel.uiState.collect { } }
             runCurrent()
 
@@ -90,7 +94,7 @@ class NotificationsViewModelTest {
     fun `opening a notification marks it as read`() =
         runTest(dispatcher) {
             val repository = FakeNotificationRepository(listOf(notification("a")))
-            val viewModel = NotificationsViewModel(repository)
+            val viewModel = NotificationsViewModel(repository, FakeSyncRepository())
             backgroundScope.launch { viewModel.uiState.collect { } }
             runCurrent()
 
@@ -108,7 +112,7 @@ class NotificationsViewModelTest {
         runTest(dispatcher) {
             val item = notification("a")
             val repository = FakeNotificationRepository(listOf(item))
-            val viewModel = NotificationsViewModel(repository)
+            val viewModel = NotificationsViewModel(repository, FakeSyncRepository())
             backgroundScope.launch { viewModel.uiState.collect { } }
             runCurrent()
 
@@ -134,7 +138,7 @@ class NotificationsViewModelTest {
         runTest(dispatcher) {
             val item = notification("a")
             val repository = FakeNotificationRepository(listOf(item))
-            val viewModel = NotificationsViewModel(repository)
+            val viewModel = NotificationsViewModel(repository, FakeSyncRepository())
             backgroundScope.launch { viewModel.uiState.collect { } }
             runCurrent()
 
@@ -152,7 +156,7 @@ class NotificationsViewModelTest {
                 FakeNotificationRepository(
                     listOf(notification("a"), notification("b")),
                 )
-            val viewModel = NotificationsViewModel(repository)
+            val viewModel = NotificationsViewModel(repository, FakeSyncRepository())
             backgroundScope.launch { viewModel.uiState.collect { } }
             runCurrent()
 
@@ -175,7 +179,7 @@ class NotificationsViewModelTest {
                     restoreError = IllegalArgumentException("Não foi possível restaurar.")
                     clearError = IllegalStateException("Não foi possível limpar.")
                 }
-            val viewModel = NotificationsViewModel(repository)
+            val viewModel = NotificationsViewModel(repository, FakeSyncRepository())
             backgroundScope.launch { viewModel.uiState.collect { } }
             runCurrent()
 
@@ -207,12 +211,56 @@ class NotificationsViewModelTest {
     fun `load failure becomes an error state with a Portuguese fallback`() =
         runTest(dispatcher) {
             val repository = FakeNotificationRepository(loadError = IllegalStateException())
-            val viewModel = NotificationsViewModel(repository)
+            val viewModel = NotificationsViewModel(repository, FakeSyncRepository())
             backgroundScope.launch { viewModel.uiState.collect { } }
             runCurrent()
 
             val state = viewModel.uiState.value as UiState.Error
             assertEquals("Não foi possível carregar as notificações.", state.message)
+        }
+
+    @Test
+    fun `retry sync disables while running and reports a failure in Portuguese`() =
+        runTest(dispatcher) {
+            val release = CompletableDeferred<Unit>()
+            val sync =
+                FakeSyncRepository().apply {
+                    block = release
+                    error = RemoteException(RemoteError.NETWORK)
+                }
+            val viewModel = NotificationsViewModel(FakeNotificationRepository(), sync)
+
+            viewModel.retrySync()
+            runCurrent()
+
+            assertEquals(1, sync.calls)
+            assertTrue(viewModel.retryingSync.value)
+
+            viewModel.retrySync()
+            runCurrent()
+            assertEquals(1, sync.calls)
+
+            release.complete(Unit)
+            runCurrent()
+
+            assertFalse(viewModel.retryingSync.value)
+            assertEquals(RemoteError.NETWORK.message, viewModel.actionError.value)
+            viewModel.consumeActionError()
+            assertNull(viewModel.actionError.value)
+        }
+
+    @Test
+    fun `retry sync succeeds without an error`() =
+        runTest(dispatcher) {
+            val sync = FakeSyncRepository()
+            val viewModel = NotificationsViewModel(FakeNotificationRepository(), sync)
+
+            viewModel.retrySync()
+            runCurrent()
+
+            assertEquals(1, sync.calls)
+            assertFalse(viewModel.retryingSync.value)
+            assertNull(viewModel.actionError.value)
         }
 
     private fun notification(
@@ -294,5 +342,25 @@ class NotificationsViewModelTest {
             title: String,
             body: String,
         ) = Unit
+    }
+
+    private class FakeSyncRepository : SyncRepository {
+        var calls = 0
+        var error: Exception? = null
+        var block: CompletableDeferred<Unit>? = null
+
+        override suspend fun syncNow() {
+            calls++
+            block?.await()
+            error?.let { throw it }
+        }
+
+        override fun observeStatus(): Flow<SyncSnapshot> = MutableStateFlow(SyncSnapshot.SignedOut)
+
+        override suspend fun clearLocalData() = Unit
+
+        override suspend fun keepLocalData() = Unit
+
+        override fun lastSyncAt(): Long? = null
     }
 }

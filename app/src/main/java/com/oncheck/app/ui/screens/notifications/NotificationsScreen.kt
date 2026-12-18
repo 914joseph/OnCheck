@@ -32,6 +32,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -82,6 +83,7 @@ fun NotificationsScreen(
     val selectedFilter by viewModel.filter.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
     val removedNotification by viewModel.removedNotification.collectAsStateWithLifecycle()
+    val retryingSync by viewModel.retryingSync.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
     val removedMessage = stringResource(R.string.notifications_removed)
@@ -190,11 +192,13 @@ fun NotificationsScreen(
                             items(state.data.notifications, key = AppNotification::id) { notification ->
                                 SwipeableNotificationRow(
                                     notification = notification,
+                                    retryingSync = retryingSync,
                                     onClick = {
                                         viewModel.markAsRead(notification.id)
                                         NotificationNavigation.expenseIdToOpen(notification)?.let(onOpenExpense)
                                     },
                                     onRemove = { viewModel.remove(notification) },
+                                    onRetrySync = viewModel::retrySync,
                                 )
                             }
                         }
@@ -244,8 +248,10 @@ fun NotificationsScreen(
 @Composable
 private fun SwipeableNotificationRow(
     notification: AppNotification,
+    retryingSync: Boolean,
     onClick: () -> Unit,
     onRemove: () -> Unit,
+    onRetrySync: () -> Unit,
 ) {
     val dismissState = rememberSwipeToDismissBoxState()
     val scope = rememberCoroutineScope()
@@ -276,14 +282,21 @@ private fun SwipeableNotificationRow(
             }
         },
     ) {
-        NotificationCard(notification = notification, onClick = onClick)
+        NotificationCard(
+            notification = notification,
+            retryingSync = retryingSync,
+            onClick = onClick,
+            onRetrySync = onRetrySync,
+        )
     }
 }
 
 @Composable
 private fun NotificationCard(
     notification: AppNotification,
+    retryingSync: Boolean,
     onClick: () -> Unit,
+    onRetrySync: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
@@ -340,6 +353,19 @@ private fun NotificationCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (notification.type == NotificationType.SYNC_FAILURE) {
+                    OutlinedButton(
+                        onClick = onRetrySync,
+                        enabled = !retryingSync,
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (retryingSync) R.string.sync_status_syncing else R.string.sync_retry,
+                            ),
+                        )
+                    }
+                }
             }
         }
     }

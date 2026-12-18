@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.AppNotification
 import com.oncheck.app.domain.model.NotificationType
+import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.repository.NotificationRepository
+import com.oncheck.app.domain.repository.SyncRepository
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -39,6 +41,7 @@ class NotificationsViewModel
     @Inject
     constructor(
         private val repository: NotificationRepository,
+        private val syncRepository: SyncRepository,
     ) : ViewModel() {
         private val _filter = MutableStateFlow(NotificationFilter.ALL)
         val filter = _filter.asStateFlow()
@@ -48,6 +51,9 @@ class NotificationsViewModel
 
         private val _removedNotification = MutableStateFlow<AppNotification?>(null)
         val removedNotification = _removedNotification.asStateFlow()
+
+        private val _retryingSync = MutableStateFlow(false)
+        val retryingSync = _retryingSync.asStateFlow()
 
         private val removingIds = mutableSetOf<String>()
 
@@ -111,6 +117,28 @@ class NotificationsViewModel
             }
         }
 
+        fun retrySync() {
+            if (_retryingSync.value) return
+            viewModelScope.launch {
+                _retryingSync.value = true
+                try {
+                    syncRepository.syncNow()
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    val message =
+                        when (exception) {
+                            is RemoteException -> exception.error.message
+                            is IllegalStateException -> exception.message ?: SYNC_ERROR_FALLBACK
+                            else -> SYNC_ERROR_FALLBACK
+                        }
+                    _actionError.value = message
+                } finally {
+                    _retryingSync.value = false
+                }
+            }
+        }
+
         fun consumeRemovedNotification() {
             _removedNotification.value = null
         }
@@ -132,5 +160,9 @@ class NotificationsViewModel
                     _actionError.value = exception.message ?: fallbackMessage
                 }
             }
+        }
+
+        private companion object {
+            const val SYNC_ERROR_FALLBACK = "Não foi possível sincronizar."
         }
     }
