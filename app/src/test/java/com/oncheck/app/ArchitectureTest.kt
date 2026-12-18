@@ -63,7 +63,7 @@ class ArchitectureTest {
     }
 
     @Test
-    fun `only the account screens depend on the session`() {
+    fun `only account and family screens depend on the session`() {
         val accountScreens =
             listOf(
                 "/screens/profile/",
@@ -76,6 +76,9 @@ class ArchitectureTest {
                 "/screens/notifications/",
                 // A pergunta do primeiro login só aparece depois de entrar.
                 "/screens/guestmigration/",
+                // Família exige conta para criar e gerenciar. O visitante segue no placeholder;
+                // a explicação com atalho para entrar é a M6.13.
+                "/screens/family/",
             )
         val session = Regex("""SessionManager|AuthRepository|SyncRepository|domain\.model\.Session""")
         val offenders =
@@ -85,7 +88,7 @@ class ArchitectureTest {
                 .filter { session.containsMatchIn(it.readText()) }
                 .map { it.invariantPath() }
 
-        assertTrue("Nenhuma tela do fluxo local pode exigir conta: $offenders", offenders.isEmpty())
+        assertTrue("Despesa local não pode exigir conta: $offenders", offenders.isEmpty())
     }
 
     @Test

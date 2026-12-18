@@ -12,6 +12,19 @@ object HomeRoute
 object FamilyRoute
 
 @Serializable
+object FamilyCreateRoute
+
+@Serializable
+data class FamilyEditRoute(
+    val familyId: String,
+)
+
+@Serializable
+data class FamilyManageRoute(
+    val familyId: String,
+)
+
+@Serializable
 object ProfileRoute
 
 @Serializable

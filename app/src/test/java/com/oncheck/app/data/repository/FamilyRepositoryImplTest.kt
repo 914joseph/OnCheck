@@ -12,6 +12,7 @@ import com.oncheck.app.domain.model.Payment
 import com.oncheck.app.domain.model.Recurrence
 import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.Share
+import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
 import kotlinx.coroutines.flow.first
@@ -226,6 +227,54 @@ class FamilyRepositoryImplTest {
             assertMessage("Despesa única não tem dia de vencimento.") {
                 expenses.saveExpense(expense.copy(id = "outra", recurrence = Recurrence.ONCE, dueDay = 10))
             }
+        }
+
+    @Test
+    fun `pending shares are the only ones that block a member`() =
+        runBlocking {
+            val family = families.createFamily("Casa", "user-1")
+            val owner = families.observeMembers(family.id).first().single()
+            val expense =
+                SharedExpense(
+                    familyId = family.id,
+                    title = "Aluguel",
+                    amountCents = 100,
+                    recurrence = Recurrence.ONCE,
+                    registrationMode = RegistrationMode.ONE_PAYS_FOR_ALL,
+                    createdBy = "user-1",
+                )
+            expenses.saveExpense(expense)
+            val cycle =
+                SharedExpenseCycle(
+                    sharedExpenseId = expense.id,
+                    competenceYear = 2026,
+                    competenceMonth = 12,
+                    dueAt = 2_000,
+                )
+            expenses.saveCycle(cycle)
+            assertEquals(emptySet<String>(), expenses.memberIdsWithPendingShares(emptyList()))
+
+            expenses.replaceShares(
+                cycle.id,
+                listOf(Share(cycleId = cycle.id, memberId = owner.id, amountCents = 100)),
+            )
+            assertEquals(setOf(owner.id), expenses.memberIdsWithPendingShares(listOf(owner.id)))
+
+            expenses.replaceShares(
+                cycle.id,
+                listOf(
+                    Share(
+                        cycleId = cycle.id,
+                        memberId = owner.id,
+                        amountCents = 100,
+                        status = ShareStatus.PAID,
+                    ),
+                ),
+            )
+            assertEquals(emptySet<String>(), expenses.memberIdsWithPendingShares(listOf(owner.id)))
+
+            expenses.replaceShares(cycle.id, emptyList())
+            assertEquals(emptySet<String>(), expenses.memberIdsWithPendingShares(listOf(owner.id)))
         }
 
     private fun assertMessage(

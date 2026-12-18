@@ -1,0 +1,288 @@
+package com.oncheck.app.ui.screens.family
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.oncheck.app.R
+import com.oncheck.app.domain.model.FamilyRole
+import com.oncheck.app.ui.common.UiState
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FamilyManageScreen(
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onClose: () -> Unit,
+    viewModel: FamilyManageViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isSubmitting by viewModel.isSubmitting.collectAsStateWithLifecycle()
+    val actionError by viewModel.actionError.collectAsStateWithLifecycle()
+    val closed by viewModel.closed.collectAsStateWithLifecycle()
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(closed) {
+        if (closed) onClose()
+    }
+
+    val content = (uiState as? UiState.Success)?.data
+    if (confirmLeave && content != null) {
+        AlertDialog(
+            onDismissRequest = { if (!isSubmitting) confirmLeave = false },
+            title = { Text(stringResource(R.string.family_leave_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (content.leaveNeedsWarning) {
+                            R.string.family_leave_pending
+                        } else {
+                            R.string.family_leave_message
+                        },
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmLeave = false
+                        viewModel.leave()
+                    },
+                    enabled = !isSubmitting,
+                ) {
+                    Text(stringResource(R.string.family_leave))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmLeave = false }, enabled = !isSubmitting) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { if (!isSubmitting) confirmDelete = false },
+            title = { Text(stringResource(R.string.family_delete_title)) },
+            text = { Text(stringResource(R.string.family_delete_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        viewModel.delete()
+                    },
+                    enabled = !isSubmitting,
+                ) {
+                    Text(stringResource(R.string.family_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }, enabled = !isSubmitting) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(content?.name ?: stringResource(R.string.tab_family)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.Filled.ChevronLeft,
+                            contentDescription = stringResource(R.string.action_back),
+                        )
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        when {
+            closed || uiState is UiState.Loading ->
+                Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            content != null ->
+                ManageBody(
+                    content = content,
+                    isSubmitting = isSubmitting,
+                    actionError = actionError,
+                    padding = padding,
+                    onEdit = onEdit,
+                    onPromote = viewModel::promote,
+                    onDemote = viewModel::demote,
+                    onRemove = viewModel::remove,
+                    onLeave = { confirmLeave = true },
+                    onDelete = { confirmDelete = true },
+                )
+            else ->
+                Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    Text(
+                        (uiState as? UiState.Error)?.message ?: stringResource(R.string.family_error_load),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(24.dp),
+                    )
+                }
+        }
+    }
+}
+
+@Composable
+private fun ManageBody(
+    content: FamilyManageContent,
+    isSubmitting: Boolean,
+    actionError: String?,
+    padding: PaddingValues,
+    onEdit: () -> Unit,
+    onPromote: (String) -> Unit,
+    onDemote: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onLeave: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        FamilyPhoto(model = familyPhotoFile(content.photoPath), size = 96.dp)
+        Text(content.name, style = MaterialTheme.typography.headlineSmall)
+        if (content.canEdit) {
+            OutlinedButton(onClick = onEdit, enabled = !isSubmitting, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.action_edit))
+            }
+        }
+        if (isSubmitting) {
+            CircularProgressIndicator()
+        }
+        actionError?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth())
+        }
+        Text(
+            stringResource(R.string.family_members),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        content.members.forEach { member ->
+            MemberRow(
+                member = member,
+                isSubmitting = isSubmitting,
+                onPromote = onPromote,
+                onDemote = onDemote,
+                onRemove = onRemove,
+            )
+        }
+        OutlinedButton(
+            onClick = onLeave,
+            enabled = content.canLeave && !isSubmitting,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.family_leave))
+        }
+        if (content.leaveBlocked) {
+            Text(
+                stringResource(R.string.family_leave_blocked),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (content.canDelete) {
+            OutlinedButton(
+                onClick = onDelete,
+                enabled = !isSubmitting,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Text(stringResource(R.string.family_delete))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MemberRow(
+    member: FamilyMemberRow,
+    isSubmitting: Boolean,
+    onPromote: (String) -> Unit,
+    onDemote: (String) -> Unit,
+    onRemove: (String) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            if (member.isCurrentUser) {
+                stringResource(R.string.family_you)
+            } else {
+                stringResource(R.string.family_participant)
+            },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(stringResource(roleLabel(member.role)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (member.canPromote) {
+            TextButton(onClick = { onPromote(member.id) }, enabled = !isSubmitting) {
+                Text(stringResource(R.string.family_promote))
+            }
+        }
+        if (member.canDemote) {
+            TextButton(onClick = { onDemote(member.id) }, enabled = !isSubmitting) {
+                Text(stringResource(R.string.family_demote))
+            }
+        }
+        if (member.canRemove) {
+            TextButton(onClick = { onRemove(member.id) }, enabled = !isSubmitting) {
+                Text(stringResource(R.string.family_remove), color = MaterialTheme.colorScheme.error)
+            }
+        }
+        if (member.removalBlockedByPendingShare) {
+            Text(
+                stringResource(R.string.family_remove_blocked),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+private fun roleLabel(role: FamilyRole): Int =
+    when (role) {
+        FamilyRole.OWNER -> R.string.family_role_owner
+        FamilyRole.ADMIN -> R.string.family_role_admin
+        FamilyRole.MEMBER -> R.string.family_role_member
+    }

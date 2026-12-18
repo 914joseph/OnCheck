@@ -18,6 +18,7 @@ import com.oncheck.app.domain.model.FamilyRules
 import com.oncheck.app.domain.model.Payment
 import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.Share
+import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
 import com.oncheck.app.domain.repository.SharedExpenseRepository
@@ -131,6 +132,11 @@ class SharedExpenseRepositoryImpl
 
         override fun observeShares(cycleId: String): Flow<List<Share>> =
             shareDao.observeByCycle(cycleId).map { shares -> shares.map(ShareEntity::toDomain) }
+
+        override suspend fun memberIdsWithPendingShares(memberIds: Collection<String>): Set<String> {
+            if (memberIds.isEmpty()) return emptySet()
+            return shareDao.findMemberIdsWithStatus(memberIds.toList(), ShareStatus.PENDING).toSet()
+        }
 
         override suspend fun replaceShares(
             cycleId: String,
