@@ -21,6 +21,9 @@ object HistoryRoute
 object TrashRoute
 
 @Serializable
+object NotificationsRoute
+
+@Serializable
 object ScannerRoute
 
 @Serializable

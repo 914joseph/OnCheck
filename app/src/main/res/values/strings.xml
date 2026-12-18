@@ -417,6 +417,32 @@
     <string name="receipt_error_timeout">A análise demorou demais. Tente de novo.</string>
     <string name="receipt_error_unknown">Não foi possível analisar o recibo.</string>
 
+    <string name="notifications_title">Notificações</string>
+    <string name="notifications_bell_description">Notificações</string>
+    <plurals name="notifications_bell_unread_description">
+        <item quantity="one">Notificações, %1$d não lida</item>
+        <item quantity="other">Notificações, %1$d não lidas</item>
+    </plurals>
+    <string name="notifications_filter_all">Todas</string>
+    <string name="notifications_filter_invite">Convites</string>
+    <string name="notifications_filter_deadline">Prazos</string>
+    <string name="notifications_filter_activity">Atividade</string>
+    <string name="notifications_filter_sync">Sincronização</string>
+    <string name="notifications_type_invite">Convite</string>
+    <string name="notifications_type_deadline">Prazo</string>
+    <string name="notifications_type_activity">Atividade de despesa</string>
+    <string name="notifications_type_sync">Falha de sincronização</string>
+    <string name="notifications_unread_indicator">Não lida</string>
+    <string name="notifications_empty">Nenhuma notificação por aqui.</string>
+    <string name="notifications_empty_filter">Nenhuma notificação neste filtro.</string>
+    <string name="notifications_remove">Remover notificação</string>
+    <string name="notifications_removed">Notificação removida</string>
+    <string name="notifications_undo">Desfazer</string>
+    <string name="notifications_clear_all">Limpar tudo</string>
+    <string name="notifications_clear_title">Limpar todas as notificações?</string>
+    <string name="notifications_clear_message">Todas as notificações serão removidas. Essa ação não pode ser desfeita.</string>
+    <string name="notifications_action_error_title">Não foi possível concluir</string>
+
     <string name="theme_preview_title">Título da tela</string>
     <string name="theme_preview_body">Texto de corpo usando as cores padrão do tema.</string>
     <string name="theme_preview_card_title">Cartão de exemplo</string>

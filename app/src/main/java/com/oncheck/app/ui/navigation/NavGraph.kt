@@ -40,6 +40,7 @@ import com.oncheck.app.ui.screens.guestmigration.GuestMigrationDialog
 import com.oncheck.app.ui.screens.guestmigration.GuestMigrationViewModel
 import com.oncheck.app.ui.screens.history.HistoryScreen
 import com.oncheck.app.ui.screens.home.HomeScreen
+import com.oncheck.app.ui.screens.notifications.NotificationsScreen
 import com.oncheck.app.ui.screens.profile.ProfileScreen
 import com.oncheck.app.ui.screens.review.ExpenseEditScreen
 import com.oncheck.app.ui.screens.review.ReviewExpenseScreen
@@ -126,6 +127,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onAddManually = { navController.navigate(ReviewRoute) },
                 onHistory = { navController.navigate(HistoryRoute) },
                 onTrash = { navController.navigate(TrashRoute) },
+                onNotifications = { navController.navigate(NotificationsRoute) },
                 onSignIn = { navController.navigate(SignInRoute) },
                 onManageAccount = { navController.navigate(AccountSettingsRoute) },
                 onExpenseClick = { id -> navController.navigate(ExpenseDetailRoute(id)) },
@@ -145,6 +147,12 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
         }
         composable<TrashRoute> {
             TrashScreen(onBack = { navController.popBackStack() })
+        }
+        composable<NotificationsRoute> {
+            NotificationsScreen(
+                onBack = { navController.popBackStack() },
+                onOpenExpense = { id -> navController.navigate(ExpenseDetailRoute(id)) },
+            )
         }
         composable<ScannerRoute> {
             ScannerScreen(
@@ -267,6 +275,7 @@ private fun MainScreen(
     onAddManually: () -> Unit,
     onHistory: () -> Unit,
     onTrash: () -> Unit,
+    onNotifications: () -> Unit,
     onSignIn: () -> Unit,
     onManageAccount: () -> Unit,
     onExpenseClick: (String) -> Unit,
@@ -337,6 +346,7 @@ private fun MainScreen(
                     onAddManually = onAddManually,
                     onHistory = onHistory,
                     onTrash = onTrash,
+                    onNotifications = onNotifications,
                     onExpenseClick = onExpenseClick,
                     deletedExpenseId = deletedExpenseId,
                     onUndoConsumed = onUndoConsumed,

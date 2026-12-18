@@ -72,6 +72,8 @@ class ArchitectureTest {
                 "/screens/welcome/",
                 // A Home observa a sync e puxa para atualizar. Visitante continua sem conta.
                 "/screens/home/",
+                // A tela de notificações tenta sincronizar de novo a partir da falha.
+                "/screens/notifications/",
                 // A pergunta do primeiro login só aparece depois de entrar.
                 "/screens/guestmigration/",
             )

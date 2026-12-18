@@ -23,7 +23,10 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -77,6 +81,7 @@ import com.oncheck.app.ui.common.formatDate
 import com.oncheck.app.ui.common.formatMonthName
 import com.oncheck.app.ui.common.formatPercent
 import com.oncheck.app.ui.common.toAccountMessageRes
+import com.oncheck.app.ui.screens.notifications.NotificationBellViewModel
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,12 +90,15 @@ fun HomeScreen(
     onAddManually: () -> Unit,
     onHistory: () -> Unit,
     onTrash: () -> Unit,
+    onNotifications: () -> Unit,
     onExpenseClick: (String) -> Unit,
     deletedExpenseId: String?,
     onUndoConsumed: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
+    bellViewModel: NotificationBellViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val unreadNotifications by bellViewModel.unreadCount.collectAsStateWithLifecycle()
     val sync by viewModel.syncStatus.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val selectedCategoryId by viewModel.selectedCategoryIdState.collectAsStateWithLifecycle()
@@ -150,6 +158,16 @@ fun HomeScreen(
     }
 
     val actionInProgress = categoryMutationState == UiState.Loading
+    val notificationsDescription =
+        if (unreadNotifications > 0) {
+            pluralStringResource(
+                R.plurals.notifications_bell_unread_description,
+                unreadNotifications,
+                unreadNotifications,
+            )
+        } else {
+            stringResource(R.string.notifications_bell_description)
+        }
 
     LaunchedEffect(deletedExpenseId) {
         val id = deletedExpenseId
@@ -214,6 +232,25 @@ fun HomeScreen(
                     }
                     TextButton(onClick = onHistory) {
                         Text(stringResource(R.string.home_history))
+                    }
+                    IconButton(
+                        onClick = onNotifications,
+                        modifier = Modifier.semantics { contentDescription = notificationsDescription },
+                    ) {
+                        BadgedBox(
+                            badge = {
+                                if (unreadNotifications > 0) {
+                                    Badge(modifier = Modifier.clearAndSetSemantics { }) {
+                                        Text(unreadNotifications.toString())
+                                    }
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Notifications,
+                                contentDescription = null,
+                            )
+                        }
                     }
                 },
             )

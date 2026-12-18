@@ -1,0 +1,298 @@
+package com.oncheck.app.ui.screens.notifications
+
+import com.oncheck.app.domain.model.AppNotification
+import com.oncheck.app.domain.model.NotificationReference
+import com.oncheck.app.domain.model.NotificationReferenceType
+import com.oncheck.app.domain.model.NotificationType
+import com.oncheck.app.domain.remote.RemoteError
+import com.oncheck.app.domain.repository.NotificationRepository
+import com.oncheck.app.ui.common.UiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class NotificationsViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `filter shows only the selected type and keeps hasAny`() =
+        runTest(dispatcher) {
+            val repository =
+                FakeNotificationRepository(
+                    initial =
+                        listOf(
+                            notification("deadline", NotificationType.DEADLINE),
+                            notification("invite", NotificationType.INVITE),
+                        ),
+                )
+            val viewModel = NotificationsViewModel(repository)
+            backgroundScope.launch { viewModel.uiState.collect { } }
+            runCurrent()
+
+            val all = (viewModel.uiState.value as UiState.Success).data
+            assertEquals(listOf("deadline", "invite"), all.notifications.map { it.id })
+            assertTrue(all.hasAny)
+
+            viewModel.selectFilter(NotificationFilter.DEADLINE)
+            runCurrent()
+            val deadline = (viewModel.uiState.value as UiState.Success).data
+            assertEquals(listOf("deadline"), deadline.notifications.map { it.id })
+            assertTrue(deadline.hasAny)
+
+            viewModel.selectFilter(NotificationFilter.SYNC_FAILURE)
+            runCurrent()
+            val filteredEmpty = (viewModel.uiState.value as UiState.Success).data
+            assertTrue(filteredEmpty.notifications.isEmpty())
+            assertTrue(filteredEmpty.hasAny)
+        }
+
+    @Test
+    fun `empty repository reports hasAny false`() =
+        runTest(dispatcher) {
+            val viewModel = NotificationsViewModel(FakeNotificationRepository())
+            backgroundScope.launch { viewModel.uiState.collect { } }
+            runCurrent()
+
+            val state = (viewModel.uiState.value as UiState.Success).data
+            assertTrue(state.notifications.isEmpty())
+            assertFalse(state.hasAny)
+        }
+
+    @Test
+    fun `opening a notification marks it as read`() =
+        runTest(dispatcher) {
+            val repository = FakeNotificationRepository(listOf(notification("a")))
+            val viewModel = NotificationsViewModel(repository)
+            backgroundScope.launch { viewModel.uiState.collect { } }
+            runCurrent()
+
+            viewModel.markAsRead("a")
+            runCurrent()
+
+            assertEquals(listOf("a"), repository.markedRead)
+            val updated = (viewModel.uiState.value as UiState.Success).data.notifications.single()
+            assertTrue(updated.isRead)
+            assertNull(viewModel.actionError.value)
+        }
+
+    @Test
+    fun `remove emits the removed notification and restore puts it back`() =
+        runTest(dispatcher) {
+            val item = notification("a")
+            val repository = FakeNotificationRepository(listOf(item))
+            val viewModel = NotificationsViewModel(repository)
+            backgroundScope.launch { viewModel.uiState.collect { } }
+            runCurrent()
+
+            viewModel.remove(item)
+            runCurrent()
+
+            assertEquals(listOf("a"), repository.removed)
+            assertEquals(item, viewModel.removedNotification.value)
+            assertTrue((viewModel.uiState.value as UiState.Success).data.notifications.isEmpty())
+
+            viewModel.consumeRemovedNotification()
+            assertNull(viewModel.removedNotification.value)
+
+            viewModel.restore(item)
+            runCurrent()
+
+            assertEquals(listOf(item), repository.restored)
+            assertEquals(listOf(item), (viewModel.uiState.value as UiState.Success).data.notifications)
+        }
+
+    @Test
+    fun `swiping the same notification twice removes it once`() =
+        runTest(dispatcher) {
+            val item = notification("a")
+            val repository = FakeNotificationRepository(listOf(item))
+            val viewModel = NotificationsViewModel(repository)
+            backgroundScope.launch { viewModel.uiState.collect { } }
+            runCurrent()
+
+            viewModel.remove(item)
+            viewModel.remove(item)
+            runCurrent()
+
+            assertEquals(listOf("a"), repository.removed)
+        }
+
+    @Test
+    fun `clearAll empties the repository`() =
+        runTest(dispatcher) {
+            val repository =
+                FakeNotificationRepository(
+                    listOf(notification("a"), notification("b")),
+                )
+            val viewModel = NotificationsViewModel(repository)
+            backgroundScope.launch { viewModel.uiState.collect { } }
+            runCurrent()
+
+            viewModel.clearAll()
+            runCurrent()
+
+            assertEquals(1, repository.clearCalls)
+            assertTrue((viewModel.uiState.value as UiState.Success).data.notifications.isEmpty())
+            assertFalse((viewModel.uiState.value as UiState.Success).data.hasAny)
+        }
+
+    @Test
+    fun `action failures surface the message and can be dismissed`() =
+        runTest(dispatcher) {
+            val item = notification("a")
+            val repository =
+                FakeNotificationRepository(listOf(item)).apply {
+                    markReadError = IllegalStateException("Banco indisponível")
+                    removeError = IllegalStateException("Não foi possível remover.")
+                    restoreError = IllegalArgumentException("Não foi possível restaurar.")
+                    clearError = IllegalStateException("Não foi possível limpar.")
+                }
+            val viewModel = NotificationsViewModel(repository)
+            backgroundScope.launch { viewModel.uiState.collect { } }
+            runCurrent()
+
+            viewModel.markAsRead("a")
+            runCurrent()
+            assertEquals("Banco indisponível", viewModel.actionError.value)
+            viewModel.consumeActionError()
+            assertNull(viewModel.actionError.value)
+
+            viewModel.remove(item)
+            runCurrent()
+            assertEquals("Não foi possível remover.", viewModel.actionError.value)
+            assertNull(viewModel.removedNotification.value)
+            viewModel.consumeActionError()
+
+            viewModel.restore(item)
+            runCurrent()
+            assertEquals("Não foi possível restaurar.", viewModel.actionError.value)
+            viewModel.consumeActionError()
+
+            viewModel.clearAll()
+            runCurrent()
+            assertEquals("Não foi possível limpar.", viewModel.actionError.value)
+            viewModel.consumeActionError()
+            assertNull(viewModel.actionError.value)
+        }
+
+    @Test
+    fun `load failure becomes an error state with a Portuguese fallback`() =
+        runTest(dispatcher) {
+            val repository = FakeNotificationRepository(loadError = IllegalStateException())
+            val viewModel = NotificationsViewModel(repository)
+            backgroundScope.launch { viewModel.uiState.collect { } }
+            runCurrent()
+
+            val state = viewModel.uiState.value as UiState.Error
+            assertEquals("Não foi possível carregar as notificações.", state.message)
+        }
+
+    private fun notification(
+        id: String,
+        type: NotificationType = NotificationType.DEADLINE,
+        readAt: Long? = null,
+    ) = AppNotification(
+        id = id,
+        type = type,
+        title = "Título $id",
+        body = "Corpo $id",
+        createdAt = 1_700_000_000_000L,
+        readAt = readAt,
+        reference = NotificationReference(NotificationReferenceType.EXPENSE, "expense-$id"),
+        eventKey = "event-$id",
+    )
+
+    private class FakeNotificationRepository(
+        initial: List<AppNotification> = emptyList(),
+        private val loadError: Exception? = null,
+    ) : NotificationRepository {
+        val items = MutableStateFlow(initial)
+        val markedRead = mutableListOf<String>()
+        val removed = mutableListOf<String>()
+        val restored = mutableListOf<AppNotification>()
+        var clearCalls = 0
+        var markReadError: Exception? = null
+        var removeError: Exception? = null
+        var restoreError: Exception? = null
+        var clearError: Exception? = null
+
+        override fun observeNotifications(): Flow<List<AppNotification>> =
+            if (loadError != null) {
+                flow { throw loadError }
+            } else {
+                items
+            }
+
+        override fun observeUnreadCount(): Flow<Int> = items.map { list -> list.count { !it.isRead } }
+
+        override suspend fun markAsRead(
+            id: String,
+            at: Long,
+        ) {
+            markReadError?.let { throw it }
+            markedRead += id
+            items.update { list ->
+                list.map { item ->
+                    if (item.id == id && item.readAt == null) item.copy(readAt = at) else item
+                }
+            }
+        }
+
+        override suspend fun remove(id: String) {
+            removeError?.let { throw it }
+            removed += id
+            items.update { list -> list.filterNot { it.id == id } }
+        }
+
+        override suspend fun restore(notification: AppNotification) {
+            restoreError?.let { throw it }
+            restored += notification
+            items.update { list -> list.filterNot { it.id == notification.id } + notification }
+        }
+
+        override suspend fun clearAll() {
+            clearError?.let { throw it }
+            clearCalls++
+            items.value = emptyList()
+        }
+
+        override suspend fun notifySyncFailure(error: RemoteError) = Unit
+
+        override suspend fun resolveSyncFailure() = Unit
+
+        override suspend fun notifyDeadline(
+            expenseId: String,
+            dueAt: Long,
+            title: String,
+            body: String,
+        ) = Unit
+    }
+}
