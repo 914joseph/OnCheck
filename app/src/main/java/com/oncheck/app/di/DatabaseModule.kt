@@ -11,6 +11,7 @@ import com.oncheck.app.data.local.ExpenseItemDao
 import com.oncheck.app.data.local.FamilyDao
 import com.oncheck.app.data.local.FamilyInviteDao
 import com.oncheck.app.data.local.FamilyMemberDao
+import com.oncheck.app.data.local.FamilyPhotoStoreImpl
 import com.oncheck.app.data.local.GuestModePreferences
 import com.oncheck.app.data.local.NotificationDao
 import com.oncheck.app.data.local.PaymentDao
@@ -38,6 +39,7 @@ import com.oncheck.app.domain.repository.AvatarEncoder
 import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.FamilyInviteRepository
+import com.oncheck.app.domain.repository.FamilyPhotoStore
 import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.domain.repository.GuestModeStore
 import com.oncheck.app.domain.repository.NotificationPermission
@@ -117,6 +119,9 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindFamilyRepository(implementation: FamilyRepositoryImpl): FamilyRepository
+
+    @Binds
+    abstract fun bindFamilyPhotoStore(implementation: FamilyPhotoStoreImpl): FamilyPhotoStore
 
     @Binds
     @Singleton

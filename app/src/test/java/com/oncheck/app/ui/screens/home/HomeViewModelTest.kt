@@ -66,6 +66,19 @@ class HomeViewModelTest {
         }
 
     @Test
+    fun `select all marks every visible expense`() =
+        runTest(dispatcher) {
+            val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a"), expense("b")))
+            val viewModel = HomeViewModel(repository, IdleSyncRepository)
+            runCurrent()
+
+            viewModel.toggleSelection("a")
+            viewModel.selectAll()
+
+            assertEquals(setOf("a", "b"), viewModel.selectedExpenseIds.value)
+        }
+
+    @Test
     fun `selection is cleared on filter change and drops ids missing from the list`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a")))

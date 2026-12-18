@@ -145,6 +145,18 @@ class HomeViewModel
             }
         }
 
+        fun selectAll() {
+            val ids =
+                (uiState.value as? UiState.Success)
+                    ?.data
+                    ?.expenses
+                    ?.map { it.id }
+                    ?.toSet()
+                    .orEmpty()
+            if (ids.isEmpty()) return
+            _selectedExpenseIds.value = ids
+        }
+
         fun clearSelection() {
             _selectedExpenseIds.value = emptySet()
         }

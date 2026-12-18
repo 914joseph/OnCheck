@@ -9,6 +9,7 @@ import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.Payment
 import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.Share
+import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
 import com.oncheck.app.domain.repository.FamilyInviteRepository
@@ -187,6 +188,15 @@ class FakeSharedExpenseRepository : SharedExpenseRepository {
 
     override fun observeShares(cycleId: String): Flow<List<Share>> =
         shares.map { rows -> rows.filter { it.cycleId == cycleId } }
+
+    override suspend fun memberIdsWithPendingShares(memberIds: Collection<String>): Set<String> {
+        if (memberIds.isEmpty()) return emptySet()
+        val ids = memberIds.toSet()
+        return shares.value
+            .filter { share -> share.memberId in ids && share.status == ShareStatus.PENDING }
+            .map { it.memberId }
+            .toSet()
+    }
 
     override suspend fun replaceShares(
         cycleId: String,

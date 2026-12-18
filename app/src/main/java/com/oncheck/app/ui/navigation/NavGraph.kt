@@ -31,6 +31,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.model.NotificationTarget
@@ -44,6 +45,8 @@ import com.oncheck.app.ui.screens.auth.ResetPasswordScreen
 import com.oncheck.app.ui.screens.auth.SignInScreen
 import com.oncheck.app.ui.screens.auth.SignUpScreen
 import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
+import com.oncheck.app.ui.screens.family.FamilyFormScreen
+import com.oncheck.app.ui.screens.family.FamilyManageScreen
 import com.oncheck.app.ui.screens.family.FamilyScreen
 import com.oncheck.app.ui.screens.guestmigration.GuestMigrationDialog
 import com.oncheck.app.ui.screens.guestmigration.GuestMigrationViewModel
@@ -158,6 +161,8 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onFamilyTabConsumed = {
                     backStackEntry.savedStateHandle[OPEN_FAMILY_TAB_KEY] = false
                 },
+                onCreateFamily = { navController.navigate(FamilyCreateRoute) },
+                onOpenFamily = { id -> navController.navigate(FamilyManageRoute(id)) },
             )
         }
         composable<HistoryRoute> {
@@ -262,6 +267,30 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onContinue = { navController.enterMain() },
             )
         }
+        composable<FamilyCreateRoute> {
+            FamilyFormScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { id ->
+                    navController.navigate(FamilyManageRoute(id)) {
+                        popUpTo<FamilyCreateRoute> { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable<FamilyEditRoute> {
+            FamilyFormScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { _ -> navController.popBackStack() },
+            )
+        }
+        composable<FamilyManageRoute> { entry ->
+            val familyId = entry.toRoute<FamilyManageRoute>().familyId
+            FamilyManageScreen(
+                onBack = { navController.popBackStack() },
+                onEdit = { navController.navigate(FamilyEditRoute(familyId)) },
+                onClose = { navController.popBackStack() },
+            )
+        }
     }
 }
 
@@ -314,6 +343,8 @@ private fun MainScreen(
     onGuestMigrationOfferConsumed: () -> Unit,
     openFamilyTab: Boolean,
     onFamilyTabConsumed: () -> Unit,
+    onCreateFamily: () -> Unit,
+    onOpenFamily: (String) -> Unit,
 ) {
     val migrationViewModel: GuestMigrationViewModel = hiltViewModel()
     val migrationPrompt by migrationViewModel.prompt.collectAsStateWithLifecycle()
@@ -420,9 +451,25 @@ private fun MainScreen(
                         onUndoConsumed = onUndoConsumed,
                     )
                 }
-                composable<FamilyRoute> { FamilyScreen() }
+                composable<FamilyRoute> {
+                    FamilyScreen(
+                        onCreateFamily = onCreateFamily,
+                        onOpenFamily = onOpenFamily,
+                        onHistory = onHistory,
+                        onTrash = onTrash,
+                        unreadNotifications = unreadNotifications,
+                        onNotifications = { notificationsDrawerOpen = true },
+                    )
+                }
                 composable<ProfileRoute> {
-                    ProfileScreen(onSignIn = onSignIn, onManageAccount = onManageAccount)
+                    ProfileScreen(
+                        onSignIn = onSignIn,
+                        onManageAccount = onManageAccount,
+                        onHistory = onHistory,
+                        onTrash = onTrash,
+                        unreadNotifications = unreadNotifications,
+                        onNotifications = { notificationsDrawerOpen = true },
+                    )
                 }
             }
         }

@@ -40,6 +40,12 @@ interface SharedExpenseRepository {
 
     fun observeShares(cycleId: String): Flow<List<Share>>
 
+    /**
+     * Dentre [memberIds], quem tem cota `PENDING` ainda não excluída.
+     * Lista vazia não consulta o banco.
+     */
+    suspend fun memberIdsWithPendingShares(memberIds: Collection<String>): Set<String>
+
     /** Substitui as cotas do ciclo. A soma (ou o valor por pessoa) tem de fechar com a despesa. */
     suspend fun replaceShares(
         cycleId: String,

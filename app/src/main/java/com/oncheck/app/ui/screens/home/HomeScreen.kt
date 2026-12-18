@@ -23,10 +23,7 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -59,7 +56,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -76,6 +72,7 @@ import com.oncheck.app.domain.model.MonthSummary
 import com.oncheck.app.domain.model.SyncPhase
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
+import com.oncheck.app.ui.common.TopBarActions
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDate
 import com.oncheck.app.ui.common.formatMonthName
@@ -156,17 +153,6 @@ fun HomeScreen(
     }
 
     val actionInProgress = categoryMutationState == UiState.Loading
-    val notificationsDescription =
-        if (unreadNotifications > 0) {
-            pluralStringResource(
-                R.plurals.notifications_bell_unread_description,
-                unreadNotifications,
-                unreadNotifications,
-            )
-        } else {
-            stringResource(R.string.notifications_bell_description)
-        }
-
     LaunchedEffect(deletedExpenseId) {
         val id = deletedExpenseId
         if (id == null) {
@@ -225,31 +211,12 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
-                    TextButton(onClick = onTrash) {
-                        Text(stringResource(R.string.home_trash))
-                    }
-                    TextButton(onClick = onHistory) {
-                        Text(stringResource(R.string.home_history))
-                    }
-                    IconButton(
-                        onClick = onNotifications,
-                        modifier = Modifier.semantics { contentDescription = notificationsDescription },
-                    ) {
-                        BadgedBox(
-                            badge = {
-                                if (unreadNotifications > 0) {
-                                    Badge(modifier = Modifier.clearAndSetSemantics { }) {
-                                        Text(unreadNotifications.toString())
-                                    }
-                                }
-                            },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Notifications,
-                                contentDescription = null,
-                            )
-                        }
-                    }
+                    TopBarActions(
+                        unreadNotifications = unreadNotifications,
+                        onTrash = onTrash,
+                        onHistory = onHistory,
+                        onNotifications = onNotifications,
+                    )
                 },
             )
         },
@@ -351,6 +318,18 @@ fun HomeScreen(
                                                 Icons.Default.Add,
                                                 contentDescription = stringResource(R.string.category_add),
                                             )
+                                        }
+                                    }
+                                }
+                            }
+                            if (selectionMode) {
+                                item {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End,
+                                    ) {
+                                        TextButton(onClick = viewModel::selectAll) {
+                                            Text(stringResource(R.string.action_select_all))
                                         }
                                     }
                                 }
