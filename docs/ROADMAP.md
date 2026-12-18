@@ -1,12 +1,14 @@
 # Roadmap do OnCheck
 
-**Versão:** 1.8 · **Data:** 05/12/2026
+**Versão:** 1.9 · **Data:** 18/12/2026
 **Objetivo:** levar o OnCheck (leitura de recibos com IA + controle de despesas) até um app
 completo para a inscrição na VibeDroid, construído em **branch → PR → issues** por feature, e
 entregue com **repositório público, releases de APK assinado e um roteiro que permita aos
 avaliadores testar todas as features nos próprios celulares**.
 
-> **Histórico:** a 1.8 registra a rolagem da tela de edição da despesa (M0.24), bug que apareceu
+> **Histórico:** a 1.9 registra os eventos (seção 2.6 e M9): ocasião pessoal ou da família,
+> com edições, etapas, teto, meta e o limite mensal por categoria. A 1.8 registra a rolagem da
+> tela de edição da despesa (M0.24), bug que apareceu
 > na verificação da M3.16. A 1.7 registra os itens no detalhe da despesa (M3.16), lacuna que
 > apareceu no teste dos itens da nota. A 1.6 audita as tarefas do roadmap contra as issues do
 > GitHub, cria o backlog completo de M3 a M8, registra os itens da nota (M2.25 e M2.26), renumera a
@@ -32,7 +34,7 @@ avaliadores testar todas as features nos próprios celulares**.
 
 | Termo | Significado |
 |---|---|
-| **Fase (M0–M8)** | Agrupamento de trabalho. Vira um *milestone* no GitHub. |
+| **Fase (M0–M9)** | Agrupamento de trabalho. Vira um *milestone* no GitHub. |
 | **Branch** | Uma feature pequena e revisável. Vira um PR para `main`. |
 | **Issue (`M2.3`)** | Uma tarefa com critérios de aceitação. Os códigos são referências deste documento; no GitHub passam a ser `#n`. |
 | **Spec** | O detalhamento de um branch para o agente que vai executá-lo: arquivos, passos, critérios de aceitação e verificação. Fica em `docs/specs/<fase>/<branch>.md`. |
@@ -397,6 +399,90 @@ Não se inventa uma feature de conta só para a demo.
 | Segredo ou dado pessoal no repositório público | Auditoria de histórico e de Actions antes da virada; rotação de qualquer segredo real; LGPD na política. |
 | Emulador ou aparelho sem GMS não representa a avaliação | IA só é considerada testada em celular real; emulador fica para layout e fluxos sem IA. |
 
+### 2.6 Eventos: ocasião, etapas, teto e meta
+
+**Decisão.** Um evento é uma ocasião com começo e fim — formatura, viagem, churrasco — e não
+uma segunda despesa. A nota continua sendo a prova do gasto. O evento agrupa notas e compara o
+plano com o que aconteceu.
+
+É um objeto só, com dois escopos:
+
+- **Pessoal**, na aba Despesas. Funciona como visitante, offline e sem conta. Fica no aparelho.
+- **Família**, na aba Família. Precisa de conta. Os membros veem o evento. A etapa usa a
+  divisão que já existe na seção 2.3 ("um paga por todos" ou "cada um registra a sua"), sem um
+  segundo livro-caixa.
+
+Único ou recorrente. A série gera edições, no mesmo espírito do ciclo da família: "aluguel" é
+a série e "aluguel de janeiro" é a edição. Encerrar uma edição congela os números. Se a série
+continua, a próxima edição copia as etapas com as datas deslocadas e sem os recibos.
+
+```mermaid
+erDiagram
+    event_series ||--o{ event_edition : gera
+    event_edition ||--o{ event_stage : planeja
+    event_edition ||--o{ event_limit : limita
+    event_edition ||--o{ event_contribution : arrecada
+    expense |o--o| event_link : pode_entrar
+    event_link }o--|| event_edition : pertence
+    event_link }o--o| event_stage : cobre
+    family |o--o{ event_series : pode_possuir
+```
+
+| Entidade | Papel |
+|---|---|
+| `event_series` | Nome, escopo (`PESSOAL` ou `FAMILIA`), família opcional, recorrência (`UNICA`, `MENSAL` ou `ANUAL`). |
+| `event_edition` | Intervalo e situação (`PLANEJANDO`, `EM_ANDAMENTO`, `ENCERRADO`, `CANCELADO`). Encerrada congela os números. Cancelada guarda o histórico. |
+| `event_stage` | Nome, valor previsto em centavos, prazo e situação (`PLANEJADA`, `COM_NOTA`, `PAGA`). Na família, pode apontar para uma `shared_expense` já existente, sem copiar o valor. |
+| `event_limit` | Teto ou meta, do evento inteiro ou de uma categoria dentro dele. Os dois tipos podem coexistir. |
+| `event_link` | Liga uma despesa a no máximo uma edição e, se a pessoa quiser, a uma etapa. A nota entra inteira. |
+| `event_contribution` | Aporte para a meta (foto ou valor). Não é despesa e não entra no total do mês. |
+
+**Teto, meta e o mês.** Teto é quanto se pretende gastar. Meta é quanto se pretende arrecadar.
+O limite mensal por categoria na Home é a mesma regra com outro escopo: o mês, não a ocasião.
+Estourar avisa em português, mostra quanto passou e salva a nota mesmo assim. A despesa do mês
+entra nesse limite uma vez, mesmo quando também está ligada a um evento.
+
+**Etapas e a nota.** A etapa é o plano antes de existir o recibo. Na revisão, ao lado de
+"Dividir com a família", a pessoa pode incluir a nota neste evento e, se quiser, nesta etapa.
+Também dá para ligar ou desligar depois, no detalhe da despesa. Quando a nota entra, o valor
+real substitui o previsto e a diferença aparece. Sem nota, a soma usa o previsto.
+
+A despesa continua contando uma vez no mês, pela data dela. O evento é outra lente. Apagar o
+evento, ou sair da família, só desfaz o vínculo: a despesa permanece. O comprovante de um
+aporte usa o mesmo caminho da foto e da leitura, e conta só em "arrecadado".
+
+**Fim da edição.** A tela mostra previsto, arrecadado e gasto. Na família, quem deve para quem
+continua em `feat/familia/saldos-e-acertos`. O evento não cria uma segunda conta de acerto.
+
+**Encerrado** não aceita nota nova. **Cancelado** guarda o histórico e também não aceita nota
+nova.
+
+**O que acompanha o núcleo:**
+
+- Modelos prontos (churrasco, viagem, formatura e vaquinha) com etapas típicas, que a pessoa
+  apaga antes de criar. Uma frase opcional sugere etapas. Nada é criado sem confirmação. Sem
+  rede, os quatro modelos locais continuam disponíveis. É P2.
+- O prazo da etapa usa o canal Prazos e a antecedência já salva em Lembretes (M5.6). Estouro
+  de teto gera um aviso só, sem repetir todo dia. Canal desligado ou sem permissão não mostra
+  nada no sistema; a central do app continua valendo.
+- A foto de um recibo da família só aparece para os membros se a despesa foi incluída naquele
+  evento. Evento pessoal não sincroniza para a família.
+
+**Aluguel.** No pessoal, é um evento recorrente de uma etapa. Na família, a etapa aponta para
+a despesa compartilhada que já existe.
+
+**Fora da v1.** Repartir os itens de uma nota entre etapas, mapa e transformar o evento em
+quadro de tarefas.
+
+**Ordem e corte.** Os branches pessoais começam quando despesas e a central de notificações
+estiverem na `main`. O escopo família espera os dois modos de despesa da família e o envio de
+comprovantes (M6). M9 não bloqueia a release de M8. Se o prazo apertar, corte a fase de baixo
+para cima: modelos, família, limite mensal, lembretes, recorrência e, por último, o núcleo
+pessoal. Registre o corte nesta seção.
+
+**Spec.** Cada branch ganha a spec em `docs/specs/M9/` na véspera da implementação, como manda
+o fluxo de trabalho. Esta seção é a decisão; a spec não antecipa o código que ainda não existe.
+
 ---
 
 ## 3. Convenções de Git e GitHub
@@ -432,7 +518,8 @@ para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
 **Labels** (cores e descrições na spec `chore/labels-e-milestones`): `tipo: feature`, `tipo: bug`,
 `tipo: chore`, `tipo: refactor`, `tipo: teste`, `tipo: docs`, `tipo: spike` ·
 `prioridade: alta`, `prioridade: baixa` · `agente` · `épico: ia`, `épico: contas`,
-`épico: família`, `épico: notificações`, `épico: configurações`, `épico: entrega`.
+`épico: família`, `épico: notificações`, `épico: configurações`, `épico: eventos`,
+`épico: entrega`.
 
 **Regras de bolso:**
 
@@ -459,11 +546,16 @@ para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
 | M5 | Central de notificações | `feat/notificacoes/centro` · `feat/notificacoes/canais-e-permissoes` |
 | M6 | Família | `feat/familia/modelo-de-dados` · `feat/familia/criar-gerenciar` · `feat/familia/convites` · `feat/familia/tela-familia` · `feat/familia/despesa-um-paga-por-todos` · `feat/familia/comprovantes-nuvem` · `feat/familia/despesa-cada-um-registra` · `feat/familia/prazos-notificacoes` · `feat/familia/recorrencia` |
 | M7 | Compartilhamento e configurações | `feat/compartilhar-nota-link` · `feat/compartilhar-imagem` · `feat/configuracoes/tema` · `feat/configuracoes/tela` |
+| M9 | Eventos | `feat/eventos/modelo` · `feat/eventos/tela` · `feat/eventos/etapas` · `feat/eventos/vincular-despesa` · `feat/eventos/tetos-e-metas` · `feat/eventos/recorrencia` · `feat/eventos/lembretes` · `feat/eventos/orcamento-mensal` · `feat/eventos/familia` · `feat/eventos/modelos` |
 | M8 | Qualidade e release | `test/viewmodels-e-repositorios` · `test/ui-compose` · `feat/onboarding` · `feat/empty-states-polimento` · `feat/acessibilidade` · `feat/ia/app-check-producao` · `chore/release` · `chore/backend-avaliacao` · `test/dispositivos-e-versoes` · `docs/avaliacao` · `chore/repositorio-publico` |
 
 **Épicos (issues-mãe):** IA de recibos (M2, #227), Contas e sincronização (M4, #228), Central de
-notificações (M5, #229), Família (M6, #230), Configurações (M7, #231) e Entrega para avaliadores
-(M8, #114).
+notificações (M5, #229), Família (M6, #230), Configurações (M7, #231), Eventos (M9, #284) e
+Entrega para avaliadores (M8, #114).
+
+M9 não bloqueia a release. Os branches pessoais podem começar quando despesas e a central de
+notificações estiverem na `main`. O escopo família espera M6. Se o prazo apertar, corte M9 de
+baixo para cima, como na seção 2.6.
 
 `feat/configuracoes/tema` pode ser puxado para logo após M1 se você quiser o seletor
 claro/escuro mais cedo.
@@ -1064,10 +1156,125 @@ P1 · M · depende de `feat/configuracoes/tema`
 - M7.8 — Dados: exportar CSV, apagar dados locais com confirmação e status de sync.
 - M7.9 — Sobre: versão, licenças de código aberto e política de privacidade.
 
+### M9 — Eventos
+
+Objetivo: agrupar notas numa ocasião, pessoal ou da família, e comparar o plano com o que foi
+gasto e arrecadado. A decisão está na seção 2.6. A spec de cada branch é criada na véspera, em
+`docs/specs/M9/`. Dinheiro em centavos. Uma despesa entra em no máximo uma edição, inteira, e
+continua contando uma vez no mês.
+
+#### `feat/eventos/modelo` — Modelo do evento
+P1 · M · depende de `feat/cadastro-manual-despesa`
+
+**Spec:** `docs/specs/M9/feat-eventos-modelo.md` (criar antes de implementar)
+
+- M9.1 — Entidades locais: série, edição, etapa, limite, vínculo e aporte. O escopo já distingue
+  pessoal e família, com família nula até o branch da família. Migration do Room, sem
+  `fallbackToDestructiveMigration`.
+- M9.2 — Regras puras, com tabela de casos: uma despesa em no máximo uma edição; a nota entra
+  inteira; estourar o teto não impede salvar; apagar o evento só desfaz o vínculo; encerrar
+  congela; a edição seguinte da série copia etapas com datas deslocadas e sem recibos; previsto,
+  arrecadado e gasto. *Aceita:* aporte não entra no total do mês.
+- M9.3 — Repositório com escrita em transação e testes de DAO com Room em memória.
+
+#### `feat/eventos/tela` — Eventos na aba Despesas
+P1 · M · depende de `feat/eventos/modelo`
+
+**Spec:** `docs/specs/M9/feat-eventos-tela.md` (criar antes de implementar)
+
+- M9.4 — Criar evento pessoal a partir da aba Despesas: nome, intervalo, único ou recorrente.
+  Visitante cria sem conta. *Aceita:* funciona offline.
+- M9.5 — Lista, detalhe e estados vazio e de erro. O detalhe mostra previsto, arrecadado e
+  gasto. Situações: planejando, em andamento, encerrado e cancelado. *Aceita:* encerrado e
+  cancelado recusam nota nova; cancelado guarda o histórico.
+
+#### `feat/eventos/etapas` — Etapas
+P1 · M · depende de `feat/eventos/tela`
+
+**Spec:** `docs/specs/M9/feat-eventos-etapas.md` (criar antes de implementar)
+
+- M9.6 — Criar, editar e remover etapa com valor previsto, prazo e situação (planejada, com
+  nota, paga).
+- M9.7 — A soma da edição usa o valor da nota quando a etapa tem recibo e o previsto quando
+  não tem, e mostra a diferença.
+
+#### `feat/eventos/vincular-despesa` — Ligar a nota ao evento
+P1 · M · depende de `feat/eventos/etapas`
+
+**Spec:** `docs/specs/M9/feat-eventos-vincular-despesa.md` (criar antes de implementar)
+
+- M9.8 — Na revisão, ao lado de "Dividir com a família", incluir a nota neste evento e, se
+  houver etapa, nesta etapa. A nota entra inteira.
+- M9.9 — No detalhe da despesa, ligar ou desligar depois. *Aceita:* a despesa continua uma vez
+  no mês, pela data dela; desligar ou apagar o evento não apaga a despesa.
+
+#### `feat/eventos/tetos-e-metas` — Teto, meta e aporte
+P1 · M · depende de `feat/eventos/vincular-despesa`
+
+**Spec:** `docs/specs/M9/feat-eventos-tetos-e-metas.md` (criar antes de implementar)
+
+- M9.10 — Teto e meta opcionais no evento, inclusive os dois juntos, e teto por categoria
+  dentro do evento.
+- M9.11 — Passar do teto avisa em português, mostra quanto passou e salva a despesa. Aporte
+  (foto ou valor) conta na meta e não entra no total do mês.
+
+#### `feat/eventos/recorrencia` — Edições recorrentes
+P1 · M · depende de `feat/eventos/etapas`
+
+**Spec:** `docs/specs/M9/feat-eventos-recorrencia.md` (criar antes de implementar)
+
+- M9.12 — Série mensal ou anual. Encerrar congela a edição. A próxima copia as etapas com as
+  datas deslocadas e sem os recibos. O aluguel pessoal é uma série de uma etapa. *Aceita:* a
+  edição anterior não é duplicada.
+
+#### `feat/eventos/lembretes` — Prazos das etapas
+P1 · P · depende de `feat/eventos/etapas`, `feat/eventos/tetos-e-metas` e
+`feat/notificacoes/canais-e-permissoes`
+
+**Spec:** `docs/specs/M9/feat-eventos-lembretes.md` (criar antes de implementar)
+
+- M9.13 — Lembrete local da etapa no canal Prazos, com a antecedência salva em Lembretes.
+  Estouro de teto gera um aviso único. *Aceita:* canal desligado ou sem permissão não mostra
+  nada no sistema; a central do app continua valendo.
+
+#### `feat/eventos/orcamento-mensal` — Limite mensal por categoria
+P1 · P · depende de `feat/eventos/tetos-e-metas` e `feat/dashboard-home`
+
+**Spec:** `docs/specs/M9/feat-eventos-orcamento-mensal.md` (criar antes de implementar)
+
+- M9.14 — Na Home, limite mensal opcional por categoria, a mesma regra do teto com escopo no
+  mês. *Aceita:* estourar avisa e não bloqueia; a despesa entra nesse limite uma vez, mesmo
+  ligada a um evento.
+
+#### `feat/eventos/familia` — Evento da família
+P1 · G · depende de `feat/eventos/vincular-despesa`, `feat/eventos/tetos-e-metas`,
+`feat/familia/despesa-cada-um-registra` e `feat/familia/comprovantes-nuvem`
+
+**Spec:** `docs/specs/M9/feat-eventos-familia.md` (criar antes de implementar)
+
+- M9.15 — Criar o evento na aba Família, visível para os membros. Visitante vê que precisa de
+  conta, no mesmo tom do resto da família.
+- M9.16 — A etapa da família usa "um paga por todos" ou "cada um registra a sua". Quando a
+  despesa compartilhada já existe, a etapa aponta para ela e não copia o valor.
+- M9.17 — A foto do recibo só aparece para os membros se a despesa foi incluída naquele evento.
+  Evento pessoal não sincroniza para a família.
+- M9.18 — Encerrar mostra previsto, arrecadado e gasto. Quem deve para quem continua em
+  `feat/familia/saldos-e-acertos`.
+
+#### `feat/eventos/modelos` — Modelos prontos
+P2 · P · depende de `feat/eventos/etapas`
+
+**Spec:** `docs/specs/M9/feat-eventos-modelos.md` (criar antes de implementar)
+
+- M9.19 — Modelos churrasco, viagem, formatura e vaquinha, com etapas sugeridas que a pessoa
+  apaga antes de criar.
+- M9.20 — Uma frase opcional sugere etapas. Nada é criado sem a pessoa confirmar. *Aceita:*
+  sem rede, os quatro modelos locais continuam disponíveis.
+
 ### M8 — Qualidade e release
 
 Objetivo: fechar cobertura, polimento, acessibilidade e a entrega pública. As features de M0 a
-M7 precisam estar na `main`. O portão de entrega está na seção 2.5: repositório público, APK
+M7 precisam estar na `main`. M9 não entra nesse portão. O portão de entrega está na seção 2.5: repositório público, APK
 assinado em Releases, IA funcionando fora da Play Store, backend de avaliação no ar e roteiro
 de teste por feature. A release de avaliação só é publicada depois de M8.11 a M8.15, do smoke
 test de M8.20 a M8.21 e do guia de M8.22 a M8.24; M8.16 é a publicação, executada por último, e
@@ -1195,11 +1402,14 @@ Fora do roadmap principal. Só depois da linha de corte do M8.
 | `feat/familia/confirmacao-de-pagamento` | Os outros membros confirmam a cota registrada por alguém |
 | `feat/familia/pagador-rotativo` | Pagador muda a cada ciclo (o rodízio de verdade) |
 | `feat/gps-localizacao-mapa` | Escolher o ponto no mapa e ver despesas por perto (exige chave do Google Maps) |
-| `feat/orcamentos` | Orçamento mensal por categoria com alertas |
 | `feat/widget-gasto-mensal` | Widget de tela inicial com o total do mês |
-| `feat/despesas-recorrentes-pessoais` | Recorrência nas despesas individuais (reaproveita o conceito de ciclo) |
 | `refactor/multi-modulo` | Dividir em módulos Gradle (`core` e `feature`) com plugins de convenção |
 | `feat/exportar-pdf` | Relatório mensal em PDF |
+
+O limite mensal por categoria e a recorrência pessoal saíram desta lista e estão em M9
+(`feat/eventos/orcamento-mensal` e `feat/eventos/recorrencia`). Quem deve para quem na família
+continua aqui, em `feat/familia/saldos-e-acertos`: o evento só mostra previsto, arrecadado e
+gasto.
 
 ---
 

@@ -384,6 +384,22 @@ passagem.
 | AV-51 | Feche o app pelo recente e abra de novo no meio de uma revisão. | O comportamento é previsível: ou o estado é restaurado, ou o app volta para uma tela segura sem perder despesas salvas. | ✅ |
 | AV-52 | Instale uma versão nova por cima da anterior e abra. | Os dados locais continuam; a versão exibida em Sobre é a nova. | ⏳ |
 
+### 5.11 Eventos
+
+Enquanto M9 não estiver na release, estes casos ficam pendentes. A ausência da tela no APK
+atual não é falha. O contrato está na seção 2.6 do roadmap.
+
+| ID | Passos | Resultado esperado | Estado |
+|---|---|---|---|
+| AV-103 | Na aba Despesas, sem conta, crie um evento com nome e datas. Feche o app e abra de novo. | O evento aparece na lista. O detalhe mostra previsto, arrecadado e gasto zerados. O evento continua lá depois de reabrir. | ⏳ |
+| AV-104 | Adicione uma etapa com valor previsto e prazo. Ligue uma despesa a outra etapa. | A soma usa o previsto onde não há nota e o valor da nota onde há. A diferença entre previsto e nota aparece. | ⏳ |
+| AV-105 | Na revisão de um recibo, inclua a nota inteira no evento e numa etapa. No detalhe da despesa, desligue o evento. Apague o evento. | A despesa continua uma vez no total do mês, pela data dela. Desligar ou apagar o evento não apaga a despesa. | ⏳ |
+| AV-106 | Defina um teto abaixo do valor da nota e uma meta. Registre um aporte com foto ou valor. | O app avisa quanto passou do teto e salva a despesa. A meta sobe com o aporte. O aporte não entra no total do mês. | ⏳ |
+| AV-107 | Na Home, defina um limite mensal para uma categoria e lance uma despesa acima dele, também ligada a um evento. | O aviso aparece e a despesa é salva. Ela conta uma vez no limite do mês. | ⏳ |
+| AV-108 | Crie um evento recorrente de uma etapa, encerre a edição e abra a próxima. | A edição encerrada não muda. A próxima traz a etapa com a data deslocada e sem o recibo. | ⏳ |
+| AV-109 | Crie um evento pelo modelo Churrasco e apague uma etapa sugerida antes de confirmar. Sem internet, abra a lista de modelos. | As etapas que sobraram são as do evento. Os quatro modelos locais ainda aparecem. Nada é criado sem confirmar. | ⏳ |
+| AV-110 | Com duas contas na mesma família, crie um evento na aba Família e uma etapa "um paga por todos". Inclua uma despesa com foto. Encerre. | O outro membro vê o evento e a foto. Uma despesa pessoal que não foi incluída no evento não mostra a foto para a família. O encerramento mostra previsto, arrecadado e gasto, sem uma segunda conta de quem deve. | ⏳ |
+
 ## 6. Privacidade e dados
 
 - As despesas confirmadas ficam no banco local do aparelho (Room).
