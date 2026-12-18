@@ -542,7 +542,7 @@ para manter o histórico linear. Meta: abaixo de ~600 linhas por PR.
 | M1 | Estrutura do app | `feat/icone-adaptativo` · `feat/tema-material3` · `refactor/strings-recursos` · `feat/splash-screen` · `feat/navegacao-inferior` · `feat/cadastro-manual-despesa` · `feat/editar-excluir-despesa` · `feat/detalhe-despesa-voltar` · `fix/navegacao-botao-escanear` |
 | M2 | IA de recibos (prioridade máxima) | `feat/ia/saida-estruturada` · `feat/ia/migracao-firebase-ai` · `feat/ia/ocr-ml-kit` · `feat/ia/pipeline-hibrido` · `spike/benchmark-extracao` · `feat/ia/revisao-inteligente` · `feat/ia/foto-do-recibo` · `feat/despesas/itens-da-nota` · `feat/ia/itens-da-nota` · `spike/ia/avaliar-modelos-llm` |
 | M3 | Despesas e dashboard | `feat/dashboard-home` · `feat/selecao-multipla-despesas` · `feat/detalhe-despesa-itens` · `feat/gps-localizacao` · `feat/busca-e-filtros` · `feat/exportar-csv` |
-| M4 | Contas, modo visitante e sincronização | `spike/contas-prova-de-conceito` · `feat/contas/schema-remoto` · `feat/contas/cliente-supabase` · `feat/contas/modo-visitante` · `feat/contas/cadastro-email-senha` · `feat/contas/login-google` · `feat/contas/perfil` · `feat/contas/gerenciar-conta` · `feat/contas/sincronizacao` · `feat/contas/migrar-dados-visitante` · `feat/contas/recuperar-senha` · `feat/contas/lixeira-despesas` · `fix/contas/nome-e-foto-google` |
+| M4 | Contas, modo visitante e sincronização | `spike/contas-prova-de-conceito` · `feat/contas/schema-remoto` · `feat/contas/cliente-supabase` · `feat/contas/modo-visitante` · `feat/contas/cadastro-email-senha` · `feat/contas/login-google` · `feat/contas/perfil` · `feat/contas/gerenciar-conta` · `feat/contas/sincronizacao` · `feat/contas/migrar-dados-visitante` · `feat/contas/recuperar-senha` · `feat/contas/lixeira-despesas` · `fix/contas/nome-e-foto-google` · `fix/contas/cache-perfil` |
 | M5 | Central de notificações | `feat/notificacoes/centro` · `feat/notificacoes/canais-e-permissoes` |
 | M6 | Família | `feat/familia/modelo-de-dados` · `feat/familia/criar-gerenciar` · `feat/familia/convites` · `feat/familia/tela-familia` · `feat/familia/despesa-um-paga-por-todos` · `feat/familia/comprovantes-nuvem` · `feat/familia/despesa-cada-um-registra` · `feat/familia/prazos-notificacoes` · `feat/familia/recorrencia` |
 | M7 | Compartilhamento e configurações | `feat/compartilhar-nota-link` · `feat/compartilhar-imagem` · `feat/configuracoes/tema` · `feat/configuracoes/tela` |
@@ -1018,6 +1018,13 @@ P1 · P · depende de `feat/contas/perfil` e `feat/contas/login-google`
   Google quando ainda não houver valor salvo. Sem nome no Google, continua "Sem nome"; sem foto,
   continua o ícone de pessoa. Nome ou foto que a pessoa já editou não são trocados. Conta só com
   e-mail não muda.
+
+#### `fix/contas/cache-perfil` — Cache local do nome e da foto
+P1 · P · depende de `feat/contas/perfil`
+
+- M4.35 — Ao reabrir o app, mostrar na hora o nome e a foto já conhecidos desta conta, sem esperar
+  o download. A nuvem continua sendo a fonte. Troca de conta, saída e exclusão não podem mostrar
+  o perfil de outra pessoa. Sem rede, o cache desta conta permanece.
 
 ### M5 — Central de notificações
 
