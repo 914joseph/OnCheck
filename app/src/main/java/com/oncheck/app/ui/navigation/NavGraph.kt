@@ -316,11 +316,13 @@ private fun MainScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onScan) {
-                Icon(
-                    Icons.Filled.PhotoCamera,
-                    contentDescription = stringResource(R.string.action_scan),
-                )
+            if (selectedTab == TopTab.Home) {
+                FloatingActionButton(onClick = onScan) {
+                    Icon(
+                        Icons.Filled.PhotoCamera,
+                        contentDescription = stringResource(R.string.action_scan),
+                    )
+                }
             }
         },
         floatingActionButtonPosition = FabPosition.Center,

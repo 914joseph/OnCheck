@@ -123,6 +123,7 @@ do caso (por exemplo, `AV-12`).
 | AV-02 | Feche e abra o app de novo. | O app abre direto na tela inicial, sem mostrar o "Bem-vindo" outra vez; nenhum dado é perdido. | ⏳ |
 | AV-03 | Negue a permissão de câmera ao abrir o scanner. | Aparece uma mensagem clara; ainda é possível escolher uma foto da galeria e voltar. | ✅ |
 | AV-04 | Alterne entre as abas Despesas, Família e Perfil. | A navegação funciona; as abas ainda vazias mostram um estado informativo, sem travar. | ✅ |
+| AV-99 | Na aba Despesas, confira o botão de escanear e toque nele; volte e alterne para Família e depois Perfil. No Perfil, toque em **Sair** e cancele o aviso; volte para Despesas. | O botão de escanear aparece só em Despesas e abre o scanner como antes; em Família e Perfil ele não cobre o conteúdo; no Perfil, **Sair** aparece inteiro e abre o aviso; ao voltar para Despesas, o botão reaparece. | ⏳ |
 
 ### 5.2 Cadastro manual e edição
 
@@ -318,6 +319,12 @@ já está vinculada a outro usuário.". O preenchimento ao vincular um Google qu
 a ninguém, e o caso de uma conta Google sem foto, não rodaram: o emulador tem uma conta Google só,
 já usada como único login, e essa conta tem foto. A conta Google original continuou com nome, foto
 e vínculo depois disso. Não foi repetido no APK de release.
+AV-99 passou no emulador em build de debug deste branch. Na aba Despesas o botão de escanear abriu
+o scanner; em Família e Perfil ele não apareceu. No Perfil, o botão **Sair** ficou inteiro e abriu
+o diálogo de saída, que foi cancelado. Ao voltar para Despesas, o botão reapareceu. Na Home, a
+seleção múltipla de duas despesas de teste (criadas e excluídas em modo avião, com o banco local
+restaurado depois) mostrou o botão de excluir no canto, pediu confirmação de "2 notas" e removeu o
+lote com "2 notas excluídas" e **Desfazer**. Não foi repetido no APK de release.
 
 ### 5.7 Notificações
 
