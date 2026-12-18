@@ -8,9 +8,16 @@ import com.oncheck.app.data.local.CategoryDao
 import com.oncheck.app.data.local.ContentResolverCsvWriter
 import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ExpenseItemDao
+import com.oncheck.app.data.local.FamilyDao
+import com.oncheck.app.data.local.FamilyInviteDao
+import com.oncheck.app.data.local.FamilyMemberDao
 import com.oncheck.app.data.local.GuestModePreferences
 import com.oncheck.app.data.local.NotificationDao
+import com.oncheck.app.data.local.PaymentDao
 import com.oncheck.app.data.local.ReminderPreferencesStore
+import com.oncheck.app.data.local.ShareDao
+import com.oncheck.app.data.local.SharedExpenseCycleDao
+import com.oncheck.app.data.local.SharedExpenseDao
 import com.oncheck.app.data.notification.AndroidNotificationPermission
 import com.oncheck.app.data.notification.AndroidSystemNotifier
 import com.oncheck.app.data.repository.AccountRepositoryImpl
@@ -121,6 +128,7 @@ object DatabaseModule {
                 AppDatabase.MIGRATION_6_7,
                 AppDatabase.MIGRATION_7_8,
                 AppDatabase.MIGRATION_8_9,
+                AppDatabase.MIGRATION_9_10,
             ).addCallback(AppDatabase.CALLBACK)
             .build()
 
@@ -135,4 +143,25 @@ object DatabaseModule {
 
     @Provides
     fun provideNotificationDao(database: AppDatabase): NotificationDao = database.notificationDao()
+
+    @Provides
+    fun provideFamilyDao(database: AppDatabase): FamilyDao = database.familyDao()
+
+    @Provides
+    fun provideFamilyMemberDao(database: AppDatabase): FamilyMemberDao = database.familyMemberDao()
+
+    @Provides
+    fun provideFamilyInviteDao(database: AppDatabase): FamilyInviteDao = database.familyInviteDao()
+
+    @Provides
+    fun provideSharedExpenseDao(database: AppDatabase): SharedExpenseDao = database.sharedExpenseDao()
+
+    @Provides
+    fun provideSharedExpenseCycleDao(database: AppDatabase): SharedExpenseCycleDao = database.sharedExpenseCycleDao()
+
+    @Provides
+    fun provideShareDao(database: AppDatabase): ShareDao = database.shareDao()
+
+    @Provides
+    fun providePaymentDao(database: AppDatabase): PaymentDao = database.paymentDao()
 }
