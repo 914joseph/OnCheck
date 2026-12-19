@@ -9,6 +9,9 @@ import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.Share
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
+import com.oncheck.app.domain.model.UserProfile
+import com.oncheck.app.domain.repository.ProfileRepository
+import com.oncheck.app.testing.FakeFamilyInviteRepository
 import com.oncheck.app.testing.FakeFamilyRepository
 import com.oncheck.app.testing.FakeSessionManager
 import com.oncheck.app.testing.FakeSharedExpenseRepository
@@ -78,6 +81,7 @@ class FamilyManageViewModelTest {
             val memberView = manageViewModel(repository, family.id, "member")
             val memberContent = collectContent(memberView)
             assertFalse(memberContent.canEdit)
+            assertFalse(memberContent.canInvite)
             assertFalse(memberContent.canDelete)
             assertFalse(memberContent.members.first { it.userId == "admin" }.canPromote)
 
@@ -191,15 +195,37 @@ class FamilyManageViewModelTest {
             assertNull(repository.observeFamily(family.id).first())
         }
 
+    @Test
+    fun `the owner issues an invite with their name`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val family = repository.createFamily("Casa", "owner")
+            val invites = FakeFamilyInviteRepository()
+            invites.bindFamily(family.id, family.name, "owner")
+            val viewModel = manageViewModel(repository, family.id, "owner", invites = invites)
+
+            assertTrue(collectContent(viewModel).canInvite)
+            viewModel.invite()
+            runCurrent()
+
+            val issued = viewModel.issuedInvite.value
+            assertEquals("Ana", issued?.invite?.inviterName)
+            assertEquals(family.id, issued?.invite?.familyId)
+            assertTrue(issued?.link?.startsWith("oncheck://convite?code=") == true)
+        }
+
     private fun TestScope.manageViewModel(
         repository: FakeFamilyRepository,
         familyId: String,
         userId: String,
         expenses: FakeSharedExpenseRepository = FakeSharedExpenseRepository(),
+        invites: FakeFamilyInviteRepository = FakeFamilyInviteRepository(),
     ) = FamilyManageViewModel(
         SavedStateHandle(mapOf("familyId" to familyId)),
         FakeSessionManager(authenticatedSession(userId)),
         repository,
+        invites,
+        FakeProfiles(),
         expenses,
     )
 
@@ -259,6 +285,14 @@ class FamilyManageViewModelTest {
             listOf(Share(cycleId = cycle.id, memberId = memberId, amountCents = 100)),
         )
     }
+}
+
+private class FakeProfiles : ProfileRepository {
+    override suspend fun load() = UserProfile(displayName = "Ana", avatarJpeg = null)
+
+    override suspend fun updateDisplayName(raw: String) = raw
+
+    override suspend fun updateAvatar(jpeg: ByteArray) = Unit
 }
 
 private suspend fun FakeFamilyRepository.saveActiveMember(

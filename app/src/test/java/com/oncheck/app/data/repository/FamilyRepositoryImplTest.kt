@@ -5,8 +5,12 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.oncheck.app.data.local.AppDatabase
 import com.oncheck.app.domain.model.FamilyInvite
+import com.oncheck.app.domain.model.FamilyInviteRules
 import com.oncheck.app.domain.model.FamilyMember
 import com.oncheck.app.domain.model.FamilyRole
+import com.oncheck.app.domain.model.InviteActionResult
+import com.oncheck.app.domain.model.InviteClosedReason
+import com.oncheck.app.domain.model.InviteStatus
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.Payment
 import com.oncheck.app.domain.model.Recurrence
@@ -15,12 +19,15 @@ import com.oncheck.app.domain.model.Share
 import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
+import com.oncheck.app.testing.FakeRemoteDataSource
+import com.oncheck.app.testing.FakeSessionManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,7 +49,15 @@ class FamilyRepositoryImplTest {
                 ).allowMainThreadQueries()
                 .build()
         families = FamilyRepositoryImpl(database, database.familyDao(), database.familyMemberDao())
-        invites = FamilyInviteRepositoryImpl(database.familyDao(), database.familyInviteDao())
+        invites =
+            FamilyInviteRepositoryImpl(
+                database,
+                database.familyDao(),
+                database.familyMemberDao(),
+                database.familyInviteDao(),
+                FakeRemoteDataSource(),
+                NotificationRepositoryImpl(database.notificationDao(), FakeSessionManager()),
+            )
         expenses =
             SharedExpenseRepositoryImpl(
                 database,
@@ -275,6 +290,95 @@ class FamilyRepositoryImplTest {
 
             expenses.replaceShares(cycle.id, emptyList())
             assertEquals(emptySet<String>(), expenses.memberIdsWithPendingShares(listOf(owner.id)))
+        }
+
+    @Test
+    fun `accept adds the member once and tells the creator`() =
+        runBlocking {
+            val family = families.createFamily("Casa", "user-1", now = 1_000)
+            val issued = invites.issueInvite(family.id, "user-1", "Ana", now = 1_000) { "Casa12ab" }
+
+            val joined = invites.accept(issued.invite.code, "user-2", "Bia", now = 1_000)
+
+            assertEquals(family.id, (joined as InviteActionResult.Joined).familyId)
+            assertEquals(InviteStatus.ACCEPTED, invites.findByCode("Casa12ab")?.status)
+            assertEquals(
+                setOf("user-1", "user-2"),
+                families
+                    .observeMembers(family.id)
+                    .first()
+                    .map { it.userId }
+                    .toSet(),
+            )
+            val again = invites.accept("Casa12ab", "user-3", "Caio", now = 1_000)
+            assertEquals(InviteClosedReason.USED, (again as InviteActionResult.Closed).reason)
+            assertEquals(2, families.observeMembers(family.id).first().size)
+            val notice =
+                database
+                    .notificationDao()
+                    .observeAll()
+                    .first()
+                    .single()
+            assertEquals("user-1", notice.audienceUserId)
+            assertEquals("Bia entrou na família Casa.", notice.body)
+            assertEquals("family-join:${issued.invite.id}", notice.eventKey)
+        }
+
+    @Test
+    fun `someone who already belongs does not spend the invite`() =
+        runBlocking {
+            val family = families.createFamily("Casa", "user-1", now = 1_000)
+            invites.issueInvite(family.id, "user-1", "Ana", now = 1_000) { "Casa12ab" }
+
+            val result = invites.accept("Casa12ab", "user-1", "Ana", now = 1_000)
+
+            assertEquals(InviteClosedReason.ALREADY_MEMBER, (result as InviteActionResult.Closed).reason)
+            assertEquals(InviteStatus.PENDING, invites.findByCode("Casa12ab")?.status)
+            assertTrue(
+                database
+                    .notificationDao()
+                    .observeAll()
+                    .first()
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `decline does not add a member and blocks a later accept`() =
+        runBlocking {
+            val family = families.createFamily("Casa", "user-1", now = 1_000)
+            invites.issueInvite(family.id, "user-1", "Ana", now = 1_000) { "Casa12ab" }
+
+            assertTrue(invites.decline("Casa12ab", "user-2", now = 1_000) is InviteActionResult.Declined)
+
+            assertEquals(listOf("user-1"), families.observeMembers(family.id).first().map { it.userId })
+            val again = invites.accept("Casa12ab", "user-2", "Bia", now = 1_000)
+            assertEquals(InviteClosedReason.DECLINED, (again as InviteActionResult.Closed).reason)
+        }
+
+    @Test
+    fun `an expired invite is rejected and marked expired`() =
+        runBlocking {
+            val family = families.createFamily("Casa", "user-1", now = 1_000)
+            val issued = invites.issueInvite(family.id, "user-1", "Ana", now = 1_000) { "Casa12ab" }
+
+            val result = invites.accept("Casa12ab", "user-2", "Bia", now = issued.invite.expiresAt)
+
+            assertEquals(InviteClosedReason.EXPIRED, (result as InviteActionResult.Closed).reason)
+            assertEquals(InviteStatus.EXPIRED, invites.findByCode("Casa12ab")?.status)
+            assertEquals(listOf("user-1"), families.observeMembers(family.id).first().map { it.userId })
+            assertEquals(1_000 + FamilyInviteRules.VALIDITY_MILLIS, issued.invite.expiresAt)
+        }
+
+    @Test
+    fun `a member cannot issue an invite`() =
+        runBlocking {
+            val family = families.createFamily("Casa", "user-1", now = 1_000)
+            families.saveMember(FamilyMember(familyId = family.id, userId = "user-2", role = FamilyRole.MEMBER))
+
+            assertMessage("Só o dono ou um admin pode convidar.") {
+                invites.issueInvite(family.id, "user-2", "Bia") { "Casa12ab" }
+            }
         }
 
     private fun assertMessage(

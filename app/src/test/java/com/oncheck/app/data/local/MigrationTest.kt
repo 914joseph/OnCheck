@@ -313,6 +313,46 @@ class MigrationTest {
     }
 
     @Test
+    fun `migrate 10 para 11 preserva o convite e a notificacao`() {
+        helper.createDatabase(10).use { connection ->
+            connection
+                .prepare("INSERT INTO families (id, name, creatorId) VALUES ('$FAMILY_ID', 'Casa', 'user-1')")
+                .use { it.step() }
+            connection
+                .prepare(
+                    """
+                    INSERT INTO family_invites (id, familyId, code, expiresAt, createdBy, status)
+                    VALUES ('invite-1', '$FAMILY_ID', 'Casa12ab', 1000, 'user-1', 'PENDING')
+                    """.trimIndent(),
+                ).use { it.step() }
+            connection
+                .prepare(
+                    """
+                    INSERT INTO notifications (id, type, title, body, createdAt, referenceType, eventKey)
+                    VALUES ('note-1', 'DEADLINE', 'Prazo', 'Hoje', 1000, 'EXPENSE', 'event-1')
+                    """.trimIndent(),
+                ).use { it.step() }
+        }
+
+        val connection = helper.runMigrationsAndValidate(11, listOf(AppDatabase.MIGRATION_10_11))
+
+        connection.prepare("SELECT name FROM families").use { statement ->
+            assertTrue(statement.step())
+            assertEquals("Casa", statement.getText(0))
+        }
+        connection.prepare("SELECT inviterName, code FROM family_invites").use { statement ->
+            assertTrue(statement.step())
+            assertEquals("", statement.getText(0))
+            assertEquals("Casa12ab", statement.getText(1))
+        }
+        connection.prepare("SELECT audienceUserId, title FROM notifications").use { statement ->
+            assertTrue(statement.step())
+            assertTrue(statement.isNull(0))
+            assertEquals("Prazo", statement.getText(1))
+        }
+    }
+
+    @Test
     fun `banco novo na versao 2 ja tem as categorias padrao`() {
         val database =
             Room

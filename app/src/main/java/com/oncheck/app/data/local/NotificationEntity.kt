@@ -25,6 +25,7 @@ data class NotificationEntity(
     val referenceType: NotificationReferenceType,
     val referenceId: String?,
     val eventKey: String,
+    val audienceUserId: String? = null,
 ) {
     fun toDomain() =
         AppNotification(
@@ -36,6 +37,7 @@ data class NotificationEntity(
             readAt = readAt,
             reference = NotificationReference(type = referenceType, id = referenceId),
             eventKey = eventKey,
+            audienceUserId = audienceUserId,
         )
 
     companion object {
@@ -50,6 +52,7 @@ data class NotificationEntity(
                 referenceType = notification.reference.type,
                 referenceId = notification.reference.id,
                 eventKey = notification.eventKey,
+                audienceUserId = notification.audienceUserId,
             )
     }
 }

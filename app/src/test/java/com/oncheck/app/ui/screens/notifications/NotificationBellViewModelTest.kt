@@ -275,5 +275,13 @@ class NotificationBellViewModelTest {
             title: String,
             body: String,
         ) = Unit
+
+        override suspend fun notifyMemberJoined(
+            audienceUserId: String,
+            familyId: String,
+            familyName: String,
+            memberName: String,
+            inviteId: String,
+        ) = Unit
     }
 }

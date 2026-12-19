@@ -28,6 +28,7 @@ data class AppNotification(
     val readAt: Long? = null,
     val reference: NotificationReference,
     val eventKey: String,
+    val audienceUserId: String? = null,
 ) {
     val isRead: Boolean
         get() = readAt != null

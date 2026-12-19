@@ -21,6 +21,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +52,7 @@ import com.oncheck.app.ui.common.UiState
 fun FamilyScreen(
     onCreateFamily: () -> Unit,
     onOpenFamily: (String) -> Unit,
+    onRedeemInvite: (String) -> Unit,
     onHistory: () -> Unit,
     onTrash: () -> Unit,
     unreadNotifications: Int,
@@ -65,6 +68,8 @@ fun FamilyScreen(
     val deletableCount = selectedFamilies.count { it.canDelete }
     val hasBlocked = selectedFamilies.any { !it.canDelete }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+    var showCodeDialog by rememberSaveable { mutableStateOf(false) }
+    var inviteCode by rememberSaveable { mutableStateOf("") }
     val activity = LocalActivity.current
 
     DisposableEffect(Unit) {
@@ -150,11 +155,45 @@ fun FamilyScreen(
                         padding = padding,
                         onCreateFamily = onCreateFamily,
                         onOpenFamily = onOpenFamily,
+                        onEnterCode = { showCodeDialog = true },
                         onSelectAll = viewModel::selectAll,
                         onToggleSelection = viewModel::toggleSelection,
                     )
                 }
         }
+    }
+
+    if (showCodeDialog) {
+        AlertDialog(
+            onDismissRequest = { showCodeDialog = false },
+            title = { Text(stringResource(R.string.family_invite_enter)) },
+            text = {
+                OutlinedTextField(
+                    value = inviteCode,
+                    onValueChange = { inviteCode = it },
+                    label = { Text(stringResource(R.string.family_invite_code_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showCodeDialog = false
+                        onRedeemInvite(inviteCode)
+                        inviteCode = ""
+                    },
+                    enabled = inviteCode.isNotBlank(),
+                ) {
+                    Text(stringResource(R.string.family_invite_open))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCodeDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
     }
 
     if (showDeleteDialog && selectionMode && deletableCount > 0) {
@@ -219,6 +258,7 @@ private fun FamilyList(
     padding: PaddingValues,
     onCreateFamily: () -> Unit,
     onOpenFamily: (String) -> Unit,
+    onEnterCode: () -> Unit,
     onSelectAll: () -> Unit,
     onToggleSelection: (String) -> Unit,
 ) {
@@ -230,6 +270,13 @@ private fun FamilyList(
         item {
             Button(onClick = onCreateFamily, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.family_create))
+            }
+        }
+        if (!selectionMode) {
+            item {
+                OutlinedButton(onClick = onEnterCode, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.family_invite_enter))
+                }
             }
         }
         if (selectionMode) {

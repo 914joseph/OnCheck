@@ -56,6 +56,7 @@ npx --yes supabase@3.5.0 <comando>
 4. `20261214120000_avatars_bucket.sql`: Bucket privado `avatars` (JPEG, até 512 KB) e policies de `select`, `insert` e `delete` na pasta `<uid>/`. Não há policy de `update`: a foto nova usa outro caminho.
 5. `20261218120000_family_schema.sql`: Tabelas da família (`families`, `family_members`, `family_invites`, `shared_expenses`, `shared_expense_cycles`, `shares`, `payments`), FKs e o gatilho `set_updated_at()`.
 6. `20261218120100_family_rls.sql`: RLS por membro ativo. As funções ficam no schema `private`, fora da API, para a policy de `family_members` não consultar a própria tabela com o RLS do chamador.
+7. `20261218190000_family_invite_rpc.sql`: Coluna `inviter_name` e a função `resolve_family_invite`, para quem ainda não é membro ler um código sem `select` na tabela.
 
 ---
 

@@ -5,10 +5,13 @@ import com.oncheck.app.domain.remote.RemoteCategoryWrite
 import com.oncheck.app.domain.remote.RemoteDataSource
 import com.oncheck.app.domain.remote.RemoteExpense
 import com.oncheck.app.domain.remote.RemoteExpenseWrite
+import com.oncheck.app.domain.remote.RemoteFamilyInviteResolution
 import com.oncheck.app.domain.remote.RemoteProfile
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -119,8 +122,26 @@ class SupabasePostgrestDataSource
                 Unit
             }
 
+        override suspend fun resolveFamilyInvite(
+            code: String,
+            action: String,
+        ): RemoteFamilyInviteResolution =
+            remoteCall {
+                client.postgrest
+                    .rpc(
+                        RESOLVE_FAMILY_INVITE,
+                        buildJsonObject {
+                            put("invite_code", code)
+                            put("action", action)
+                        },
+                    ).decodeList<RemoteFamilyInviteResolution>()
+                    .firstOrNull()
+                    ?: RemoteFamilyInviteResolution(outcome = "NOT_FOUND")
+            }
+
         private companion object {
             const val DELETE_ACCOUNT = "delete_account"
+            const val RESOLVE_FAMILY_INVITE = "resolve_family_invite"
             const val CATEGORIES = "categories"
             const val EXPENSES = "expenses"
             const val PROFILES = "profiles"
