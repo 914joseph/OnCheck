@@ -35,6 +35,7 @@ data class FamilyInviteEntity(
     @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0L,
     val deletedAt: Long? = null,
     @ColumnInfo(defaultValue = "LOCAL") val syncStatus: SyncStatus = SyncStatus.LOCAL,
+    @ColumnInfo(defaultValue = "''") val inviterName: String = "",
 ) {
     fun toDomain() =
         FamilyInvite(
@@ -45,6 +46,7 @@ data class FamilyInviteEntity(
             createdBy = createdBy,
             status = status,
             acceptedBy = acceptedBy,
+            inviterName = inviterName,
         )
 
     companion object {
@@ -62,6 +64,7 @@ data class FamilyInviteEntity(
             createdAt = now,
             updatedAt = now,
             syncStatus = SyncStatus.PENDING,
+            inviterName = invite.inviterName,
         )
     }
 }

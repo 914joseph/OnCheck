@@ -32,4 +32,13 @@ interface NotificationRepository {
         title: String,
         body: String,
     )
+
+    /** Só [audienceUserId] vê. Não avisa a pessoa que entrou. */
+    suspend fun notifyMemberJoined(
+        audienceUserId: String,
+        familyId: String,
+        familyName: String,
+        memberName: String,
+        inviteId: String,
+    )
 }

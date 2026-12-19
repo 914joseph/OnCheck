@@ -54,4 +54,13 @@ interface RemoteDataSource {
      * não recebe id de usuário. Os objetos do Storage precisam ser apagados antes.
      */
     suspend fun deleteAccount()
+
+    /**
+     * Lê ou responde um convite sem `select` em `family_invites`. O padrão devolve convite
+     * inexistente, para um fake que ainda não simula a RPC.
+     */
+    suspend fun resolveFamilyInvite(
+        code: String,
+        action: String,
+    ): RemoteFamilyInviteResolution = RemoteFamilyInviteResolution(outcome = "NOT_FOUND")
 }

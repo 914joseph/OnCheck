@@ -4,12 +4,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.Family
+import com.oncheck.app.domain.model.FamilyInviteRules
 import com.oncheck.app.domain.model.FamilyMember
 import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.FamilyRules
+import com.oncheck.app.domain.model.IssuedFamilyInvite
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.repository.FamilyInviteRepository
 import com.oncheck.app.domain.repository.FamilyRepository
+import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.domain.repository.SharedExpenseRepository
 import com.oncheck.app.ui.common.UiState
@@ -28,6 +32,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
+import java.security.SecureRandom
 import javax.inject.Inject
 
 data class FamilyMemberRow(
@@ -50,6 +55,7 @@ data class FamilyManageContent(
     val canLeave: Boolean,
     val leaveBlocked: Boolean,
     val leaveNeedsWarning: Boolean,
+    val canInvite: Boolean,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -60,9 +66,12 @@ class FamilyManageViewModel
         savedStateHandle: SavedStateHandle,
         private val sessionManager: SessionManager,
         private val repository: FamilyRepository,
+        private val invites: FamilyInviteRepository,
+        private val profiles: ProfileRepository,
         private val expenses: SharedExpenseRepository,
     ) : ViewModel() {
         private val familyId: String = requireNotNull(savedStateHandle["familyId"])
+        private val random = SecureRandom()
 
         private val _isSubmitting = MutableStateFlow(false)
         val isSubmitting = _isSubmitting.asStateFlow()
@@ -72,6 +81,9 @@ class FamilyManageViewModel
 
         private val _closed = MutableStateFlow(false)
         val closed = _closed.asStateFlow()
+
+        private val _issuedInvite = MutableStateFlow<IssuedFamilyInvite?>(null)
+        val issuedInvite = _issuedInvite.asStateFlow()
 
         val uiState: StateFlow<UiState<FamilyManageContent>> =
             sessionManager.session
@@ -120,6 +132,33 @@ class FamilyManageViewModel
                 repository.updateMember(actor.copy(status = MemberStatus.LEFT))
                 _closed.value = true
             }
+
+        fun invite() =
+            runAction {
+                val (actor, _) = requireActor()
+                if (!FamilyRules.canManageInvites(actor.role)) {
+                    throw IllegalArgumentException(INVITE_ROLE)
+                }
+                val name =
+                    try {
+                        profiles.load().displayName.orEmpty()
+                    } catch (exception: CancellationException) {
+                        throw exception
+                    } catch (ignored: Exception) {
+                        ""
+                    }
+                _issuedInvite.value =
+                    invites.issueInvite(
+                        familyId = familyId,
+                        createdBy = actor.userId,
+                        inviterName = name,
+                        nextCode = { FamilyInviteRules.generateCode { bound -> random.nextInt(bound) } },
+                    )
+            }
+
+        fun dismissInvite() {
+            _issuedInvite.value = null
+        }
 
         fun delete() =
             runAction {
@@ -228,6 +267,7 @@ class FamilyManageViewModel
                 canLeave = FamilyRules.canLeave(actor.role, soleOwner),
                 leaveBlocked = soleOwner,
                 leaveNeedsWarning = FamilyRules.leaveNeedsWarning(actor.id in pendingIds),
+                canInvite = FamilyRules.canManageInvites(actor.role),
             )
         }
 
@@ -246,6 +286,7 @@ class FamilyManageViewModel
             const val CANNOT_REMOVE = "Não é possível remover este membro."
             const val SOLE_OWNER = "O único dono não pode sair da família."
             const val DELETE_ROLE = "Só o dono pode apagar a família."
+            const val INVITE_ROLE = "Só o dono ou um admin pode convidar."
             const val ACTION_ERROR = "Não foi possível atualizar a família."
             const val LOAD_ERROR = "Não foi possível carregar a família."
         }

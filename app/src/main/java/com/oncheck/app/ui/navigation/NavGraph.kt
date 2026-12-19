@@ -46,6 +46,8 @@ import com.oncheck.app.ui.screens.auth.SignInScreen
 import com.oncheck.app.ui.screens.auth.SignUpScreen
 import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
 import com.oncheck.app.ui.screens.family.FamilyFormScreen
+import com.oncheck.app.ui.screens.family.FamilyInvitePromptHost
+import com.oncheck.app.ui.screens.family.FamilyInviteViewModel
 import com.oncheck.app.ui.screens.family.FamilyManageScreen
 import com.oncheck.app.ui.screens.family.FamilyScreen
 import com.oncheck.app.ui.screens.guestmigration.GuestMigrationDialog
@@ -76,6 +78,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
     val navController = rememberNavController()
     val recoveryLinks: RecoveryDeepLinkViewModel = hiltViewModel()
     val recoveryLink by recoveryLinks.link.collectAsStateWithLifecycle()
+    val inviteViewModel: FamilyInviteViewModel = hiltViewModel()
     LaunchedEffect(recoveryLink) {
         if (recoveryLink != null) {
             navController.navigate(ResetPasswordRoute) { launchSingleTop = true }
@@ -163,6 +166,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 },
                 onCreateFamily = { navController.navigate(FamilyCreateRoute) },
                 onOpenFamily = { id -> navController.navigate(FamilyManageRoute(id)) },
+                onRedeemInvite = inviteViewModel::open,
             )
         }
         composable<HistoryRoute> {
@@ -292,6 +296,18 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
             )
         }
     }
+    val backStack by navController.currentBackStackEntryAsState()
+    val signingIn =
+        backStack?.destination?.hasRoute<SignInRoute>() == true ||
+            backStack?.destination?.hasRoute<SignUpRoute>() == true
+    FamilyInvitePromptHost(
+        onSignIn = { navController.navigate(SignInRoute) { launchSingleTop = true } },
+        onJoined = { id ->
+            navController.navigate(FamilyManageRoute(id)) { launchSingleTop = true }
+        },
+        viewModel = inviteViewModel,
+        hideAccountPrompt = signingIn,
+    )
 }
 
 /**
@@ -345,6 +361,7 @@ private fun MainScreen(
     onFamilyTabConsumed: () -> Unit,
     onCreateFamily: () -> Unit,
     onOpenFamily: (String) -> Unit,
+    onRedeemInvite: (String) -> Unit,
 ) {
     val migrationViewModel: GuestMigrationViewModel = hiltViewModel()
     val migrationPrompt by migrationViewModel.prompt.collectAsStateWithLifecycle()
@@ -455,6 +472,7 @@ private fun MainScreen(
                     FamilyScreen(
                         onCreateFamily = onCreateFamily,
                         onOpenFamily = onOpenFamily,
+                        onRedeemInvite = onRedeemInvite,
                         onHistory = onHistory,
                         onTrash = onTrash,
                         unreadNotifications = unreadNotifications,

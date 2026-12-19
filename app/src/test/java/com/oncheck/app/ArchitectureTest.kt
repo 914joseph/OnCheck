@@ -97,9 +97,16 @@ class ArchitectureTest {
             Regex("""import (android|androidx|dagger|javax\.inject|io\.github\.jan\.supabase)\b|\bR\.string""")
         val rules =
             mainSources.filter { file ->
-                file.name in setOf("FamilyRules.kt", "ShareSplit.kt", "CycleRules.kt")
+                file.name in
+                    setOf(
+                        "FamilyRules.kt",
+                        "ShareSplit.kt",
+                        "CycleRules.kt",
+                        "FamilyInviteRules.kt",
+                        "FamilyInviteLink.kt",
+                    )
             }
-        assertTrue("não achei as regras da família", rules.size == 3)
+        assertTrue("não achei as regras da família", rules.size == 5)
         val offenders = rules.filter { forbidden.containsMatchIn(it.readText()) }.map { it.invariantPath() }
         assertTrue("regras da família têm de ser Kotlin puro: $offenders", offenders.isEmpty())
     }

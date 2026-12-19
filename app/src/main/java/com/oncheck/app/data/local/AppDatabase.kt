@@ -20,7 +20,7 @@ import com.oncheck.app.domain.model.ExpenseCategory
         ShareEntity::class,
         PaymentEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -328,6 +328,16 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                     db.execSQL("CREATE INDEX IF NOT EXISTS `index_payments_cycleId` ON `payments` (`cycleId`)")
                     db.execSQL("CREATE INDEX IF NOT EXISTS `index_payments_memberId` ON `payments` (`memberId`)")
+                }
+            }
+
+        val MIGRATION_10_11 =
+            object : Migration(10, 11) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "ALTER TABLE `family_invites` ADD COLUMN `inviterName` TEXT NOT NULL DEFAULT ''",
+                    )
+                    db.execSQL("ALTER TABLE `notifications` ADD COLUMN `audienceUserId` TEXT")
                 }
             }
 

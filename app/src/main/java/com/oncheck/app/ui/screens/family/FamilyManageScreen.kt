@@ -1,5 +1,8 @@
 package com.oncheck.app.ui.screens.family
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -31,12 +35,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.FamilyRole
+import com.oncheck.app.domain.model.IssuedFamilyInvite
 import com.oncheck.app.ui.common.UiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,7 +57,10 @@ fun FamilyManageScreen(
     val isSubmitting by viewModel.isSubmitting.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
     val closed by viewModel.closed.collectAsStateWithLifecycle()
+    val issuedInvite by viewModel.issuedInvite.collectAsStateWithLifecycle()
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    var shareError by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(closed) {
         if (closed) onClose()
@@ -87,6 +96,47 @@ fun FamilyManageScreen(
             dismissButton = {
                 TextButton(onClick = { confirmLeave = false }, enabled = !isSubmitting) {
                     Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+    issuedInvite?.let { issued ->
+        AlertDialog(
+            onDismissRequest = {
+                if (!isSubmitting) {
+                    shareError = null
+                    viewModel.dismissInvite()
+                }
+            },
+            title = { Text(stringResource(R.string.family_invite_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.family_invite_valid))
+                    SelectionContainer {
+                        Text(issued.invite.code, style = MaterialTheme.typography.titleLarge)
+                    }
+                    shareError?.let { message ->
+                        Text(message, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        shareError = shareInvite(context, issued)
+                    },
+                ) {
+                    Text(stringResource(R.string.family_invite_share))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        shareError = null
+                        viewModel.dismissInvite()
+                    },
+                ) {
+                    Text(stringResource(R.string.action_close))
                 }
             },
         )
@@ -147,6 +197,7 @@ fun FamilyManageScreen(
                     onRemove = viewModel::remove,
                     onLeave = { confirmLeave = true },
                     onDelete = { confirmDelete = true },
+                    onInvite = viewModel::invite,
                 )
             else ->
                 Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
@@ -172,6 +223,7 @@ private fun ManageBody(
     onRemove: (String) -> Unit,
     onLeave: () -> Unit,
     onDelete: () -> Unit,
+    onInvite: () -> Unit,
 ) {
     Column(
         modifier =
@@ -188,6 +240,11 @@ private fun ManageBody(
         if (content.canEdit) {
             OutlinedButton(onClick = onEdit, enabled = !isSubmitting, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.action_edit))
+            }
+        }
+        if (content.canInvite) {
+            OutlinedButton(onClick = onInvite, enabled = !isSubmitting, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.family_invite))
             }
         }
         if (isSubmitting) {
@@ -277,6 +334,29 @@ private fun MemberRow(
                 color = MaterialTheme.colorScheme.error,
             )
         }
+    }
+}
+
+private fun shareInvite(
+    context: Context,
+    issued: IssuedFamilyInvite,
+): String? {
+    val text =
+        context.getString(
+            R.string.family_invite_share_text,
+            issued.invite.code,
+            issued.link,
+        )
+    val send =
+        Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+    return try {
+        context.startActivity(Intent.createChooser(send, context.getString(R.string.family_invite_share)))
+        null
+    } catch (ignored: ActivityNotFoundException) {
+        context.getString(R.string.family_invite_share_error)
     }
 }
 

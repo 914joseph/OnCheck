@@ -2,9 +2,17 @@ package com.oncheck.app.testing
 
 import com.oncheck.app.domain.model.Family
 import com.oncheck.app.domain.model.FamilyInvite
+import com.oncheck.app.domain.model.FamilyInviteLinks
+import com.oncheck.app.domain.model.FamilyInviteRules
 import com.oncheck.app.domain.model.FamilyMember
 import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.FamilyRules
+import com.oncheck.app.domain.model.InviteActionResult
+import com.oncheck.app.domain.model.InviteClosedReason
+import com.oncheck.app.domain.model.InviteLookup
+import com.oncheck.app.domain.model.InvitePreview
+import com.oncheck.app.domain.model.InviteStatus
+import com.oncheck.app.domain.model.IssuedFamilyInvite
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.Payment
 import com.oncheck.app.domain.model.RegistrationMode
@@ -103,6 +111,17 @@ class FakeFamilyRepository : FamilyRepository {
 
 class FakeFamilyInviteRepository : FamilyInviteRepository {
     private val invites = MutableStateFlow<List<FamilyInvite>>(emptyList())
+    private val families = mutableMapOf<String, Pair<String, String>>()
+    private val activeMembers = mutableMapOf<String, MutableSet<String>>()
+
+    fun bindFamily(
+        id: String,
+        name: String,
+        creatorId: String,
+    ) {
+        families[id] = name to creatorId
+        activeMembers.getOrPut(id) { mutableSetOf() }.add(creatorId)
+    }
 
     override fun observeInvites(familyId: String): Flow<List<FamilyInvite>> =
         invites.map { rows -> rows.filter { it.familyId == familyId } }
@@ -130,6 +149,104 @@ class FakeFamilyInviteRepository : FamilyInviteRepository {
         val stored = invite.copy(code = FamilyRules.normalizeInviteCode(invite.code))
         require(invites.value.any { it.id == stored.id }) { "Família não encontrada." }
         invites.value = invites.value.map { if (it.id == stored.id) stored else it }
+    }
+
+    override suspend fun issueInvite(
+        familyId: String,
+        createdBy: String,
+        inviterName: String,
+        now: Long,
+        nextCode: () -> String,
+    ): IssuedFamilyInvite {
+        if (families[familyId] == null) throw IllegalArgumentException("Família não encontrada.")
+        repeat(FamilyInviteRules.CODE_ATTEMPTS) {
+            val code = FamilyRules.normalizeInviteCode(nextCode())
+            if (invites.value.any { it.code == code }) return@repeat
+            val invite =
+                FamilyInvite(
+                    familyId = familyId,
+                    code = code,
+                    expiresAt = FamilyInviteRules.expiresAt(now),
+                    createdBy = createdBy,
+                    inviterName = FamilyInviteRules.normalizeInviterName(inviterName),
+                )
+            invites.value = invites.value + invite
+            return IssuedFamilyInvite(invite, FamilyInviteLinks.url(code))
+        }
+        throw IllegalArgumentException("Não foi possível gerar o convite.")
+    }
+
+    override suspend fun lookup(
+        code: String,
+        userId: String?,
+        now: Long,
+    ): InviteLookup =
+        resolve(code, now).let { (invite, reason) ->
+            if (reason != null) InviteLookup.Closed(reason) else open(invite!!)
+        }
+
+    override suspend fun accept(
+        code: String,
+        userId: String,
+        memberName: String,
+        now: Long,
+    ): InviteActionResult {
+        val (invite, reason) = resolve(code, now)
+        if (reason != null) return InviteActionResult.Closed(reason)
+        val current = invite!!
+        val members = activeMembers.getOrPut(current.familyId) { mutableSetOf() }
+        if (userId in members) return InviteActionResult.Closed(InviteClosedReason.ALREADY_MEMBER)
+        members.add(userId)
+        invites.value =
+            invites.value.map {
+                if (it.id == current.id) it.copy(status = InviteStatus.ACCEPTED, acceptedBy = userId) else it
+            }
+        return InviteActionResult.Joined(current.familyId)
+    }
+
+    override suspend fun decline(
+        code: String,
+        userId: String,
+        now: Long,
+    ): InviteActionResult {
+        val (invite, reason) = resolve(code, now)
+        if (reason != null) return InviteActionResult.Closed(reason)
+        invites.value =
+            invites.value.map {
+                if (it.id == invite!!.id) it.copy(status = InviteStatus.DECLINED) else it
+            }
+        return InviteActionResult.Declined
+    }
+
+    private fun resolve(
+        code: String,
+        now: Long,
+    ): Pair<FamilyInvite?, InviteClosedReason?> {
+        val normalized =
+            try {
+                FamilyRules.normalizeInviteCode(code)
+            } catch (exception: IllegalArgumentException) {
+                return null to InviteClosedReason.NOT_FOUND
+            }
+        val invite = invites.value.find { it.code == normalized } ?: return null to InviteClosedReason.NOT_FOUND
+        if (families[invite.familyId] == null) return invite to InviteClosedReason.FAMILY_GONE
+        val closed = FamilyInviteRules.closedReason(invite.status, invite.expiresAt, now)
+        if (closed == InviteClosedReason.EXPIRED && invite.status == InviteStatus.PENDING) {
+            invites.value = invites.value.map { if (it.id == invite.id) it.copy(status = InviteStatus.EXPIRED) else it }
+        }
+        return invite to closed
+    }
+
+    private fun open(invite: FamilyInvite): InviteLookup.Open {
+        val (name, _) = families.getValue(invite.familyId)
+        return InviteLookup.Open(
+            InvitePreview(
+                code = invite.code,
+                familyId = invite.familyId,
+                familyName = name,
+                inviterName = invite.inviterName,
+            ),
+        )
     }
 }
 

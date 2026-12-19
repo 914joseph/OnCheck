@@ -101,6 +101,7 @@ fun FamilyInviteEntity.toRemoteWrite() =
         createdBy = createdBy,
         status = status.name,
         acceptedBy = acceptedBy,
+        inviterName = inviterName,
         deletedAt = deletedAt?.let(::formatSyncTimestamp),
     )
 
@@ -117,6 +118,7 @@ fun RemoteFamilyInvite.toEntity() =
         updatedAt = parseSyncTimestamp(updatedAt),
         deletedAt = deletedAt?.let(::parseSyncTimestamp),
         syncStatus = syncStatus.toFamilyEnum(),
+        inviterName = inviterName,
     )
 
 fun RemoteFamilyInvite.mergeInto(local: FamilyInviteEntity) =
@@ -131,6 +133,7 @@ fun RemoteFamilyInvite.mergeInto(local: FamilyInviteEntity) =
         updatedAt = parseSyncTimestamp(updatedAt),
         deletedAt = deletedAt?.let(::parseSyncTimestamp),
         syncStatus = SyncStatus.SYNCED,
+        inviterName = inviterName,
     )
 
 fun SharedExpenseEntity.toRemoteWrite() =

@@ -31,4 +31,5 @@ data class FamilyInvite(
     val createdBy: String,
     val status: InviteStatus = InviteStatus.PENDING,
     val acceptedBy: String? = null,
+    val inviterName: String = "",
 )

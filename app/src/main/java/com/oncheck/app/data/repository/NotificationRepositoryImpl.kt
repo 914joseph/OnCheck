@@ -5,22 +5,34 @@ import com.oncheck.app.data.local.NotificationEntity
 import com.oncheck.app.domain.model.AppNotification
 import com.oncheck.app.domain.model.NotificationReferenceType
 import com.oncheck.app.domain.model.NotificationType
+import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.repository.NotificationRepository
+import com.oncheck.app.domain.repository.SessionManager
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class NotificationRepositoryImpl
     @Inject
     constructor(
         private val notificationDao: NotificationDao,
+        private val sessionManager: SessionManager,
     ) : NotificationRepository {
         override fun observeNotifications(): Flow<List<AppNotification>> =
-            notificationDao.observeAll().map { notifications -> notifications.map(NotificationEntity::toDomain) }
+            sessionManager.session
+                .flatMapLatest { session ->
+                    notificationDao.observeVisible(visibleUserId(session))
+                }.map { notifications -> notifications.map(NotificationEntity::toDomain) }
 
-        override fun observeUnreadCount(): Flow<Int> = notificationDao.observeUnreadCount()
+        override fun observeUnreadCount(): Flow<Int> =
+            sessionManager.session.flatMapLatest { session ->
+                notificationDao.observeUnreadCountVisible(visibleUserId(session))
+            }
 
         override suspend fun markAsRead(
             id: String,
@@ -30,7 +42,7 @@ class NotificationRepositoryImpl
         }
 
         override suspend fun markAllAsRead(at: Long) {
-            notificationDao.markAllRead(at)
+            notificationDao.markAllReadVisible(sessionManager.currentUserId().orEmpty(), at)
         }
 
         override suspend fun remove(id: String) {
@@ -43,7 +55,7 @@ class NotificationRepositoryImpl
         }
 
         override suspend fun clearAll() {
-            notificationDao.clearAll()
+            notificationDao.clearVisible(sessionManager.currentUserId().orEmpty())
         }
 
         override suspend fun notifySyncFailure(error: RemoteError) {
@@ -91,6 +103,39 @@ class NotificationRepositoryImpl
             )
         }
 
+        override suspend fun notifyMemberJoined(
+            audienceUserId: String,
+            familyId: String,
+            familyName: String,
+            memberName: String,
+            inviteId: String,
+        ) {
+            require(audienceUserId.isNotBlank()) { "Informe quem recebe o aviso." }
+            require(familyId.isNotBlank()) { "Família não encontrada." }
+            require(familyName.isNotBlank()) { "Informe o nome da família." }
+            require(inviteId.isNotBlank()) { "Informe o convite." }
+            val who = memberName.trim().ifEmpty { null }
+            notificationDao.insert(
+                NotificationEntity(
+                    id = UUID.randomUUID().toString(),
+                    type = NotificationType.INVITE,
+                    title = MEMBER_JOINED_TITLE,
+                    body =
+                        if (who == null) {
+                            "Alguém entrou na família $familyName."
+                        } else {
+                            "$who entrou na família $familyName."
+                        },
+                    readAt = null,
+                    createdAt = System.currentTimeMillis(),
+                    referenceType = NotificationReferenceType.FAMILY,
+                    referenceId = familyId,
+                    eventKey = "family-join:$inviteId",
+                    audienceUserId = audienceUserId,
+                ),
+            )
+        }
+
         private fun validate(notification: AppNotification) {
             require(notification.title.isNotBlank()) { "Informe o título da notificação." }
             require(notification.body.isNotBlank()) { "Informe o texto da notificação." }
@@ -103,8 +148,11 @@ class NotificationRepositoryImpl
             }
         }
 
+        private fun visibleUserId(session: Session): String = (session as? Session.Authenticated)?.userId.orEmpty()
+
         private companion object {
             const val SYNC_FAILURE_EVENT_KEY = "sync-failure"
             const val SYNC_FAILURE_TITLE = "Não foi possível sincronizar"
+            const val MEMBER_JOINED_TITLE = "Nova pessoa na família"
         }
     }

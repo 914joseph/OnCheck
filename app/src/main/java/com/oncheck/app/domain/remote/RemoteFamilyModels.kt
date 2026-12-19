@@ -62,6 +62,7 @@ data class RemoteFamilyInvite(
     @SerialName("created_by") val createdBy: String,
     val status: String,
     @SerialName("accepted_by") val acceptedBy: String? = null,
+    @SerialName("inviter_name") val inviterName: String = "",
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String,
     @SerialName("deleted_at") val deletedAt: String? = null,
@@ -78,6 +79,7 @@ data class RemoteFamilyInviteWrite(
     @SerialName("created_by") val createdBy: String,
     val status: String,
     @SerialName("accepted_by") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val acceptedBy: String? = null,
+    @SerialName("inviter_name") val inviterName: String = "",
     @SerialName("deleted_at") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val deletedAt: String? = null,
     @SerialName("sync_status") val syncStatus: String = "SYNCED",
 )
@@ -196,4 +198,16 @@ data class RemotePaymentWrite(
     val receiptPhotoPath: String? = null,
     @SerialName("deleted_at") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val deletedAt: String? = null,
     @SerialName("sync_status") val syncStatus: String = "SYNCED",
+)
+
+/** Uma linha da RPC `resolve_family_invite`. [outcome] diz o desfecho; o restante pode vir vazio. */
+@Serializable
+data class RemoteFamilyInviteResolution(
+    val outcome: String,
+    @SerialName("family_id") val familyId: String? = null,
+    @SerialName("family_name") val familyName: String? = null,
+    @SerialName("creator_id") val creatorId: String? = null,
+    @SerialName("inviter_name") val inviterName: String? = null,
+    @SerialName("invite_id") val inviteId: String? = null,
+    @SerialName("accepted_by") val acceptedBy: String? = null,
 )

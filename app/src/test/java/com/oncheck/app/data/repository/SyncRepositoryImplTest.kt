@@ -75,7 +75,7 @@ class SyncRepositoryImplTest {
                 database.categoryDao(),
                 database.expenseItemDao(),
             )
-        notifications = NotificationRepositoryImpl(database.notificationDao())
+        notifications = NotificationRepositoryImpl(database.notificationDao(), sessionManager)
         repository = createSyncRepository(notifications)
     }
 

@@ -14,6 +14,23 @@ interface NotificationDao {
     @Query("SELECT COUNT(*) FROM notifications WHERE readAt IS NULL")
     fun observeUnreadCount(): Flow<Int>
 
+    @Query(
+        """
+        SELECT * FROM notifications
+        WHERE audienceUserId IS NULL OR audienceUserId = :userId
+        ORDER BY createdAt DESC, id DESC
+        """,
+    )
+    fun observeVisible(userId: String): Flow<List<NotificationEntity>>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM notifications
+        WHERE readAt IS NULL AND (audienceUserId IS NULL OR audienceUserId = :userId)
+        """,
+    )
+    fun observeUnreadCountVisible(userId: String): Flow<Int>
+
     @Query("SELECT * FROM notifications WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): NotificationEntity?
 
@@ -32,6 +49,17 @@ interface NotificationDao {
     @Query("UPDATE notifications SET readAt = :at WHERE readAt IS NULL")
     suspend fun markAllRead(at: Long)
 
+    @Query(
+        """
+        UPDATE notifications SET readAt = :at
+        WHERE readAt IS NULL AND (audienceUserId IS NULL OR audienceUserId = :userId)
+        """,
+    )
+    suspend fun markAllReadVisible(
+        userId: String,
+        at: Long,
+    )
+
     @Query("DELETE FROM notifications WHERE id = :id")
     suspend fun deleteById(id: String)
 
@@ -40,4 +68,7 @@ interface NotificationDao {
 
     @Query("DELETE FROM notifications")
     suspend fun clearAll()
+
+    @Query("DELETE FROM notifications WHERE audienceUserId IS NULL OR audienceUserId = :userId")
+    suspend fun clearVisible(userId: String)
 }

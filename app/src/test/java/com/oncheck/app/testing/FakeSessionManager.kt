@@ -23,6 +23,10 @@ class FakeSessionManager(
     override suspend fun signOut() {
         state.value = Session.Guest
     }
+
+    fun show(session: Session) {
+        state.value = session
+    }
 }
 
 fun authenticatedSession(userId: String): Session.Authenticated =

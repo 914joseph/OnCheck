@@ -9,6 +9,8 @@ import com.oncheck.app.domain.model.NotificationReference
 import com.oncheck.app.domain.model.NotificationReferenceType
 import com.oncheck.app.domain.model.NotificationType
 import com.oncheck.app.domain.remote.RemoteError
+import com.oncheck.app.testing.FakeSessionManager
+import com.oncheck.app.testing.authenticatedSession
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -25,6 +27,7 @@ import org.junit.runner.RunWith
 class NotificationRepositoryImplTest {
     private lateinit var database: AppDatabase
     private lateinit var repository: NotificationRepositoryImpl
+    private val session = FakeSessionManager()
 
     @Before
     fun setUp() {
@@ -35,7 +38,7 @@ class NotificationRepositoryImplTest {
                     AppDatabase::class.java,
                 ).allowMainThreadQueries()
                 .build()
-        repository = NotificationRepositoryImpl(database.notificationDao())
+        repository = NotificationRepositoryImpl(database.notificationDao(), session)
     }
 
     @After
@@ -165,6 +168,26 @@ class NotificationRepositoryImplTest {
 
             assertTrue(error is IllegalArgumentException)
             assertEquals("Informe a referência da notificação.", error?.message)
+            assertTrue(repository.observeNotifications().first().isEmpty())
+        }
+
+    @Test
+    fun `a join notice is shown only to the family creator`() =
+        runBlocking {
+            repository.notifyMemberJoined(
+                audienceUserId = "creator",
+                familyId = "family-1",
+                familyName = "Casa",
+                memberName = "Bia",
+                inviteId = "invite-1",
+            )
+
+            assertTrue(repository.observeNotifications().first().isEmpty())
+            session.show(authenticatedSession("creator"))
+            val notice = repository.observeNotifications().first().single()
+            assertEquals("Bia entrou na família Casa.", notice.body)
+            assertEquals(NotificationType.INVITE, notice.type)
+            session.show(authenticatedSession("bia"))
             assertTrue(repository.observeNotifications().first().isEmpty())
         }
 
