@@ -15,6 +15,7 @@ import com.oncheck.app.data.local.FamilyPhotoStoreImpl
 import com.oncheck.app.data.local.GuestModePreferences
 import com.oncheck.app.data.local.NotificationDao
 import com.oncheck.app.data.local.PaymentDao
+import com.oncheck.app.data.local.PaymentReceiptStoreImpl
 import com.oncheck.app.data.local.ReminderPreferencesStore
 import com.oncheck.app.data.local.ShareDao
 import com.oncheck.app.data.local.SharedExpenseCycleDao
@@ -44,6 +45,7 @@ import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.domain.repository.GuestModeStore
 import com.oncheck.app.domain.repository.NotificationPermission
 import com.oncheck.app.domain.repository.NotificationRepository
+import com.oncheck.app.domain.repository.PaymentReceiptStore
 import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.domain.repository.ReminderPreferences
 import com.oncheck.app.domain.repository.SharedExpenseRepository
@@ -122,6 +124,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindFamilyPhotoStore(implementation: FamilyPhotoStoreImpl): FamilyPhotoStore
+
+    @Binds
+    abstract fun bindPaymentReceiptStore(implementation: PaymentReceiptStoreImpl): PaymentReceiptStore
 
     @Binds
     @Singleton

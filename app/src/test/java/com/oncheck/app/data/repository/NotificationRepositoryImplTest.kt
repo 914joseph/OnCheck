@@ -191,6 +191,28 @@ class NotificationRepositoryImplTest {
             assertTrue(repository.observeNotifications().first().isEmpty())
         }
 
+    @Test
+    fun `a share notice is shown only to the other member`() =
+        runBlocking {
+            repository.notifyShareDue(
+                audienceUserId = "bia",
+                sharedExpenseId = "shared-1",
+                expenseTitle = "Mercado",
+                payerName = "Ana",
+                shareCents = 3_450,
+                dueAt = 1_798_000_000_000L,
+                paymentId = "pay-1",
+            )
+
+            session.show(authenticatedSession("ana"))
+            assertTrue(repository.observeNotifications().first().isEmpty())
+            session.show(authenticatedSession("bia"))
+            val notice = repository.observeNotifications().first().single()
+            assertEquals(NotificationReferenceType.SHARED_EXPENSE, notice.reference.type)
+            assertEquals("shared-1", notice.reference.id)
+            assertTrue(notice.body.startsWith("Ana registrou Mercado, sua parte é R$ 34,50."))
+        }
+
     private fun notification(
         id: String,
         createdAt: Long,

@@ -38,6 +38,14 @@ class NotificationNavigationTest {
     }
 
     @Test
+    fun `shared expense notification opens the shared expense detail`() {
+        val notification =
+            notification(NotificationReference(NotificationReferenceType.SHARED_EXPENSE, "shared-1"))
+
+        assertEquals(NotificationTarget.SharedExpense("shared-1"), NotificationNavigation.target(notification))
+    }
+
+    @Test
     fun `sync notification opens the sync target`() {
         val notification =
             notification(NotificationReference(NotificationReferenceType.SYNC))

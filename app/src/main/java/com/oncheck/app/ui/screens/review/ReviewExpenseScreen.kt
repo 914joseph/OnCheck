@@ -47,6 +47,7 @@ import coil3.compose.AsyncImage
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.model.ExtractionWarning
+import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.ui.common.UiState
 import java.io.File
 
@@ -56,6 +57,7 @@ fun ReviewExpenseScreen(
     initialReceipt: ExtractedReceiptData?,
     onSaved: () -> Unit,
     onBack: () -> Unit,
+    onSplitWithFamily: (title: String, amountCents: Long, date: String) -> Unit,
     viewModel: ReviewExpenseViewModel = hiltViewModel(),
 ) {
     val form by viewModel.formState.collectAsStateWithLifecycle()
@@ -169,6 +171,18 @@ fun ReviewExpenseScreen(
                 enabled = uiState != UiState.Loading,
             ) {
                 Text(stringResource(R.string.review_confirm))
+            }
+            TextButton(
+                onClick = {
+                    val amount = MoneyFormatter.parseToCents(form.amount)
+                    if (amount != null) {
+                        onSplitWithFamily(form.merchantName, amount, form.date)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = uiState != UiState.Loading,
+            ) {
+                Text(stringResource(R.string.review_split_family))
             }
             TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.action_cancel))

@@ -41,4 +41,15 @@ interface NotificationRepository {
         memberName: String,
         inviteId: String,
     )
+
+    /** Só [audienceUserId] vê. Quem pagou não recebe este aviso. */
+    suspend fun notifyShareDue(
+        audienceUserId: String,
+        sharedExpenseId: String,
+        expenseTitle: String,
+        payerName: String,
+        shareCents: Long,
+        dueAt: Long,
+        paymentId: String,
+    )
 }

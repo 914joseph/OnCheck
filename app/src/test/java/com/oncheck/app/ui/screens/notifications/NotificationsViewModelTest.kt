@@ -358,6 +358,16 @@ class NotificationsViewModelTest {
             memberName: String,
             inviteId: String,
         ) = Unit
+
+        override suspend fun notifyShareDue(
+            audienceUserId: String,
+            sharedExpenseId: String,
+            expenseTitle: String,
+            payerName: String,
+            shareCents: Long,
+            dueAt: Long,
+            paymentId: String,
+        ) = Unit
     }
 
     private class FakeSyncRepository : SyncRepository {

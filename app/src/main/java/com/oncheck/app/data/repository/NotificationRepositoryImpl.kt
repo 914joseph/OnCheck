@@ -3,6 +3,7 @@ package com.oncheck.app.data.repository
 import com.oncheck.app.data.local.NotificationDao
 import com.oncheck.app.data.local.NotificationEntity
 import com.oncheck.app.domain.model.AppNotification
+import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.model.NotificationReferenceType
 import com.oncheck.app.domain.model.NotificationType
 import com.oncheck.app.domain.model.Session
@@ -13,6 +14,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 import javax.inject.Inject
 
@@ -136,6 +140,46 @@ class NotificationRepositoryImpl
             )
         }
 
+        override suspend fun notifyShareDue(
+            audienceUserId: String,
+            sharedExpenseId: String,
+            expenseTitle: String,
+            payerName: String,
+            shareCents: Long,
+            dueAt: Long,
+            paymentId: String,
+        ) {
+            require(audienceUserId.isNotBlank()) { "Informe quem recebe o aviso." }
+            require(sharedExpenseId.isNotBlank()) { "Despesa não encontrada." }
+            require(expenseTitle.isNotBlank()) { "Informe o título da despesa." }
+            require(shareCents >= 0) { "O valor não pode ser negativo." }
+            require(dueAt > 0L) { "Informe um prazo válido." }
+            require(paymentId.isNotBlank()) { "Informe o pagamento." }
+            val who = payerName.trim().ifEmpty { "Alguém" }
+            val due =
+                Instant
+                    .ofEpochMilli(dueAt)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDate()
+                    .format(DUE_DATE)
+            notificationDao.insert(
+                NotificationEntity(
+                    id = UUID.randomUUID().toString(),
+                    type = NotificationType.EXPENSE_ACTIVITY,
+                    title = SHARE_DUE_TITLE,
+                    body =
+                        "$who registrou $expenseTitle, sua parte é ${MoneyFormatter.format(shareCents)}. " +
+                            "Vence em $due.",
+                    readAt = null,
+                    createdAt = System.currentTimeMillis(),
+                    referenceType = NotificationReferenceType.SHARED_EXPENSE,
+                    referenceId = sharedExpenseId,
+                    eventKey = "share-due:$paymentId:$audienceUserId",
+                    audienceUserId = audienceUserId,
+                ),
+            )
+        }
+
         private fun validate(notification: AppNotification) {
             require(notification.title.isNotBlank()) { "Informe o título da notificação." }
             require(notification.body.isNotBlank()) { "Informe o texto da notificação." }
@@ -154,5 +198,7 @@ class NotificationRepositoryImpl
             const val SYNC_FAILURE_EVENT_KEY = "sync-failure"
             const val SYNC_FAILURE_TITLE = "Não foi possível sincronizar"
             const val MEMBER_JOINED_TITLE = "Nova pessoa na família"
+            const val SHARE_DUE_TITLE = "Sua parte na família"
+            val DUE_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
         }
     }

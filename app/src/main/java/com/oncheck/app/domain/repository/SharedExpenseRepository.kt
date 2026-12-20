@@ -16,6 +16,14 @@ interface SharedExpenseRepository {
         now: Long = System.currentTimeMillis(),
     )
 
+    /** Grava a despesa e o ciclo inicial na mesma transação. Sem ciclo, nada fica gravado. */
+    suspend fun saveExpenseWithCycle(
+        expense: SharedExpense,
+        cycle: SharedExpenseCycle,
+        actorUserId: String,
+        now: Long = System.currentTimeMillis(),
+    )
+
     suspend fun updateExpense(
         expense: SharedExpense,
         now: Long = System.currentTimeMillis(),
@@ -59,6 +67,24 @@ interface SharedExpenseRepository {
         payment: Payment,
         now: Long = System.currentTimeMillis(),
     )
+
+    /**
+     * Um paga por todos: grava o pagamento, marca a cota de quem pagou como `PAID` e avisa os demais.
+     * Falha desfaz pagamento, cotas, ciclo e notificação.
+     */
+    suspend fun recordOnePaysForAllPayment(
+        cycleId: String,
+        actorUserId: String,
+        payerMemberId: String,
+        paidAt: Long,
+        receiptPhotoPath: String?,
+        payerDisplayName: String,
+        paymentId: String =
+            java.util.UUID
+                .randomUUID()
+                .toString(),
+        now: Long = System.currentTimeMillis(),
+    ): Payment
 
     suspend fun updatePayment(
         payment: Payment,

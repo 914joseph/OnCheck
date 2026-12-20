@@ -50,6 +50,10 @@ import com.oncheck.app.ui.screens.family.FamilyInvitePromptHost
 import com.oncheck.app.ui.screens.family.FamilyInviteViewModel
 import com.oncheck.app.ui.screens.family.FamilyManageScreen
 import com.oncheck.app.ui.screens.family.FamilyScreen
+import com.oncheck.app.ui.screens.family.expense.FamilyExpenseCreateScreen
+import com.oncheck.app.ui.screens.family.expense.FamilyExpenseDetailScreen
+import com.oncheck.app.ui.screens.family.expense.FamilyExpensePayScreen
+import com.oncheck.app.ui.screens.family.expense.FamilyExpenseSplitScreen
 import com.oncheck.app.ui.screens.guestmigration.GuestMigrationDialog
 import com.oncheck.app.ui.screens.guestmigration.GuestMigrationViewModel
 import com.oncheck.app.ui.screens.history.HistoryScreen
@@ -154,6 +158,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onSignIn = { navController.navigate(SignInRoute) },
                 onManageAccount = { navController.navigate(AccountSettingsRoute) },
                 onExpenseClick = { id -> navController.navigate(ExpenseDetailRoute(id)) },
+                onSharedExpenseClick = { id -> navController.navigate(FamilyExpenseDetailRoute(id)) },
                 deletedExpenseId = deletedExpenseId,
                 onUndoConsumed = { backStackEntry.savedStateHandle[DELETED_EXPENSE_ID_KEY] = null },
                 offerGuestMigration = offerGuestMigration,
@@ -182,6 +187,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
             NotificationsScreen(
                 onBack = { navController.popBackStack() },
                 onOpenExpense = { id -> navController.navigate(ExpenseDetailRoute(id)) },
+                onOpenSharedExpense = { id -> navController.navigate(FamilyExpenseDetailRoute(id)) },
                 onOpenFamily = {
                     navController.getBackStackEntry<MainRoute>().savedStateHandle[OPEN_FAMILY_TAB_KEY] = true
                     navController.popBackStack()
@@ -222,6 +228,15 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                         popUpTo<MainRoute> { inclusive = false }
                         launchSingleTop = true
                     }
+                },
+                onSplitWithFamily = { title, amountCents, date ->
+                    navController.navigate(
+                        FamilyExpenseCreateRoute(
+                            title = title,
+                            amountCents = amountCents,
+                            date = date,
+                        ),
+                    )
                 },
                 viewModel = hiltViewModel(),
             )
@@ -293,6 +308,51 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onBack = { navController.popBackStack() },
                 onEdit = { navController.navigate(FamilyEditRoute(familyId)) },
                 onClose = { navController.popBackStack() },
+                onCreateExpense = {
+                    navController.navigate(FamilyExpenseCreateRoute(familyId = familyId))
+                },
+                onOpenExpense = { id -> navController.navigate(FamilyExpenseDetailRoute(id)) },
+            )
+        }
+        composable<FamilyExpenseCreateRoute> {
+            FamilyExpenseCreateScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { expenseId ->
+                    navController.navigate(FamilyExpenseSplitRoute(expenseId)) {
+                        popUpTo<FamilyExpenseCreateRoute> { inclusive = true }
+                    }
+                },
+                onSignIn = { navController.navigate(SignInRoute) },
+            )
+        }
+        composable<FamilyExpenseSplitRoute> { entry ->
+            val expenseId = entry.toRoute<FamilyExpenseSplitRoute>().expenseId
+            FamilyExpenseSplitScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = {
+                    navController.navigate(FamilyExpenseDetailRoute(expenseId)) {
+                        popUpTo<FamilyExpenseSplitRoute> { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable<FamilyExpensePayRoute> { entry ->
+            val expenseId = entry.toRoute<FamilyExpensePayRoute>().expenseId
+            FamilyExpensePayScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = {
+                    navController.navigate(FamilyExpenseDetailRoute(expenseId)) {
+                        popUpTo<FamilyExpensePayRoute> { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable<FamilyExpenseDetailRoute> { entry ->
+            val expenseId = entry.toRoute<FamilyExpenseDetailRoute>().expenseId
+            FamilyExpenseDetailScreen(
+                onBack = { navController.popBackStack() },
+                onSplit = { navController.navigate(FamilyExpenseSplitRoute(expenseId)) },
+                onPay = { navController.navigate(FamilyExpensePayRoute(expenseId)) },
             )
         }
     }
@@ -353,6 +413,7 @@ private fun MainScreen(
     onSignIn: () -> Unit,
     onManageAccount: () -> Unit,
     onExpenseClick: (String) -> Unit,
+    onSharedExpenseClick: (String) -> Unit,
     deletedExpenseId: String?,
     onUndoConsumed: () -> Unit,
     offerGuestMigration: Boolean,
@@ -399,6 +460,7 @@ private fun MainScreen(
         notificationsDrawerOpen = false
         when (target) {
             is NotificationTarget.Expense -> onExpenseClick(target.id)
+            is NotificationTarget.SharedExpense -> onSharedExpenseClick(target.id)
             NotificationTarget.Family ->
                 tabNavController.navigate(FamilyRoute) {
                     popUpTo(tabNavController.graph.findStartDestination().id) {
