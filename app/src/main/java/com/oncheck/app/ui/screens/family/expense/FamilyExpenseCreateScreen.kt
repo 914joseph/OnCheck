@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -17,6 +18,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
+import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.ui.screens.auth.SubmitButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -96,6 +99,7 @@ fun FamilyExpenseCreateScreen(
                     onFamilySelected = viewModel::onFamilySelected,
                     onTitleChange = viewModel::onTitleChange,
                     onAmountChange = viewModel::onAmountChange,
+                    onModeChange = viewModel::onModeChange,
                     onDateChange = viewModel::onDateChange,
                     onDueDateChange = viewModel::onDueDateChange,
                     onSave = viewModel::save,
@@ -112,6 +116,7 @@ private fun CreateForm(
     onFamilySelected: (String) -> Unit,
     onTitleChange: (String) -> Unit,
     onAmountChange: (String) -> Unit,
+    onModeChange: (RegistrationMode) -> Unit,
     onDateChange: (String) -> Unit,
     onDueDateChange: (String) -> Unit,
     onSave: () -> Unit,
@@ -156,10 +161,35 @@ private fun CreateForm(
             enabled = !state.isSubmitting,
             modifier = Modifier.fillMaxWidth(),
         )
+        Text(stringResource(R.string.family_expense_mode_label), style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = state.mode == RegistrationMode.ONE_PAYS_FOR_ALL,
+                onClick = { onModeChange(RegistrationMode.ONE_PAYS_FOR_ALL) },
+                enabled = !state.isSubmitting,
+                label = { Text(stringResource(R.string.family_expense_mode_one_pays)) },
+            )
+            FilterChip(
+                selected = state.mode == RegistrationMode.EACH_PAYS_OWN,
+                onClick = { onModeChange(RegistrationMode.EACH_PAYS_OWN) },
+                enabled = !state.isSubmitting,
+                label = { Text(stringResource(R.string.family_expense_mode_each_pays)) },
+            )
+        }
         OutlinedTextField(
             value = state.amount,
             onValueChange = onAmountChange,
-            label = { Text(stringResource(R.string.family_expense_amount_label)) },
+            label = {
+                Text(
+                    stringResource(
+                        if (state.mode == RegistrationMode.EACH_PAYS_OWN) {
+                            R.string.family_expense_amount_per_person_label
+                        } else {
+                            R.string.family_expense_amount_label
+                        },
+                    ),
+                )
+            },
             singleLine = true,
             enabled = !state.isSubmitting,
             modifier = Modifier.fillMaxWidth(),

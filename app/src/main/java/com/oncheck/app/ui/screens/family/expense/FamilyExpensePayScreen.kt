@@ -38,6 +38,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.screens.auth.SubmitButton
 
@@ -66,7 +67,17 @@ fun FamilyExpensePayScreen(
         AlertDialog(
             onDismissRequest = { if (!content.isSubmitting) confirm = false },
             title = { Text(stringResource(R.string.family_expense_pay_confirm_title)) },
-            text = { Text(stringResource(R.string.family_expense_pay_confirm)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (content.mode == RegistrationMode.EACH_PAYS_OWN) {
+                            R.string.family_expense_pay_confirm_own
+                        } else {
+                            R.string.family_expense_pay_confirm
+                        },
+                    ),
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -118,21 +129,28 @@ fun FamilyExpensePayScreen(
                 ) {
                     Text(content.title, style = MaterialTheme.typography.titleLarge)
                     Text(MoneyFormatter.format(content.amountCents))
-                    Text(stringResource(R.string.family_expense_payer), style = MaterialTheme.typography.titleMedium)
-                    content.participants.forEach { participant ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(
-                                selected = participant.memberId == content.payerMemberId,
-                                onClick = { viewModel.onPayer(participant.memberId) },
-                                enabled = !content.isSubmitting,
-                            )
-                            Text(
-                                if (participant.isCurrentUser) {
-                                    stringResource(R.string.family_you)
-                                } else {
-                                    stringResource(R.string.family_participant)
-                                },
-                            )
+                    if (content.mode == RegistrationMode.EACH_PAYS_OWN) {
+                        Text(stringResource(R.string.family_expense_own_share))
+                    } else {
+                        Text(
+                            stringResource(R.string.family_expense_payer),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        content.participants.forEach { participant ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = participant.memberId == content.payerMemberId,
+                                    onClick = { viewModel.onPayer(participant.memberId) },
+                                    enabled = !content.isSubmitting,
+                                )
+                                Text(
+                                    if (participant.isCurrentUser) {
+                                        stringResource(R.string.family_you)
+                                    } else {
+                                        stringResource(R.string.family_participant)
+                                    },
+                                )
+                            }
                         }
                     }
                     Text(stringResource(R.string.family_expense_receipt))

@@ -52,4 +52,44 @@ interface NotificationRepository {
         dueAt: Long,
         paymentId: String,
     )
+
+    /** Cobrança de "cada um paga a sua". A mesma chave não duplica. */
+    suspend fun notifyShareCharge(
+        audienceUserId: String,
+        sharedExpenseId: String,
+        expenseTitle: String,
+        creatorName: String,
+        shareCents: Long,
+        dueAt: Long,
+        cycleId: String,
+    )
+
+    /** Aviso ao criador quando outro membro registra o pagamento. */
+    suspend fun notifySharePaid(
+        audienceUserId: String,
+        sharedExpenseId: String,
+        expenseTitle: String,
+        payerName: String,
+        paymentId: String,
+    )
+
+    /** Lembrete a quem ainda deve, na véspera do prazo. */
+    suspend fun notifyShareReminder(
+        audienceUserId: String,
+        sharedExpenseId: String,
+        expenseTitle: String,
+        shareCents: Long,
+        dueAt: Long,
+        cycleId: String,
+    )
+
+    /** Aviso de prazo encerrado a quem ainda deve. Chave diferente do lembrete. */
+    suspend fun notifyShareOverdue(
+        audienceUserId: String,
+        sharedExpenseId: String,
+        expenseTitle: String,
+        shareCents: Long,
+        dueAt: Long,
+        cycleId: String,
+    )
 }

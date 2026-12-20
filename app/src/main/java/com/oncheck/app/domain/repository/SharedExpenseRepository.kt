@@ -59,6 +59,7 @@ interface SharedExpenseRepository {
         cycleId: String,
         shares: List<Share>,
         now: Long = System.currentTimeMillis(),
+        creatorDisplayName: String = "",
     )
 
     fun observePayments(cycleId: String): Flow<List<Payment>>
@@ -85,6 +86,33 @@ interface SharedExpenseRepository {
                 .toString(),
         now: Long = System.currentTimeMillis(),
     ): Payment
+
+    /**
+     * Cada um paga a sua: o membro da sessão registra só a própria cota.
+     * Falha desfaz pagamento, cota, ciclo e notificação.
+     */
+    suspend fun recordEachPaysOwnPayment(
+        cycleId: String,
+        actorUserId: String,
+        paidAt: Long,
+        receiptPhotoPath: String?,
+        payerDisplayName: String,
+        paymentId: String =
+            java.util.UUID
+                .randomUUID()
+                .toString(),
+        now: Long = System.currentTimeMillis(),
+    ): Payment
+
+    /**
+     * Confere lembrete e prazo encerrado das despesas "cada um paga a sua".
+     * Informe [familyId], [expenseId] ou os dois. Sem os dois, não consulta.
+     */
+    suspend fun refreshEachPaysOwnDeadlines(
+        familyId: String? = null,
+        expenseId: String? = null,
+        now: Long = System.currentTimeMillis(),
+    )
 
     suspend fun updatePayment(
         payment: Payment,

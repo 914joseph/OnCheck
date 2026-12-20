@@ -368,6 +368,42 @@ class NotificationsViewModelTest {
             dueAt: Long,
             paymentId: String,
         ) = Unit
+
+        override suspend fun notifyShareCharge(
+            audienceUserId: String,
+            sharedExpenseId: String,
+            expenseTitle: String,
+            creatorName: String,
+            shareCents: Long,
+            dueAt: Long,
+            cycleId: String,
+        ) = Unit
+
+        override suspend fun notifySharePaid(
+            audienceUserId: String,
+            sharedExpenseId: String,
+            expenseTitle: String,
+            payerName: String,
+            paymentId: String,
+        ) = Unit
+
+        override suspend fun notifyShareReminder(
+            audienceUserId: String,
+            sharedExpenseId: String,
+            expenseTitle: String,
+            shareCents: Long,
+            dueAt: Long,
+            cycleId: String,
+        ) = Unit
+
+        override suspend fun notifyShareOverdue(
+            audienceUserId: String,
+            sharedExpenseId: String,
+            expenseTitle: String,
+            shareCents: Long,
+            dueAt: Long,
+            cycleId: String,
+        ) = Unit
     }
 
     private class FakeSyncRepository : SyncRepository {

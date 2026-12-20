@@ -37,6 +37,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.SplitMethod
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.screens.auth.SubmitButton
@@ -61,7 +62,17 @@ fun FamilyExpenseSplitScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.family_expense_split_title)) },
+                title = {
+                    Text(
+                        stringResource(
+                            if (content?.mode == RegistrationMode.EACH_PAYS_OWN) {
+                                R.string.family_expense_participants_title
+                            } else {
+                                R.string.family_expense_split_title
+                            },
+                        ),
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -122,22 +133,29 @@ private fun SplitBody(
     ) {
         Text(content.title, style = MaterialTheme.typography.titleLarge)
         Text(MoneyFormatter.format(content.amountCents))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = content.method == SplitMethod.EQUAL,
-                onClick = { onMethod(SplitMethod.EQUAL) },
-                label = { Text(stringResource(R.string.family_expense_split_equal)) },
+        if (content.mode == RegistrationMode.EACH_PAYS_OWN) {
+            Text(
+                stringResource(R.string.family_expense_amount_per_person_label),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FilterChip(
-                selected = content.method == SplitMethod.BY_AMOUNT,
-                onClick = { onMethod(SplitMethod.BY_AMOUNT) },
-                label = { Text(stringResource(R.string.family_expense_split_amount)) },
-            )
-            FilterChip(
-                selected = content.method == SplitMethod.BY_PERCENT,
-                onClick = { onMethod(SplitMethod.BY_PERCENT) },
-                label = { Text(stringResource(R.string.family_expense_split_percent)) },
-            )
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = content.method == SplitMethod.EQUAL,
+                    onClick = { onMethod(SplitMethod.EQUAL) },
+                    label = { Text(stringResource(R.string.family_expense_split_equal)) },
+                )
+                FilterChip(
+                    selected = content.method == SplitMethod.BY_AMOUNT,
+                    onClick = { onMethod(SplitMethod.BY_AMOUNT) },
+                    label = { Text(stringResource(R.string.family_expense_split_amount)) },
+                )
+                FilterChip(
+                    selected = content.method == SplitMethod.BY_PERCENT,
+                    onClick = { onMethod(SplitMethod.BY_PERCENT) },
+                    label = { Text(stringResource(R.string.family_expense_split_percent)) },
+                )
+            }
         }
         Text(stringResource(R.string.family_expense_participants), style = MaterialTheme.typography.titleMedium)
         content.participants.forEach { participant ->
@@ -181,7 +199,7 @@ private fun SplitBody(
                 }
             }
         }
-        if (content.method == SplitMethod.EQUAL) {
+        if (content.mode != RegistrationMode.EACH_PAYS_OWN && content.method == SplitMethod.EQUAL) {
             Text(
                 stringResource(
                     if (content.remainderNote) {
@@ -197,7 +215,14 @@ private fun SplitBody(
             Text(message, color = MaterialTheme.colorScheme.error)
         }
         SubmitButton(
-            text = stringResource(R.string.family_expense_split_save),
+            text =
+                stringResource(
+                    if (content.mode == RegistrationMode.EACH_PAYS_OWN) {
+                        R.string.family_expense_participants_save
+                    } else {
+                        R.string.family_expense_split_save
+                    },
+                ),
             isSubmitting = content.isSubmitting,
             enabled = true,
             onClick = onSave,

@@ -9,6 +9,7 @@ import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.model.PercentShare
+import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.model.Share
 import com.oncheck.app.domain.model.ShareSplit
@@ -16,6 +17,7 @@ import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SplitMethod
 import com.oncheck.app.domain.repository.FamilyRepository
+import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.domain.repository.SharedExpenseRepository
 import com.oncheck.app.ui.common.UiState
@@ -42,6 +44,7 @@ data class SplitParticipant(
 data class FamilyExpenseSplitContent(
     val title: String,
     val amountCents: Long,
+    val mode: RegistrationMode,
     val method: SplitMethod,
     val participants: List<SplitParticipant>,
     val remainderNote: Boolean,
@@ -58,6 +61,7 @@ class FamilyExpenseSplitViewModel
         private val sessionManager: SessionManager,
         private val families: FamilyRepository,
         private val expenses: SharedExpenseRepository,
+        private val profiles: ProfileRepository,
     ) : ViewModel() {
         private val expenseId: String = requireNotNull(savedStateHandle["expenseId"])
 
@@ -140,19 +144,37 @@ class FamilyExpenseSplitViewModel
                 try {
                     val stored = expense ?: throw IllegalArgumentException(NOT_FOUND)
                     val cycle = cycleId ?: throw IllegalArgumentException(NOT_FOUND)
-                    val allocated = allocate(content)
-                    expenses.updateExpense(stored.copy(splitMethod = content.method))
-                    expenses.replaceShares(
-                        cycle,
-                        allocated.map { part ->
-                            Share(
-                                cycleId = cycle,
-                                memberId = part.participantId,
-                                amountCents = part.amountCents,
-                                status = ShareStatus.PENDING,
-                            )
-                        },
-                    )
+                    val shares =
+                        if (stored.registrationMode == RegistrationMode.EACH_PAYS_OWN) {
+                            content.participants.filter { it.selected }.map { row ->
+                                Share(
+                                    cycleId = cycle,
+                                    memberId = row.memberId,
+                                    amountCents = stored.amountCents,
+                                    status = ShareStatus.PENDING,
+                                )
+                            }
+                        } else {
+                            expenses.updateExpense(stored.copy(splitMethod = content.method))
+                            allocate(content).map { part ->
+                                Share(
+                                    cycleId = cycle,
+                                    memberId = part.participantId,
+                                    amountCents = part.amountCents,
+                                    status = ShareStatus.PENDING,
+                                )
+                            }
+                        }
+                    require(shares.isNotEmpty()) { "Informe ao menos um participante." }
+                    val creatorName =
+                        try {
+                            profiles.load().displayName.orEmpty()
+                        } catch (exception: CancellationException) {
+                            throw exception
+                        } catch (ignored: Exception) {
+                            ""
+                        }
+                    expenses.replaceShares(cycle, shares, creatorDisplayName = creatorName)
                     updateContent { it.copy(isSubmitting = false, completed = true) }
                 } catch (exception: CancellationException) {
                     throw exception
@@ -197,6 +219,7 @@ class FamilyExpenseSplitViewModel
                     FamilyExpenseSplitContent(
                         title = stored.title,
                         amountCents = stored.amountCents,
+                        mode = stored.registrationMode,
                         method = stored.splitMethod,
                         participants =
                             active.map { member ->
@@ -227,6 +250,16 @@ class FamilyExpenseSplitViewModel
         private fun FamilyExpenseSplitContent.recalculated(): FamilyExpenseSplitContent {
             val selected = participants.filter { it.selected }
             if (selected.isEmpty()) return copy(remainderNote = false)
+            if (mode == RegistrationMode.EACH_PAYS_OWN) {
+                return copy(
+                    participants =
+                        participants.map { row ->
+                            row.copy(previewCents = if (row.selected) amountCents else null)
+                        },
+                    remainderNote = false,
+                    errorMessage = null,
+                )
+            }
             return try {
                 val allocated = allocate(this)
                 val byId = allocated.associateBy { it.participantId }

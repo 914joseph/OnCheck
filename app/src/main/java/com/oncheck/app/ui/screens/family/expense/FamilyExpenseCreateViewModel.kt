@@ -32,6 +32,7 @@ data class FamilyExpenseCreateState(
     val familyId: String = "",
     val title: String = "",
     val amount: String = "",
+    val mode: RegistrationMode = RegistrationMode.ONE_PAYS_FOR_ALL,
     val date: String = todayIso(),
     val dueDate: String = todayIso(),
     val isSubmitting: Boolean = false,
@@ -97,6 +98,10 @@ class FamilyExpenseCreateViewModel
             _state.update { it.copy(amount = MoneyFormatter.maskAmountInput(amount), errorMessage = null) }
         }
 
+        fun onModeChange(mode: RegistrationMode) {
+            _state.update { it.copy(mode = mode, errorMessage = null) }
+        }
+
         fun onDateChange(date: String) {
             _state.update { it.copy(date = date, errorMessage = null) }
         }
@@ -131,7 +136,7 @@ class FamilyExpenseCreateViewModel
                             amountCents = amountCents,
                             recurrence = Recurrence.ONCE,
                             dueDay = null,
-                            registrationMode = RegistrationMode.ONE_PAYS_FOR_ALL,
+                            registrationMode = current.mode,
                             recordingPermission = RecordingPermission.ALL_MEMBERS,
                             splitMethod = SplitMethod.EQUAL,
                             createdBy = userId,

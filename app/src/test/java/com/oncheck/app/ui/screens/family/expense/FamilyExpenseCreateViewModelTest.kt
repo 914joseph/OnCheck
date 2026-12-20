@@ -1,6 +1,7 @@
 package com.oncheck.app.ui.screens.family.expense
 
 import androidx.lifecycle.SavedStateHandle
+import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.testing.FakeFamilyRepository
 import com.oncheck.app.testing.FakeSessionManager
 import com.oncheck.app.testing.FakeSharedExpenseRepository
@@ -60,6 +61,32 @@ class FamilyExpenseCreateViewModelTest {
         }
 
     @Test
+    fun `each pays own stores the per person amount and the cycle`() =
+        runTest(dispatcher) {
+            val families = FakeFamilyRepository()
+            val expenses = FakeSharedExpenseRepository()
+            val family = families.createFamily("Casa", "user-1")
+            val viewModel = createViewModel(families, expenses, family.id)
+            runCurrent()
+
+            viewModel.onModeChange(RegistrationMode.EACH_PAYS_OWN)
+            viewModel.onTitleChange("Internet")
+            viewModel.onAmountChange("1500")
+            viewModel.onDateChange("2026-12-20")
+            viewModel.onDueDateChange("2026-12-25")
+            viewModel.save()
+            runCurrent()
+
+            val expense = expenses.observeExpenses(family.id).first().single()
+            val cycle = expenses.observeCycles(expense.id).first().single()
+            assertEquals(RegistrationMode.EACH_PAYS_OWN, expense.registrationMode)
+            assertEquals(1_500L, expense.amountCents)
+            assertEquals(2026, cycle.competenceYear)
+            assertEquals(12, cycle.competenceMonth)
+            assertEquals(expense.id, viewModel.state.value.completedExpenseId)
+        }
+
+    @Test
     fun `an empty title does not create the expense`() =
         runTest(dispatcher) {
             val families = FakeFamilyRepository()
@@ -74,6 +101,44 @@ class FamilyExpenseCreateViewModelTest {
 
             assertEquals("Informe o título da despesa.", viewModel.state.value.errorMessage)
             assertNull(viewModel.state.value.completedExpenseId)
+            assertTrue(expenses.observeExpenses(family.id).first().isEmpty())
+        }
+
+    @Test
+    fun `an invalid due date does not create the expense`() =
+        runTest(dispatcher) {
+            val families = FakeFamilyRepository()
+            val expenses = FakeSharedExpenseRepository()
+            val family = families.createFamily("Casa", "user-1")
+            val viewModel = createViewModel(families, expenses, family.id)
+            runCurrent()
+
+            viewModel.onModeChange(RegistrationMode.EACH_PAYS_OWN)
+            viewModel.onTitleChange("Internet")
+            viewModel.onAmountChange("1500")
+            viewModel.onDueDateChange("prazo")
+            viewModel.save()
+            runCurrent()
+
+            assertEquals("Informe um prazo válido.", viewModel.state.value.errorMessage)
+            assertTrue(expenses.observeExpenses(family.id).first().isEmpty())
+        }
+
+    @Test
+    fun `an invalid amount does not create the expense`() =
+        runTest(dispatcher) {
+            val families = FakeFamilyRepository()
+            val expenses = FakeSharedExpenseRepository()
+            val family = families.createFamily("Casa", "user-1")
+            val viewModel = createViewModel(families, expenses, family.id)
+            runCurrent()
+
+            viewModel.onTitleChange("Internet")
+            viewModel.onAmountChange("")
+            viewModel.save()
+            runCurrent()
+
+            assertEquals("Informe o valor da despesa.", viewModel.state.value.errorMessage)
             assertTrue(expenses.observeExpenses(family.id).first().isEmpty())
         }
 

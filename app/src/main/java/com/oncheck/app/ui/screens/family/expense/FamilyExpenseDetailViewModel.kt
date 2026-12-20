@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.CycleStatus
 import com.oncheck.app.domain.model.FamilyRules
 import com.oncheck.app.domain.model.MemberStatus
+import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.repository.FamilyRepository
@@ -35,22 +36,27 @@ data class ExpenseShareRow(
     val isCurrentUser: Boolean,
     val amountCents: Long,
     val status: ShareStatus,
+    val receipt: ReceiptImage? = null,
 )
 
 data class FamilyExpenseDetailContent(
     val familyId: String,
     val title: String,
     val amountCents: Long,
+    val mode: RegistrationMode,
     val dateLabel: String,
     val dueLabel: String,
     val status: CycleStatus,
     val payerLabelCurrentUser: Boolean?,
     val paid: Boolean,
+    val paidCount: Int,
+    val participantCount: Int,
     val shares: List<ExpenseShareRow>,
     val receipt: ReceiptImage?,
     val payableCents: Long,
     val receivableCents: Long,
     val needsSplit: Boolean,
+    val canPay: Boolean,
     val canDelete: Boolean,
     val deleted: Boolean,
     val deleteError: String?,
@@ -137,6 +143,13 @@ class FamilyExpenseDetailViewModel
                                     ) { shares, payments, gone, error ->
                                         DetailSnapshot(shares, payments, gone, error)
                                     }.transformLatest { snapshot ->
+                                        try {
+                                            expenses.refreshEachPaysOwnDeadlines(expenseId = expense.id)
+                                        } catch (exception: CancellationException) {
+                                            throw exception
+                                        } catch (ignored: Exception) {
+                                            // O detalhe continua visível se o aviso de prazo falhar.
+                                        }
                                         val payment = snapshot.payments.firstOrNull()
                                         val payer = payment?.let { paid -> members.find { it.id == paid.memberId } }
                                         var payable = 0L
@@ -154,35 +167,39 @@ class FamilyExpenseDetailViewModel
                                                     receivable += share.amountCents
                                                 }
                                             }
-                                        val stored =
-                                            payment?.let { paid ->
+                                        val images = mutableMapOf<String, ReceiptImage>()
+                                        snapshot.payments.forEach { paid ->
+                                            val stored =
                                                 receipts.retryUpload(
                                                     familyId = expense.familyId,
                                                     paymentId = paid.id,
                                                     storedPath = paid.receiptPhotoPath,
                                                     actorUserId = userId,
                                                 )
+                                            if (stored != null && stored != paid.receiptPhotoPath) {
+                                                expenses.updatePayment(paid.copy(receiptPhotoPath = stored))
                                             }
-                                        if (payment != null && stored != null && stored != payment.receiptPhotoPath) {
-                                            expenses.updatePayment(payment.copy(receiptPhotoPath = stored))
+                                            if (stored != null) {
+                                                val image =
+                                                    receipts.resolveImage(
+                                                        familyId = expense.familyId,
+                                                        paymentId = paid.id,
+                                                        storedPath = stored,
+                                                        actorUserId = userId,
+                                                    )
+                                                if (image.hasImage) images[paid.memberId] = image
+                                            }
                                         }
-                                        val image =
-                                            if (payment != null && stored != null) {
-                                                receipts.resolveImage(
-                                                    familyId = expense.familyId,
-                                                    paymentId = payment.id,
-                                                    storedPath = stored,
-                                                    actorUserId = userId,
-                                                )
-                                            } else {
-                                                null
-                                            }
+                                        val eachPays = expense.registrationMode == RegistrationMode.EACH_PAYS_OWN
+                                        val actorShare = snapshot.shares.find { it.memberId == actor.id }
+                                        val paidCount = snapshot.shares.count { it.status == ShareStatus.PAID }
                                         emit(
                                             UiState.Success(
                                                 FamilyExpenseDetailContent(
                                                     familyId = expense.familyId,
                                                     title = expense.title,
                                                     amountCents = expense.amountCents,
+                                                    mode = expense.registrationMode,
                                                     dateLabel =
                                                         "%02d/%04d".format(
                                                             cycle.competenceMonth,
@@ -191,7 +208,15 @@ class FamilyExpenseDetailViewModel
                                                     dueLabel = cycle.dueAt.toDisplayDate(),
                                                     status = cycle.status,
                                                     payerLabelCurrentUser = payer?.userId == userId,
-                                                    paid = payment != null,
+                                                    paid =
+                                                        if (eachPays) {
+                                                            paidCount == snapshot.shares.size &&
+                                                                snapshot.shares.isNotEmpty()
+                                                        } else {
+                                                            payment != null
+                                                        },
+                                                    paidCount = paidCount,
+                                                    participantCount = snapshot.shares.size,
                                                     shares =
                                                         snapshot.shares.map { share ->
                                                             ExpenseShareRow(
@@ -201,12 +226,19 @@ class FamilyExpenseDetailViewModel
                                                                         userId,
                                                                 amountCents = share.amountCents,
                                                                 status = share.status,
+                                                                receipt = images[share.memberId],
                                                             )
                                                         },
-                                                    receipt = image?.takeIf { it.hasImage },
+                                                    receipt = images.values.firstOrNull().takeUnless { eachPays },
                                                     payableCents = payable,
                                                     receivableCents = receivable,
                                                     needsSplit = snapshot.shares.isEmpty(),
+                                                    canPay =
+                                                        if (eachPays) {
+                                                            actorShare?.status == ShareStatus.PENDING
+                                                        } else {
+                                                            snapshot.shares.isNotEmpty() && payment == null
+                                                        },
                                                     canDelete =
                                                         FamilyRules.canDeleteSharedExpense(
                                                             actor.role,
@@ -230,16 +262,20 @@ class FamilyExpenseDetailViewModel
                 familyId = familyId,
                 title = "",
                 amountCents = 0,
+                mode = RegistrationMode.ONE_PAYS_FOR_ALL,
                 dateLabel = "",
                 dueLabel = "",
                 status = CycleStatus.OPEN,
                 payerLabelCurrentUser = null,
                 paid = false,
+                paidCount = 0,
+                participantCount = 0,
                 shares = emptyList(),
                 receipt = null,
                 payableCents = 0,
                 receivableCents = 0,
                 needsSplit = false,
+                canPay = false,
                 canDelete = false,
                 deleted = true,
                 deleteError = null,

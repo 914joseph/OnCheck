@@ -42,6 +42,7 @@ import coil3.compose.AsyncImage
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.CycleStatus
 import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.repository.ReceiptImage
 import com.oncheck.app.ui.common.UiState
@@ -58,6 +59,7 @@ fun FamilyExpenseDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val content = (uiState as? UiState.Success)?.data
     var showOriginal by rememberSaveable { mutableStateOf(false) }
+    var originalReceipt by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(content?.deleted) {
         if (content?.deleted == true) onBack()
@@ -94,6 +96,12 @@ fun FamilyExpenseDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(MoneyFormatter.format(content.amountCents), style = MaterialTheme.typography.headlineSmall)
+                    if (content.mode == RegistrationMode.EACH_PAYS_OWN) {
+                        Text(stringResource(R.string.family_expense_mode_each_pays))
+                        Text(stringResource(R.string.family_expense_amount_per_person_label))
+                    } else {
+                        Text(stringResource(R.string.family_expense_mode_one_pays))
+                    }
                     Text(stringResource(R.string.family_expense_date_value, content.dateLabel))
                     Text(stringResource(R.string.family_expense_due_value, content.dueLabel))
                     Text(stringResource(cycleLabel(content.status)))
@@ -103,7 +111,15 @@ fun FamilyExpenseDetailScreen(
                     Text(
                         stringResource(R.string.family_receivable, MoneyFormatter.format(content.receivableCents)),
                     )
-                    if (content.paid) {
+                    if (content.mode == RegistrationMode.EACH_PAYS_OWN && content.participantCount > 0) {
+                        Text(
+                            stringResource(
+                                R.string.family_expense_paid_progress,
+                                content.paidCount,
+                                content.participantCount,
+                            ),
+                        )
+                    } else if (content.paid) {
                         Text(
                             stringResource(
                                 R.string.family_expense_paid_by,
@@ -129,44 +145,68 @@ fun FamilyExpenseDetailScreen(
                                 Modifier
                                     .fillMaxWidth()
                                     .height(160.dp)
-                                    .clickable { showOriginal = true },
+                                    .clickable {
+                                        originalReceipt = receipt.localPath ?: receipt.signedUrl
+                                        showOriginal = true
+                                    },
                         )
                     }
                     Text(stringResource(R.string.family_expense_shares), style = MaterialTheme.typography.titleMedium)
                     if (content.shares.isEmpty()) {
                         Text(
-                            stringResource(R.string.family_expense_need_split),
+                            stringResource(
+                                if (content.mode == RegistrationMode.EACH_PAYS_OWN) {
+                                    R.string.family_expense_need_participants
+                                } else {
+                                    R.string.family_expense_need_split
+                                },
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
-                        content.shares.forEach { share ->
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    if (share.isCurrentUser) {
-                                        stringResource(R.string.family_you)
-                                    } else {
-                                        stringResource(R.string.family_participant)
-                                    },
-                                )
-                                Text(MoneyFormatter.format(share.amountCents))
-                                Text(
-                                    stringResource(
-                                        if (share.status == ShareStatus.PAID) {
-                                            R.string.family_expense_share_paid
-                                        } else {
-                                            R.string.family_expense_share_pending
-                                        },
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                        if (content.mode == RegistrationMode.EACH_PAYS_OWN) {
+                            Text(
+                                stringResource(R.string.family_expense_paid_list),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            content.shares.filter { it.status == ShareStatus.PAID }.forEach { share ->
+                                ShareBlock(share) { receipt ->
+                                    originalReceipt = receipt.localPath ?: receipt.signedUrl
+                                    showOriginal = true
+                                }
+                            }
+                            Text(
+                                stringResource(R.string.family_expense_pending_list),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            content.shares.filter { it.status == ShareStatus.PENDING }.forEach { share ->
+                                ShareBlock(share) { receipt ->
+                                    originalReceipt = receipt.localPath ?: receipt.signedUrl
+                                    showOriginal = true
+                                }
+                            }
+                        } else {
+                            content.shares.forEach { share ->
+                                ShareBlock(share) { receipt ->
+                                    originalReceipt = receipt.localPath ?: receipt.signedUrl
+                                    showOriginal = true
+                                }
                             }
                         }
                     }
                     if (content.needsSplit) {
                         OutlinedButton(onClick = onSplit, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.family_expense_open_split))
+                            Text(
+                                stringResource(
+                                    if (content.mode == RegistrationMode.EACH_PAYS_OWN) {
+                                        R.string.family_expense_open_participants
+                                    } else {
+                                        R.string.family_expense_open_split
+                                    },
+                                ),
+                            )
                         }
-                    } else if (!content.paid) {
+                    } else if (content.canPay) {
                         OutlinedButton(onClick = onPay, modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.family_expense_pay))
                         }
@@ -194,18 +234,30 @@ fun FamilyExpenseDetailScreen(
         }
     }
 
-    val receipt = content?.receipt
-    if (showOriginal && receipt != null) {
+    val opened =
+        content?.receipt?.takeIf { showOriginal && originalReceipt == null }
+            ?: content?.shares?.mapNotNull { it.receipt }?.find { image ->
+                showOriginal && (image.localPath == originalReceipt || image.signedUrl == originalReceipt)
+            }
+            ?: content?.receipt?.takeIf { showOriginal }
+    if (showOriginal && opened != null) {
         Dialog(
-            onDismissRequest = { showOriginal = false },
+            onDismissRequest = {
+                showOriginal = false
+                originalReceipt = null
+            },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Box(
-                modifier = Modifier.fillMaxSize().clickable { showOriginal = false },
+                modifier =
+                    Modifier.fillMaxSize().clickable {
+                        showOriginal = false
+                        originalReceipt = null
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
-                    model = receipt.imageModel(),
+                    model = opened.imageModel(),
                     contentDescription = stringResource(R.string.family_expense_receipt_original),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -235,6 +287,45 @@ fun FamilyExpenseDetailScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun ShareBlock(
+    share: ExpenseShareRow,
+    onOpenReceipt: (ReceiptImage) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            if (share.isCurrentUser) {
+                stringResource(R.string.family_you)
+            } else {
+                stringResource(R.string.family_participant)
+            },
+        )
+        Text(MoneyFormatter.format(share.amountCents))
+        Text(
+            stringResource(
+                if (share.status == ShareStatus.PAID) {
+                    R.string.family_expense_share_paid
+                } else {
+                    R.string.family_expense_share_pending
+                },
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        share.receipt?.let { receipt ->
+            AsyncImage(
+                model = receipt.imageModel(),
+                contentDescription = stringResource(R.string.family_expense_receipt_thumb),
+                contentScale = ContentScale.Crop,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .clickable { onOpenReceipt(receipt) },
+            )
+        }
     }
 }
 
