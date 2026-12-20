@@ -41,8 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
+import com.oncheck.app.domain.model.CycleStatus
 import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.IssuedFamilyInvite
+import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.ui.common.UiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -237,6 +239,14 @@ private fun ManageBody(
     ) {
         FamilyPhoto(model = familyPhotoFile(content.photoPath), size = 96.dp)
         Text(content.name, style = MaterialTheme.typography.headlineSmall)
+        Text(
+            stringResource(R.string.family_payable, MoneyFormatter.format(content.payableCents)),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            stringResource(R.string.family_receivable, MoneyFormatter.format(content.receivableCents)),
+            modifier = Modifier.fillMaxWidth(),
+        )
         if (content.canEdit) {
             OutlinedButton(onClick = onEdit, enabled = !isSubmitting, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.action_edit))
@@ -266,6 +276,22 @@ private fun ManageBody(
                 onDemote = onDemote,
                 onRemove = onRemove,
             )
+        }
+        Text(
+            stringResource(R.string.family_expenses),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (content.expenses.isEmpty()) {
+            Text(
+                stringResource(R.string.family_expenses_empty),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            content.expenses.forEach { expense ->
+                ExpenseRow(expense)
+            }
         }
         OutlinedButton(
             onClick = onLeave,
@@ -336,6 +362,24 @@ private fun MemberRow(
         }
     }
 }
+
+@Composable
+private fun ExpenseRow(expense: FamilyExpenseRow) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(expense.title, style = MaterialTheme.typography.titleMedium)
+        Text(MoneyFormatter.format(expense.amountCents), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        expense.status?.let { status ->
+            Text(stringResource(cycleLabel(status)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private fun cycleLabel(status: CycleStatus): Int =
+    when (status) {
+        CycleStatus.OPEN -> R.string.family_cycle_open
+        CycleStatus.OVERDUE -> R.string.family_cycle_overdue
+        CycleStatus.PAID -> R.string.family_cycle_paid
+    }
 
 private fun shareInvite(
     context: Context,

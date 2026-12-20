@@ -3,6 +3,7 @@ package com.oncheck.app.ui.screens.family
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.oncheck.app.domain.model.CycleStatus
 import com.oncheck.app.domain.model.Family
 import com.oncheck.app.domain.model.FamilyInviteRules
 import com.oncheck.app.domain.model.FamilyMember
@@ -10,7 +11,12 @@ import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.FamilyRules
 import com.oncheck.app.domain.model.IssuedFamilyInvite
 import com.oncheck.app.domain.model.MemberStatus
+import com.oncheck.app.domain.model.Payment
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.model.Share
+import com.oncheck.app.domain.model.ShareStatus
+import com.oncheck.app.domain.model.SharedExpense
+import com.oncheck.app.domain.model.SharedExpenseCycle
 import com.oncheck.app.domain.repository.FamilyInviteRepository
 import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.domain.repository.ProfileRepository
@@ -26,6 +32,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -46,10 +53,20 @@ data class FamilyMemberRow(
     val removalBlockedByPendingShare: Boolean,
 )
 
+data class FamilyExpenseRow(
+    val id: String,
+    val title: String,
+    val amountCents: Long,
+    val status: CycleStatus?,
+)
+
 data class FamilyManageContent(
     val name: String,
     val photoPath: String?,
     val members: List<FamilyMemberRow>,
+    val expenses: List<FamilyExpenseRow>,
+    val payableCents: Long,
+    val receivableCents: Long,
     val canEdit: Boolean,
     val canDelete: Boolean,
     val canLeave: Boolean,
@@ -217,16 +234,43 @@ class FamilyManageViewModel
                 } else {
                     repository
                         .observeMembers(familyId)
-                        .transform<List<FamilyMember>, UiState<FamilyManageContent>> { members ->
+                        .flatMapLatest { members ->
                             val active = members.filter { it.status == MemberStatus.ACTIVE }
                             val actor = active.find { it.userId == userId }
                             if (actor == null) {
-                                emit(UiState.Error(NOT_FOUND))
+                                flowOf<UiState<FamilyManageContent>>(UiState.Error(NOT_FOUND))
                             } else {
-                                val pending = expenses.memberIdsWithPendingShares(active.map { it.id })
-                                emit(UiState.Success(toContent(family, active, actor, pending)))
+                                observeBoards().transform { boards ->
+                                    val pending = expenses.memberIdsWithPendingShares(active.map { it.id })
+                                    emit(UiState.Success(toContent(family, active, actor, pending, boards)))
+                                }
                             }
                         }
+                }
+            }
+
+        private fun observeBoards(): Flow<List<ExpenseBoard>> =
+            expenses.observeExpenses(familyId).flatMapLatest { list ->
+                if (list.isEmpty()) {
+                    flowOf(emptyList())
+                } else {
+                    combine(list.map { expense -> observeBoard(expense) }) { boards -> boards.toList() }
+                }
+            }
+
+        private fun observeBoard(expense: SharedExpense): Flow<ExpenseBoard> =
+            expenses.observeCycles(expense.id).flatMapLatest { cycles ->
+                if (cycles.isEmpty()) {
+                    flowOf(ExpenseBoard(expense, emptyList()))
+                } else {
+                    combine(
+                        cycles.map { cycle ->
+                            combine(
+                                expenses.observeShares(cycle.id),
+                                expenses.observePayments(cycle.id),
+                            ) { shares, payments -> CycleBoard(cycle, shares, payments) }
+                        },
+                    ) { boards -> ExpenseBoard(expense, boards.toList()) }
                 }
             }
 
@@ -235,6 +279,7 @@ class FamilyManageViewModel
             active: List<FamilyMember>,
             actor: FamilyMember,
             pendingIds: Set<String>,
+            boards: List<ExpenseBoard>,
         ): FamilyManageContent {
             val soleOwner = actor.role == FamilyRole.OWNER && active.count { it.role == FamilyRole.OWNER } <= 1
             val rows =
@@ -258,10 +303,14 @@ class FamilyManageViewModel
                                 !canRemove && FamilyRules.canRemoveMember(actor.role, member.role, false),
                         )
                     }
+            val ledger = ledger(actor.id, boards)
             return FamilyManageContent(
                 name = family.name,
                 photoPath = family.photoPath,
                 members = rows,
+                expenses = ledger.expenses,
+                payableCents = ledger.payableCents,
+                receivableCents = ledger.receivableCents,
                 canEdit = FamilyRules.canEditFamily(actor.role),
                 canDelete = FamilyRules.canDeleteFamily(actor.role),
                 canLeave = FamilyRules.canLeave(actor.role, soleOwner),
@@ -270,6 +319,58 @@ class FamilyManageViewModel
                 canInvite = FamilyRules.canManageInvites(actor.role),
             )
         }
+
+        private fun ledger(
+            actorId: String,
+            boards: List<ExpenseBoard>,
+        ): FamilyLedger {
+            var payable = 0L
+            var receivable = 0L
+            val rows =
+                boards
+                    .filter { board -> board.isActive() }
+                    .sortedWith(
+                        compareBy<ExpenseBoard, String>(String.CASE_INSENSITIVE_ORDER) { it.expense.title }
+                            .thenBy { it.expense.id },
+                    ).map { board ->
+                        val latest = board.latestCycle()
+                        FamilyExpenseRow(
+                            id = board.expense.id,
+                            title = board.expense.title,
+                            amountCents = board.expense.amountCents,
+                            status = latest?.status,
+                        )
+                    }
+            boards.forEach { board ->
+                board.cycles.forEach { cycle ->
+                    val actorShare = cycle.shares.find { share -> share.memberId == actorId }
+                    val actorPaid =
+                        cycle.payments.any { payment -> payment.memberId == actorId } ||
+                            actorShare?.status == ShareStatus.PAID
+                    cycle.shares
+                        .filter { share -> share.status == ShareStatus.PENDING }
+                        .forEach { share ->
+                            if (share.memberId == actorId) {
+                                payable += share.amountCents
+                            } else if (actorPaid) {
+                                receivable += share.amountCents
+                            }
+                        }
+                }
+            }
+            return FamilyLedger(rows, payable, receivable)
+        }
+
+        private fun ExpenseBoard.isActive(): Boolean {
+            val latest = latestCycle()
+            return latest == null || latest.status != CycleStatus.PAID
+        }
+
+        private fun ExpenseBoard.latestCycle(): SharedExpenseCycle? =
+            cycles
+                .maxWithOrNull(
+                    compareBy<CycleBoard> { it.cycle.competenceYear }.thenBy { it.cycle.competenceMonth },
+                )?.cycle
 
         private fun FamilyRole.rank(): Int =
             when (this) {
@@ -291,3 +392,20 @@ class FamilyManageViewModel
             const val LOAD_ERROR = "Não foi possível carregar a família."
         }
     }
+
+private data class CycleBoard(
+    val cycle: SharedExpenseCycle,
+    val shares: List<Share>,
+    val payments: List<Payment>,
+)
+
+private data class ExpenseBoard(
+    val expense: SharedExpense,
+    val cycles: List<CycleBoard>,
+)
+
+private data class FamilyLedger(
+    val expenses: List<FamilyExpenseRow>,
+    val payableCents: Long,
+    val receivableCents: Long,
+)

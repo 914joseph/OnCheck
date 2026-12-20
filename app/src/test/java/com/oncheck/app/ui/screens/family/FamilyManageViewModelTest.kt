@@ -1,12 +1,16 @@
 package com.oncheck.app.ui.screens.family
 
 import androidx.lifecycle.SavedStateHandle
+import com.oncheck.app.domain.model.CycleStatus
 import com.oncheck.app.domain.model.FamilyMember
 import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.MemberStatus
+import com.oncheck.app.domain.model.Payment
 import com.oncheck.app.domain.model.Recurrence
 import com.oncheck.app.domain.model.RegistrationMode
+import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.model.Share
+import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
 import com.oncheck.app.domain.model.UserProfile
@@ -196,6 +200,130 @@ class FamilyManageViewModelTest {
         }
 
     @Test
+    fun `the detail shows accepted members, active expenses and the balance`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val expenses = FakeSharedExpenseRepository()
+            val family = repository.createFamily("Casa", "owner")
+            val member = repository.saveActiveMember(family.id, "member", FamilyRole.MEMBER)
+            repository.saveMember(
+                FamilyMember(
+                    familyId = family.id,
+                    userId = "saiu",
+                    role = FamilyRole.MEMBER,
+                    status = MemberStatus.LEFT,
+                ),
+            )
+            val ownerMember =
+                repository.observeMembers(family.id).first().first { it.userId == "owner" }
+            seedExpense(
+                expenses = expenses,
+                familyId = family.id,
+                title = "Aluguel",
+                amountCents = 300,
+                status = CycleStatus.OPEN,
+                shares =
+                    listOf(
+                        Share(
+                            cycleId = "pending",
+                            memberId = ownerMember.id,
+                            amountCents = 100,
+                            status = ShareStatus.PAID,
+                        ),
+                        Share(cycleId = "pending", memberId = member.id, amountCents = 200),
+                    ),
+                payments =
+                    listOf(
+                        Payment(
+                            cycleId = "pending",
+                            memberId = ownerMember.id,
+                            amountCents = 300,
+                            paidAt = 1_000,
+                        ),
+                    ),
+            )
+            seedExpense(
+                expenses = expenses,
+                familyId = family.id,
+                title = "Internet",
+                amountCents = 80,
+                status = CycleStatus.PAID,
+                shares =
+                    listOf(
+                        Share(
+                            cycleId = "pending",
+                            memberId = ownerMember.id,
+                            amountCents = 80,
+                            status = ShareStatus.PAID,
+                        ),
+                    ),
+            )
+            val other = repository.createFamily("Outra", "owner")
+            seedExpense(
+                expenses = expenses,
+                familyId = other.id,
+                title = "Nao deve aparecer",
+                amountCents = 50,
+                status = CycleStatus.OPEN,
+                shares = emptyList(),
+            )
+
+            val content = collectContent(manageViewModel(repository, family.id, "owner", expenses))
+
+            assertEquals("Casa", content.name)
+            assertEquals(setOf("owner", "member"), content.members.map { it.userId }.toSet())
+            assertEquals(FamilyRole.OWNER, content.members.first { it.userId == "owner" }.role)
+            assertEquals(FamilyRole.MEMBER, content.members.first { it.userId == "member" }.role)
+            assertEquals(listOf("Aluguel"), content.expenses.map { it.title })
+            assertEquals(CycleStatus.OPEN, content.expenses.single().status)
+            assertEquals(0L, content.payableCents)
+            assertEquals(200L, content.receivableCents)
+
+            val otherContent = collectContent(manageViewModel(repository, other.id, "owner", expenses))
+            assertEquals("Outra", otherContent.name)
+            assertEquals(listOf("Nao deve aparecer"), otherContent.expenses.map { it.title })
+            assertTrue(otherContent.members.none { it.userId == "member" })
+        }
+
+    @Test
+    fun `a family with only the owner has an empty expense list and a zero balance`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val family = repository.createFamily("Casa", "owner")
+            val content = collectContent(manageViewModel(repository, family.id, "owner"))
+
+            assertEquals("Casa", content.name)
+            assertEquals(1, content.members.size)
+            assertTrue(content.members.single().isCurrentUser)
+            assertTrue(content.expenses.isEmpty())
+            assertEquals(0L, content.payableCents)
+            assertEquals(0L, content.receivableCents)
+        }
+
+    @Test
+    fun `a missing family and a guest are errors`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val missing = manageViewModel(repository, "missing", "owner")
+            backgroundScope.launch { missing.uiState.collect {} }
+            runCurrent()
+            assertEquals("Família não encontrada.", (missing.uiState.value as UiState.Error).message)
+
+            val guest =
+                FamilyManageViewModel(
+                    SavedStateHandle(mapOf("familyId" to "missing")),
+                    FakeSessionManager(Session.Guest),
+                    repository,
+                    FakeFamilyInviteRepository(),
+                    FakeProfiles(),
+                    FakeSharedExpenseRepository(),
+                )
+            backgroundScope.launch { guest.uiState.collect {} }
+            runCurrent()
+            assertTrue(guest.uiState.value is UiState.Error)
+        }
+
+    @Test
     fun `the owner issues an invite with their name`() =
         runTest(dispatcher) {
             val repository = FakeFamilyRepository()
@@ -284,6 +412,42 @@ class FamilyManageViewModelTest {
             cycle.id,
             listOf(Share(cycleId = cycle.id, memberId = memberId, amountCents = 100)),
         )
+    }
+
+    private suspend fun seedExpense(
+        expenses: FakeSharedExpenseRepository,
+        familyId: String,
+        title: String,
+        amountCents: Long,
+        status: CycleStatus,
+        shares: List<Share>,
+        payments: List<Payment> = emptyList(),
+    ) {
+        val expense =
+            SharedExpense(
+                familyId = familyId,
+                title = title,
+                amountCents = amountCents,
+                recurrence = Recurrence.ONCE,
+                registrationMode = RegistrationMode.ONE_PAYS_FOR_ALL,
+                createdBy = "owner",
+            )
+        expenses.saveExpense(expense)
+        val cycle =
+            SharedExpenseCycle(
+                sharedExpenseId = expense.id,
+                competenceYear = 2026,
+                competenceMonth = 12,
+                dueAt = 2_000,
+                status = status,
+            )
+        expenses.saveCycle(cycle)
+        if (shares.isNotEmpty()) {
+            expenses.replaceShares(cycle.id, shares.map { share -> share.copy(cycleId = cycle.id) })
+        }
+        payments.forEach { payment ->
+            expenses.savePayment(payment.copy(cycleId = cycle.id))
+        }
     }
 }
 
