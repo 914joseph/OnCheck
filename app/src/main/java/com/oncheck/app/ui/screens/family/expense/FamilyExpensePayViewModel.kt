@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.FamilyMember
 import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.MemberStatus
+import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.domain.repository.PaymentReceiptRepository
 import com.oncheck.app.domain.repository.ProfileRepository
@@ -31,6 +33,7 @@ data class PayParticipant(
 data class FamilyExpensePayContent(
     val title: String,
     val amountCents: Long,
+    val mode: RegistrationMode,
     val participants: List<PayParticipant>,
     val payerMemberId: String,
     val receiptUri: String?,
@@ -58,6 +61,7 @@ class FamilyExpensePayViewModel
         private var cycleId: String? = null
         private var familyId: String = ""
         private var actorUserId: String = ""
+        private var mode: RegistrationMode = RegistrationMode.ONE_PAYS_FOR_ALL
 
         init {
             viewModelScope.launch { load() }
@@ -91,15 +95,26 @@ class FamilyExpensePayViewModel
                             ""
                         }
                     val payment =
-                        expenses.recordOnePaysForAllPayment(
-                            cycleId = cycle,
-                            actorUserId = actorUserId,
-                            payerMemberId = content.payerMemberId,
-                            paidAt = System.currentTimeMillis(),
-                            receiptPhotoPath = storedPath,
-                            payerDisplayName = name,
-                            paymentId = paymentId,
-                        )
+                        if (mode == RegistrationMode.EACH_PAYS_OWN) {
+                            expenses.recordEachPaysOwnPayment(
+                                cycleId = cycle,
+                                actorUserId = actorUserId,
+                                paidAt = System.currentTimeMillis(),
+                                receiptPhotoPath = storedPath,
+                                payerDisplayName = name,
+                                paymentId = paymentId,
+                            )
+                        } else {
+                            expenses.recordOnePaysForAllPayment(
+                                cycleId = cycle,
+                                actorUserId = actorUserId,
+                                payerMemberId = content.payerMemberId,
+                                paidAt = System.currentTimeMillis(),
+                                receiptPhotoPath = storedPath,
+                                payerDisplayName = name,
+                                paymentId = paymentId,
+                            )
+                        }
                     paymentRecorded = true
                     if (storedPath != null) {
                         try {
@@ -137,16 +152,24 @@ class FamilyExpensePayViewModel
                         compareBy({ it.competenceYear }, { it.competenceMonth }),
                     ) ?: throw IllegalArgumentException(NOT_FOUND)
                 val shares = expenses.observeShares(cycle.id).first()
-                if (shares.isEmpty()) throw IllegalArgumentException(NEED_SPLIT)
-                if (expenses.observePayments(cycle.id).first().isNotEmpty()) {
-                    throw IllegalArgumentException(ALREADY_PAID)
+                if (shares.isEmpty()) {
+                    throw IllegalArgumentException(
+                        if (expense.registrationMode ==
+                            RegistrationMode.EACH_PAYS_OWN
+                        ) {
+                            NEED_PARTICIPANTS
+                        } else {
+                            NEED_SPLIT
+                        },
+                    )
                 }
                 val members =
                     families
                         .observeMembers(expense.familyId)
                         .first()
                         .filter { it.status == MemberStatus.ACTIVE }
-                if (members.none { it.userId == userId }) throw IllegalArgumentException(NOT_FOUND)
+                val actor = members.find { it.userId == userId } ?: throw IllegalArgumentException(NOT_FOUND)
+                val payments = expenses.observePayments(cycle.id).first()
                 val participants =
                     shares
                         .mapNotNull { share -> members.find { it.id == share.memberId } }
@@ -157,16 +180,31 @@ class FamilyExpensePayViewModel
                         ).map { member ->
                             PayParticipant(member.id, member.userId == userId)
                         }
-                val defaultPayer =
-                    participants.find { it.isCurrentUser }?.memberId
-                        ?: participants.first().memberId
+                val defaultPayer: String
+                val amountCents: Long
+                if (expense.registrationMode == RegistrationMode.EACH_PAYS_OWN) {
+                    val own = shares.find { it.memberId == actor.id } ?: throw IllegalArgumentException(NOT_IN)
+                    if (own.status == ShareStatus.PAID || payments.any { it.memberId == actor.id }) {
+                        throw IllegalArgumentException(ALREADY_OWN)
+                    }
+                    defaultPayer = actor.id
+                    amountCents = own.amountCents
+                } else {
+                    if (payments.isNotEmpty()) throw IllegalArgumentException(ALREADY_PAID)
+                    defaultPayer =
+                        participants.find { it.isCurrentUser }?.memberId
+                            ?: participants.first().memberId
+                    amountCents = expense.amountCents
+                }
                 cycleId = cycle.id
                 familyId = expense.familyId
+                mode = expense.registrationMode
                 _uiState.value =
                     UiState.Success(
                         FamilyExpensePayContent(
                             title = expense.title,
-                            amountCents = expense.amountCents,
+                            amountCents = amountCents,
+                            mode = expense.registrationMode,
                             participants = participants,
                             payerMemberId = defaultPayer,
                             receiptUri = null,
@@ -198,7 +236,10 @@ class FamilyExpensePayViewModel
             const val ACCOUNT = "Entre na sua conta para dividir com a família."
             const val NOT_FOUND = "Despesa não encontrada."
             const val NEED_SPLIT = "Divida a despesa antes de registrar o pagamento."
+            const val NEED_PARTICIPANTS = "Escolha os participantes antes de registrar o pagamento."
             const val ALREADY_PAID = "Este ciclo já tem um pagamento."
+            const val ALREADY_OWN = "Você já registrou o seu pagamento."
+            const val NOT_IN = "Você não participa desta despesa."
             const val SAVE_ERROR = "Não foi possível registrar o pagamento."
             const val LOAD_ERROR = "Não foi possível carregar a despesa."
         }
