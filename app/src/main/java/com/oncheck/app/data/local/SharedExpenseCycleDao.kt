@@ -17,6 +17,9 @@ interface SharedExpenseCycleDao {
     )
     fun observeByExpense(expenseId: String): Flow<List<SharedExpenseCycleEntity>>
 
+    @Query("SELECT * FROM shared_expense_cycles WHERE sharedExpenseId = :expenseId")
+    suspend fun findByExpense(expenseId: String): List<SharedExpenseCycleEntity>
+
     @Query("SELECT * FROM shared_expense_cycles WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): SharedExpenseCycleEntity?
 

@@ -17,6 +17,15 @@ interface FamilyMemberDao {
     )
     fun observeByFamily(familyId: String): Flow<List<FamilyMemberEntity>>
 
+    @Query(
+        """
+        SELECT * FROM family_members
+        WHERE familyId = :familyId AND deletedAt IS NULL
+        ORDER BY role, userId
+        """,
+    )
+    suspend fun findByFamily(familyId: String): List<FamilyMemberEntity>
+
     @Query("SELECT * FROM family_members WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): FamilyMemberEntity?
 

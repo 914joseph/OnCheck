@@ -8,4 +8,15 @@ interface PaymentReceiptStore {
     ): String
 
     suspend fun delete(paymentId: String)
+
+    fun localPath(paymentId: String): String
+
+    suspend fun exists(paymentId: String): Boolean
+
+    suspend fun read(paymentId: String): ByteArray?
+
+    suspend fun write(
+        paymentId: String,
+        bytes: ByteArray,
+    )
 }

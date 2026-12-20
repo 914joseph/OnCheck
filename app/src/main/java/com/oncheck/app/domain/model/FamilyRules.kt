@@ -43,6 +43,11 @@ object FamilyRules {
 
     fun canDeleteFamily(role: FamilyRole): Boolean = role == FamilyRole.OWNER
 
+    fun canDeleteSharedExpense(
+        role: FamilyRole,
+        isCreator: Boolean,
+    ): Boolean = isCreator || role == FamilyRole.OWNER || role == FamilyRole.ADMIN
+
     fun canManageInvites(role: FamilyRole): Boolean = role == FamilyRole.OWNER || role == FamilyRole.ADMIN
 
     fun canRemoveMember(

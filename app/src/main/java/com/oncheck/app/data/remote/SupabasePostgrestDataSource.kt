@@ -6,6 +6,8 @@ import com.oncheck.app.domain.remote.RemoteDataSource
 import com.oncheck.app.domain.remote.RemoteExpense
 import com.oncheck.app.domain.remote.RemoteExpenseWrite
 import com.oncheck.app.domain.remote.RemoteFamilyInviteResolution
+import com.oncheck.app.domain.remote.RemoteFamilyMemberWrite
+import com.oncheck.app.domain.remote.RemoteFamilyWrite
 import com.oncheck.app.domain.remote.RemoteProfile
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -139,11 +141,23 @@ class SupabasePostgrestDataSource
                     ?: RemoteFamilyInviteResolution(outcome = "NOT_FOUND")
             }
 
+        override suspend fun upsertFamilies(rows: List<RemoteFamilyWrite>) {
+            if (rows.isEmpty()) return
+            remoteCall { client.from(FAMILIES).upsert(rows) }
+        }
+
+        override suspend fun upsertFamilyMembers(rows: List<RemoteFamilyMemberWrite>) {
+            if (rows.isEmpty()) return
+            remoteCall { client.from(FAMILY_MEMBERS).upsert(rows) }
+        }
+
         private companion object {
             const val DELETE_ACCOUNT = "delete_account"
             const val RESOLVE_FAMILY_INVITE = "resolve_family_invite"
             const val CATEGORIES = "categories"
             const val EXPENSES = "expenses"
             const val PROFILES = "profiles"
+            const val FAMILIES = "families"
+            const val FAMILY_MEMBERS = "family_members"
         }
     }

@@ -8,7 +8,7 @@ import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.repository.FamilyRepository
-import com.oncheck.app.domain.repository.PaymentReceiptStore
+import com.oncheck.app.domain.repository.PaymentReceiptRepository
 import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.domain.repository.SharedExpenseRepository
@@ -48,7 +48,7 @@ class FamilyExpensePayViewModel
         private val families: FamilyRepository,
         private val expenses: SharedExpenseRepository,
         private val profiles: ProfileRepository,
-        private val receipts: PaymentReceiptStore,
+        private val receipts: PaymentReceiptRepository,
     ) : ViewModel() {
         private val expenseId: String = requireNotNull(savedStateHandle["expenseId"])
 
@@ -56,6 +56,7 @@ class FamilyExpensePayViewModel
         val uiState = _uiState.asStateFlow()
 
         private var cycleId: String? = null
+        private var familyId: String = ""
         private var actorUserId: String = ""
 
         init {
@@ -77,9 +78,10 @@ class FamilyExpensePayViewModel
                 update { it.copy(isSubmitting = true, errorMessage = null) }
                 val paymentId = UUID.randomUUID().toString()
                 var storedPath: String? = null
+                var paymentRecorded = false
                 try {
                     val cycle = cycleId ?: throw IllegalArgumentException(NOT_FOUND)
-                    storedPath = content.receiptUri?.let { receipts.save(it, paymentId) }
+                    storedPath = content.receiptUri?.let { receipts.saveLocal(it, paymentId) }
                     val name =
                         try {
                             profiles.load().displayName.orEmpty()
@@ -88,21 +90,33 @@ class FamilyExpensePayViewModel
                         } catch (ignored: Exception) {
                             ""
                         }
-                    expenses.recordOnePaysForAllPayment(
-                        cycleId = cycle,
-                        actorUserId = actorUserId,
-                        payerMemberId = content.payerMemberId,
-                        paidAt = System.currentTimeMillis(),
-                        receiptPhotoPath = storedPath,
-                        payerDisplayName = name,
-                        paymentId = paymentId,
-                    )
+                    val payment =
+                        expenses.recordOnePaysForAllPayment(
+                            cycleId = cycle,
+                            actorUserId = actorUserId,
+                            payerMemberId = content.payerMemberId,
+                            paidAt = System.currentTimeMillis(),
+                            receiptPhotoPath = storedPath,
+                            payerDisplayName = name,
+                            paymentId = paymentId,
+                        )
+                    paymentRecorded = true
+                    if (storedPath != null) {
+                        try {
+                            val remotePath = receipts.upload(familyId, paymentId, actorUserId)
+                            expenses.updatePayment(payment.copy(receiptPhotoPath = remotePath))
+                        } catch (exception: CancellationException) {
+                            throw exception
+                        } catch (ignored: Exception) {
+                            // O pagamento já está gravado. O detalhe tenta o envio de novo.
+                        }
+                    }
                     update { it.copy(isSubmitting = false, completed = true) }
                 } catch (exception: CancellationException) {
-                    if (storedPath != null) receipts.delete(paymentId)
+                    if (storedPath != null && !paymentRecorded) receipts.deleteLocal(paymentId)
                     throw exception
                 } catch (exception: Exception) {
-                    if (storedPath != null) receipts.delete(paymentId)
+                    if (storedPath != null && !paymentRecorded) receipts.deleteLocal(paymentId)
                     update {
                         it.copy(isSubmitting = false, errorMessage = exception.message ?: SAVE_ERROR)
                     }
@@ -147,6 +161,7 @@ class FamilyExpensePayViewModel
                     participants.find { it.isCurrentUser }?.memberId
                         ?: participants.first().memberId
                 cycleId = cycle.id
+                familyId = expense.familyId
                 _uiState.value =
                     UiState.Success(
                         FamilyExpensePayContent(

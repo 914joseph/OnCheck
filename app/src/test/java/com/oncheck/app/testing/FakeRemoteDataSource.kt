@@ -9,6 +9,8 @@ import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteExpense
 import com.oncheck.app.domain.remote.RemoteExpenseWrite
+import com.oncheck.app.domain.remote.RemoteFamilyMemberWrite
+import com.oncheck.app.domain.remote.RemoteFamilyWrite
 import com.oncheck.app.domain.remote.RemoteProfile
 
 /** Tabelas em memória. As leituras só devolvem as linhas de [visibleOwnerId], como o RLS faz. */
@@ -22,6 +24,8 @@ class FakeRemoteDataSource(
     private val categoryRows = linkedMapOf<Pair<String, String>, RemoteCategory>()
     private val expenseRows = linkedMapOf<String, RemoteExpense>()
     private val profileRows = linkedMapOf<String, RemoteProfile>()
+    private val familyRows = linkedMapOf<String, RemoteFamilyWrite>()
+    private val memberRows = linkedMapOf<String, RemoteFamilyMemberWrite>()
 
     /** Com `true`, insert e update de perfil falham depois de contar a chamada. */
     var failProfileWrites: Boolean = false
@@ -38,6 +42,8 @@ class FakeRemoteDataSource(
 
     val categories: List<RemoteCategory> get() = categoryRows.values.toList()
     val expenses: List<RemoteExpense> get() = expenseRows.values.toList()
+    val families: List<RemoteFamilyWrite> get() = familyRows.values.toList()
+    val familyMembers: List<RemoteFamilyMemberWrite> get() = memberRows.values.toList()
 
     fun seed(category: RemoteCategory) {
         categoryRows[category.ownerId to category.id] = category
@@ -152,6 +158,16 @@ class FakeRemoteDataSource(
         if (failProfileWrites) throw RemoteException(RemoteError.NETWORK)
         if (!isVisible(userId)) throw RemoteException(RemoteError.PERMISSION_DENIED)
         profileRows[userId]?.let { profileRows[userId] = it.copy(avatarPath = avatarPath) }
+    }
+
+    override suspend fun upsertFamilies(rows: List<RemoteFamilyWrite>) {
+        beforeCall()
+        rows.forEach { familyRows[it.id] = it }
+    }
+
+    override suspend fun upsertFamilyMembers(rows: List<RemoteFamilyMemberWrite>) {
+        beforeCall()
+        rows.forEach { memberRows[it.id] = it }
     }
 
     override suspend fun deleteAccount() {

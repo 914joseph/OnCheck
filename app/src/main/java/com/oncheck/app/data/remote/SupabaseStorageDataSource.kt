@@ -5,6 +5,7 @@ import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
 
 @Singleton
 class SupabaseStorageDataSource
@@ -68,6 +69,16 @@ class SupabaseStorageDataSource
                 }
                 paths
             }
+        }
+
+        override suspend fun createSignedUrl(
+            bucket: String,
+            path: String,
+            expiresInSeconds: Long,
+        ): String {
+            require(path.isNotBlank()) { "O caminho do arquivo não pode ficar vazio." }
+            require(expiresInSeconds > 0L) { "A validade da URL assinada deve ser positiva." }
+            return remoteCall { storage.from(bucket).createSignedUrl(path, expiresInSeconds.seconds) }
         }
 
         private companion object {

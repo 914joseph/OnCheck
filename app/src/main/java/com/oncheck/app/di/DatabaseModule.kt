@@ -28,6 +28,7 @@ import com.oncheck.app.data.repository.ExpenseRepositoryImpl
 import com.oncheck.app.data.repository.FamilyInviteRepositoryImpl
 import com.oncheck.app.data.repository.FamilyRepositoryImpl
 import com.oncheck.app.data.repository.NotificationRepositoryImpl
+import com.oncheck.app.data.repository.PaymentReceiptRepositoryImpl
 import com.oncheck.app.data.repository.ProfileRepositoryImpl
 import com.oncheck.app.data.repository.SharedExpenseRepositoryImpl
 import com.oncheck.app.data.repository.SyncRepositoryImpl
@@ -45,6 +46,7 @@ import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.domain.repository.GuestModeStore
 import com.oncheck.app.domain.repository.NotificationPermission
 import com.oncheck.app.domain.repository.NotificationRepository
+import com.oncheck.app.domain.repository.PaymentReceiptRepository
 import com.oncheck.app.domain.repository.PaymentReceiptStore
 import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.domain.repository.ReminderPreferences
@@ -127,6 +129,10 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindPaymentReceiptStore(implementation: PaymentReceiptStoreImpl): PaymentReceiptStore
+
+    @Binds
+    @Singleton
+    abstract fun bindPaymentReceiptRepository(implementation: PaymentReceiptRepositoryImpl): PaymentReceiptRepository
 
     @Binds
     @Singleton
