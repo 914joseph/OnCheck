@@ -213,6 +213,46 @@ class NotificationRepositoryImplTest {
             assertTrue(notice.body.startsWith("Ana registrou Mercado, sua parte é R$ 34,50."))
         }
 
+    @Test
+    fun `reminder and overdue keys stay distinct and do not duplicate`() =
+        runBlocking {
+            repository.notifyShareReminder(
+                audienceUserId = "bia",
+                sharedExpenseId = "shared-1",
+                expenseTitle = "Internet",
+                shareCents = 1_500,
+                dueAt = 1_798_000_000_000L,
+                cycleId = "cycle-1",
+            )
+            repository.notifyShareReminder(
+                audienceUserId = "bia",
+                sharedExpenseId = "shared-1",
+                expenseTitle = "Internet",
+                shareCents = 1_500,
+                dueAt = 1_798_000_000_000L,
+                cycleId = "cycle-1",
+            )
+            repository.notifyShareOverdue(
+                audienceUserId = "bia",
+                sharedExpenseId = "shared-1",
+                expenseTitle = "Internet",
+                shareCents = 1_500,
+                dueAt = 1_798_000_000_000L,
+                cycleId = "cycle-1",
+            )
+
+            session.show(authenticatedSession("bia"))
+            val notices = repository.observeNotifications().first()
+            assertEquals(2, notices.size)
+            assertEquals(
+                setOf(
+                    "share-reminder:cycle-1:bia:1798000000000",
+                    "share-overdue:cycle-1:bia:1798000000000",
+                ),
+                notices.map { it.eventKey }.toSet(),
+            )
+        }
+
     private fun notification(
         id: String,
         createdAt: Long,

@@ -180,6 +180,141 @@ class NotificationRepositoryImpl
             )
         }
 
+        override suspend fun notifyShareCharge(
+            audienceUserId: String,
+            sharedExpenseId: String,
+            expenseTitle: String,
+            creatorName: String,
+            shareCents: Long,
+            dueAt: Long,
+            cycleId: String,
+        ) {
+            requireShareNotice(audienceUserId, sharedExpenseId, expenseTitle, shareCents, dueAt)
+            require(cycleId.isNotBlank()) { "Ciclo não encontrado." }
+            val who = creatorName.trim().ifEmpty { "Alguém" }
+            insertShared(
+                audienceUserId = audienceUserId,
+                sharedExpenseId = sharedExpenseId,
+                type = NotificationType.EXPENSE_ACTIVITY,
+                title = SHARE_CHARGE_TITLE,
+                body =
+                    "$who pediu $expenseTitle. Sua parte é ${MoneyFormatter.format(shareCents)}. " +
+                        "Vence em ${formatDue(dueAt)}.",
+                eventKey = "share-charge:$cycleId:$audienceUserId",
+            )
+        }
+
+        override suspend fun notifySharePaid(
+            audienceUserId: String,
+            sharedExpenseId: String,
+            expenseTitle: String,
+            payerName: String,
+            paymentId: String,
+        ) {
+            require(audienceUserId.isNotBlank()) { "Informe quem recebe o aviso." }
+            require(sharedExpenseId.isNotBlank()) { "Despesa não encontrada." }
+            require(expenseTitle.isNotBlank()) { "Informe o título da despesa." }
+            require(paymentId.isNotBlank()) { "Informe o pagamento." }
+            val who = payerName.trim().ifEmpty { "Alguém" }
+            insertShared(
+                audienceUserId = audienceUserId,
+                sharedExpenseId = sharedExpenseId,
+                type = NotificationType.EXPENSE_ACTIVITY,
+                title = SHARE_PAID_TITLE,
+                body = "$who registrou o pagamento de $expenseTitle.",
+                eventKey = "share-paid:$paymentId",
+            )
+        }
+
+        override suspend fun notifyShareReminder(
+            audienceUserId: String,
+            sharedExpenseId: String,
+            expenseTitle: String,
+            shareCents: Long,
+            dueAt: Long,
+            cycleId: String,
+        ) {
+            requireShareNotice(audienceUserId, sharedExpenseId, expenseTitle, shareCents, dueAt)
+            require(cycleId.isNotBlank()) { "Ciclo não encontrado." }
+            insertShared(
+                audienceUserId = audienceUserId,
+                sharedExpenseId = sharedExpenseId,
+                type = NotificationType.DEADLINE,
+                title = SHARE_REMINDER_TITLE,
+                body =
+                    "Sua parte em $expenseTitle é ${MoneyFormatter.format(shareCents)} e vence em " +
+                        "${formatDue(dueAt)}.",
+                eventKey = "share-reminder:$cycleId:$audienceUserId:$dueAt",
+            )
+        }
+
+        override suspend fun notifyShareOverdue(
+            audienceUserId: String,
+            sharedExpenseId: String,
+            expenseTitle: String,
+            shareCents: Long,
+            dueAt: Long,
+            cycleId: String,
+        ) {
+            requireShareNotice(audienceUserId, sharedExpenseId, expenseTitle, shareCents, dueAt)
+            require(cycleId.isNotBlank()) { "Ciclo não encontrado." }
+            insertShared(
+                audienceUserId = audienceUserId,
+                sharedExpenseId = sharedExpenseId,
+                type = NotificationType.DEADLINE,
+                title = SHARE_OVERDUE_TITLE,
+                body =
+                    "O prazo de $expenseTitle encerrou. Sua parte de ${MoneyFormatter.format(shareCents)} " +
+                        "ainda está pendente.",
+                eventKey = "share-overdue:$cycleId:$audienceUserId:$dueAt",
+            )
+        }
+
+        private fun requireShareNotice(
+            audienceUserId: String,
+            sharedExpenseId: String,
+            expenseTitle: String,
+            shareCents: Long,
+            dueAt: Long,
+        ) {
+            require(audienceUserId.isNotBlank()) { "Informe quem recebe o aviso." }
+            require(sharedExpenseId.isNotBlank()) { "Despesa não encontrada." }
+            require(expenseTitle.isNotBlank()) { "Informe o título da despesa." }
+            require(shareCents >= 0) { "O valor não pode ser negativo." }
+            require(dueAt > 0L) { "Informe um prazo válido." }
+        }
+
+        private suspend fun insertShared(
+            audienceUserId: String,
+            sharedExpenseId: String,
+            type: NotificationType,
+            title: String,
+            body: String,
+            eventKey: String,
+        ) {
+            notificationDao.insert(
+                NotificationEntity(
+                    id = UUID.randomUUID().toString(),
+                    type = type,
+                    title = title,
+                    body = body,
+                    readAt = null,
+                    createdAt = System.currentTimeMillis(),
+                    referenceType = NotificationReferenceType.SHARED_EXPENSE,
+                    referenceId = sharedExpenseId,
+                    eventKey = eventKey,
+                    audienceUserId = audienceUserId,
+                ),
+            )
+        }
+
+        private fun formatDue(dueAt: Long): String =
+            Instant
+                .ofEpochMilli(dueAt)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
+                .format(DUE_DATE)
+
         private fun validate(notification: AppNotification) {
             require(notification.title.isNotBlank()) { "Informe o título da notificação." }
             require(notification.body.isNotBlank()) { "Informe o texto da notificação." }
@@ -199,6 +334,10 @@ class NotificationRepositoryImpl
             const val SYNC_FAILURE_TITLE = "Não foi possível sincronizar"
             const val MEMBER_JOINED_TITLE = "Nova pessoa na família"
             const val SHARE_DUE_TITLE = "Sua parte na família"
+            const val SHARE_CHARGE_TITLE = "Sua parte na família"
+            const val SHARE_PAID_TITLE = "Pagamento na família"
+            const val SHARE_REMINDER_TITLE = "Lembrete de prazo"
+            const val SHARE_OVERDUE_TITLE = "Prazo encerrado"
             val DUE_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
         }
     }

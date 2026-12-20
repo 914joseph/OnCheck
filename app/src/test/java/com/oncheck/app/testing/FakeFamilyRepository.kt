@@ -333,6 +333,7 @@ class FakeSharedExpenseRepository : SharedExpenseRepository {
         cycleId: String,
         shares: List<Share>,
         now: Long,
+        creatorDisplayName: String,
     ) {
         val cycle = cycles.value.find { it.id == cycleId } ?: throw IllegalArgumentException("Ciclo não encontrado.")
         val expense =
@@ -419,6 +420,62 @@ class FakeSharedExpenseRepository : SharedExpenseRepository {
         }
         return payment
     }
+
+    override suspend fun recordEachPaysOwnPayment(
+        cycleId: String,
+        actorUserId: String,
+        paidAt: Long,
+        receiptPhotoPath: String?,
+        payerDisplayName: String,
+        paymentId: String,
+        now: Long,
+    ): Payment {
+        require(actorUserId.isNotBlank()) { "Família não encontrada." }
+        val cycle = cycles.value.find { it.id == cycleId } ?: throw IllegalArgumentException("Ciclo não encontrado.")
+        val expense =
+            expenses.value.find { it.id == cycle.sharedExpenseId }
+                ?: throw IllegalArgumentException("Despesa não encontrada.")
+        require(expense.registrationMode == RegistrationMode.EACH_PAYS_OWN) {
+            "Esta despesa não é cada um paga a sua."
+        }
+        require(paidAt > 0L) { "Informe a data do pagamento." }
+        val current = shares.value.filter { it.cycleId == cycleId }
+        require(current.isNotEmpty()) { "Escolha os participantes antes de registrar o pagamento." }
+        val own =
+            current.find { it.status == ShareStatus.PENDING }
+                ?: throw IllegalArgumentException("Você já registrou o seu pagamento.")
+        require(payments.value.none { it.cycleId == cycleId && it.memberId == own.memberId }) {
+            "Você já registrou o seu pagamento."
+        }
+        val payment =
+            Payment(
+                id = paymentId,
+                cycleId = cycleId,
+                memberId = own.memberId,
+                amountCents = expense.amountCents,
+                paidAt = paidAt,
+                receiptPhotoPath = receiptPhotoPath,
+            )
+        payments.value = payments.value + payment
+        shares.value =
+            shares.value.map { share ->
+                if (share.id == own.id) share.copy(status = ShareStatus.PAID) else share
+            }
+        val settled = shares.value.filter { it.cycleId == cycleId }.all { it.status == ShareStatus.PAID }
+        if (settled) {
+            cycles.value =
+                cycles.value.map { row ->
+                    if (row.id == cycleId) row.copy(status = com.oncheck.app.domain.model.CycleStatus.PAID) else row
+                }
+        }
+        return payment
+    }
+
+    override suspend fun refreshEachPaysOwnDeadlines(
+        familyId: String?,
+        expenseId: String?,
+        now: Long,
+    ) = Unit
 
     override suspend fun updatePayment(
         payment: Payment,

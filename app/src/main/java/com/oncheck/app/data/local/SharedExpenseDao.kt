@@ -23,6 +23,14 @@ interface SharedExpenseDao {
     @Query("SELECT * FROM shared_expenses WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): SharedExpenseEntity?
 
+    @Query(
+        """
+        SELECT * FROM shared_expenses
+        WHERE familyId = :familyId AND deletedAt IS NULL
+        """,
+    )
+    suspend fun findByFamily(familyId: String): List<SharedExpenseEntity>
+
     @Insert
     suspend fun insert(expense: SharedExpenseEntity)
 

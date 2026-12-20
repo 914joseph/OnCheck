@@ -323,4 +323,40 @@ private class ThrowingNotifications : NotificationRepository {
         dueAt: Long,
         paymentId: String,
     ): Unit = throw IllegalStateException("falha ao notificar")
+
+    override suspend fun notifyShareCharge(
+        audienceUserId: String,
+        sharedExpenseId: String,
+        expenseTitle: String,
+        creatorName: String,
+        shareCents: Long,
+        dueAt: Long,
+        cycleId: String,
+    ) = Unit
+
+    override suspend fun notifySharePaid(
+        audienceUserId: String,
+        sharedExpenseId: String,
+        expenseTitle: String,
+        payerName: String,
+        paymentId: String,
+    ): Unit = throw IllegalStateException("falha ao notificar")
+
+    override suspend fun notifyShareReminder(
+        audienceUserId: String,
+        sharedExpenseId: String,
+        expenseTitle: String,
+        shareCents: Long,
+        dueAt: Long,
+        cycleId: String,
+    ) = Unit
+
+    override suspend fun notifyShareOverdue(
+        audienceUserId: String,
+        sharedExpenseId: String,
+        expenseTitle: String,
+        shareCents: Long,
+        dueAt: Long,
+        cycleId: String,
+    ) = Unit
 }

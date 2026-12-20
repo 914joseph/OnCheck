@@ -8,6 +8,8 @@ import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
 import com.oncheck.app.domain.model.SplitMethod
+import com.oncheck.app.domain.model.UserProfile
+import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.testing.FakeFamilyRepository
 import com.oncheck.app.testing.FakeSessionManager
 import com.oncheck.app.testing.FakeSharedExpenseRepository
@@ -134,9 +136,29 @@ class FamilyExpenseSplitViewModelTest {
             assertEquals("Informe ao menos um participante.", content.errorMessage)
         }
 
+    @Test
+    fun `each pays own keeps the per person amount on every selected member`() =
+        runTest(dispatcher) {
+            val env = environment(amountCents = 1_500, extraMembers = 1, mode = RegistrationMode.EACH_PAYS_OWN)
+            val viewModel = env.viewModel()
+            runCurrent()
+
+            val content = (viewModel.uiState.value as UiState.Success).data
+            assertEquals(RegistrationMode.EACH_PAYS_OWN, content.mode)
+            assertEquals(listOf(1_500L, 1_500L), content.participants.map { it.previewCents })
+
+            viewModel.save()
+            runCurrent()
+
+            val shares = env.expenses.observeShares(env.cycleId).first()
+            assertEquals(2, shares.size)
+            assertTrue(shares.all { it.amountCents == 1_500L })
+        }
+
     private suspend fun environment(
         amountCents: Long,
         extraMembers: Int,
+        mode: RegistrationMode = RegistrationMode.ONE_PAYS_FOR_ALL,
     ): Env {
         val families = FakeFamilyRepository()
         val expenses = FakeSharedExpenseRepository()
@@ -152,7 +174,7 @@ class FamilyExpenseSplitViewModelTest {
                 title = "Conta",
                 amountCents = amountCents,
                 recurrence = Recurrence.ONCE,
-                registrationMode = RegistrationMode.ONE_PAYS_FOR_ALL,
+                registrationMode = mode,
                 createdBy = "user-1",
             )
         val cycle =
@@ -178,6 +200,15 @@ class FamilyExpenseSplitViewModelTest {
                 FakeSessionManager(authenticatedSession("user-1")),
                 families,
                 expenses,
+                FakeProfiles(),
             )
     }
+}
+
+private class FakeProfiles : ProfileRepository {
+    override suspend fun load() = UserProfile(displayName = "Ana", avatarJpeg = null)
+
+    override suspend fun updateDisplayName(raw: String) = raw
+
+    override suspend fun updateAvatar(jpeg: ByteArray) = Unit
 }

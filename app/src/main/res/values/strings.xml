@@ -82,6 +82,10 @@
     <string name="family_expense_create_title">Nova despesa</string>
     <string name="family_expense_title_label">Título</string>
     <string name="family_expense_amount_label">Valor</string>
+    <string name="family_expense_amount_per_person_label">Valor por pessoa</string>
+    <string name="family_expense_mode_label">Como registrar</string>
+    <string name="family_expense_mode_one_pays">Um paga por todos</string>
+    <string name="family_expense_mode_each_pays">Cada um paga a sua</string>
     <string name="family_expense_date_label">Data</string>
     <string name="family_expense_due_label">Prazo</string>
     <string name="family_expense_date_value">Data: %1$s</string>
@@ -95,6 +99,8 @@
     <string name="family_expense_split_amount">Por valores</string>
     <string name="family_expense_split_percent">Por percentual</string>
     <string name="family_expense_participants">Participantes</string>
+    <string name="family_expense_participants_title">Participantes</string>
+    <string name="family_expense_participants_save">Salvar participantes</string>
     <string name="family_expense_split_save">Salvar divisão</string>
     <string name="family_expense_remainder">O centavo restante foi para os primeiros da lista.</string>
     <string name="family_expense_no_remainder">A divisão fechou sem ajuste de centavos.</string>
@@ -105,6 +111,13 @@
     <string name="family_expense_pay">Registrar pagamento</string>
     <string name="family_expense_pay_confirm_title">Confirmar pagamento?</string>
     <string name="family_expense_pay_confirm">O pagamento gera as cotas dos demais. Esta ação não pode ser desfeita neste aparelho.</string>
+    <string name="family_expense_pay_confirm_own">O pagamento marca só a sua parte. Esta ação não pode ser desfeita neste aparelho.</string>
+    <string name="family_expense_own_share">Você registra só o seu pagamento.</string>
+    <string name="family_expense_paid_progress">%1$d de %2$d pagaram</string>
+    <string name="family_expense_paid_list">Quem pagou</string>
+    <string name="family_expense_pending_list">Quem falta</string>
+    <string name="family_expense_need_participants">Escolha os participantes antes de registrar o pagamento.</string>
+    <string name="family_expense_open_participants">Escolher participantes</string>
     <string name="family_expense_receipt">Comprovante (opcional)</string>
     <string name="family_expense_receipt_add">Anexar comprovante</string>
     <string name="family_expense_receipt_remove">Remover comprovante</string>

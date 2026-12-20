@@ -181,6 +181,7 @@ class SharedExpenseRepositoryImpl
             cycleId: String,
             shares: List<Share>,
             now: Long,
+            creatorDisplayName: String,
         ) {
             val cycle = cycleDao.findById(cycleId)
             require(cycle != null && cycle.deletedAt == null) { "Ciclo não encontrado." }
@@ -224,6 +225,21 @@ class SharedExpenseRepositoryImpl
                             ),
                         )
                     }
+                }
+            }
+            if (expense.registrationMode == RegistrationMode.EACH_PAYS_OWN && shares.isNotEmpty()) {
+                shares.forEach { share ->
+                    val member = memberDao.findById(share.memberId) ?: return@forEach
+                    if (member.deletedAt != null || member.status != MemberStatus.ACTIVE) return@forEach
+                    notifications.notifyShareCharge(
+                        audienceUserId = member.userId,
+                        sharedExpenseId = expense.id,
+                        expenseTitle = expense.title,
+                        creatorName = creatorDisplayName,
+                        shareCents = share.amountCents,
+                        dueAt = cycle.dueAt,
+                        cycleId = cycleId,
+                    )
                 }
             }
         }
@@ -341,6 +357,133 @@ class SharedExpenseRepositoryImpl
             return payment
         }
 
+        override suspend fun recordEachPaysOwnPayment(
+            cycleId: String,
+            actorUserId: String,
+            paidAt: Long,
+            receiptPhotoPath: String?,
+            payerDisplayName: String,
+            paymentId: String,
+            now: Long,
+        ): Payment {
+            val cycle = cycleDao.findById(cycleId)
+            require(cycle != null && cycle.deletedAt == null) { "Ciclo não encontrado." }
+            val expense = requireExpense(cycle.sharedExpenseId)
+            require(expense.registrationMode == RegistrationMode.EACH_PAYS_OWN) {
+                "Esta despesa não é cada um paga a sua."
+            }
+            val actor = requireActiveMember(expense.familyId, actorUserId)
+            val creator = memberDao.findByFamilyAndUser(expense.familyId, expense.createdBy)
+            require(
+                FamilyRules.canRecordPayment(
+                    recurrence = expense.recurrence,
+                    mode = expense.registrationMode,
+                    permission = expense.recordingPermission,
+                    actor = FamilyActor(actor.id, actor.role, actor.status),
+                    payerMemberId = actor.id,
+                    expenseCreatorMemberId = creator?.id.orEmpty(),
+                ),
+            ) { "Você só pode registrar o próprio pagamento." }
+            require(paidAt > 0L) { "Informe a data do pagamento." }
+            require(paymentId.isNotBlank()) { "Informe o pagamento." }
+            val currentShares = shareDao.findByCycle(cycleId).filter { it.deletedAt == null }
+            require(currentShares.isNotEmpty()) { "Escolha os participantes antes de registrar o pagamento." }
+            val ownShare =
+                currentShares.find { it.memberId == actor.id }
+                    ?: throw IllegalArgumentException("Você não participa desta despesa.")
+            require(ownShare.status != ShareStatus.PAID) { "Você já registrou o seu pagamento." }
+            require(paymentDao.findByCycle(cycleId).none { it.memberId == actor.id }) {
+                "Você já registrou o seu pagamento."
+            }
+            val payment =
+                Payment(
+                    id = paymentId,
+                    cycleId = cycleId,
+                    memberId = actor.id,
+                    amountCents = expense.amountCents,
+                    paidAt = paidAt,
+                    receiptPhotoPath = receiptPhotoPath,
+                ).validated()
+            database.withTransaction {
+                paymentDao.insert(PaymentEntity.fromDomain(payment, now))
+                shareDao.update(
+                    ownShare.copy(
+                        status = ShareStatus.PAID,
+                        updatedAt = now,
+                        syncStatus = SyncStatus.PENDING,
+                    ),
+                )
+                val statuses =
+                    currentShares.map { share ->
+                        if (share.memberId == actor.id) ShareStatus.PAID else share.status
+                    }
+                val next = CycleRules.nextStatus(cycle.status, now, cycle.dueAt, statuses)
+                cycleDao.update(
+                    cycle.copy(
+                        status = next,
+                        updatedAt = now,
+                        syncStatus = SyncStatus.PENDING,
+                    ),
+                )
+                if (expense.createdBy != actorUserId) {
+                    notifications.notifySharePaid(
+                        audienceUserId = expense.createdBy,
+                        sharedExpenseId = expense.id,
+                        expenseTitle = expense.title,
+                        payerName = payerDisplayName,
+                        paymentId = payment.id,
+                    )
+                }
+            }
+            refreshEachPaysOwnDeadlines(expenseId = expense.id, now = now)
+            return payment
+        }
+
+        override suspend fun refreshEachPaysOwnDeadlines(
+            familyId: String?,
+            expenseId: String?,
+            now: Long,
+        ) {
+            val expenses =
+                when {
+                    !expenseId.isNullOrBlank() ->
+                        listOfNotNull(expenseDao.findById(expenseId)?.takeIf { it.deletedAt == null })
+                    !familyId.isNullOrBlank() -> expenseDao.findByFamily(familyId)
+                    else -> return
+                }
+            expenses
+                .filter { it.registrationMode == RegistrationMode.EACH_PAYS_OWN }
+                .forEach { expense ->
+                    cycleDao.findByExpense(expense.id).filter { it.deletedAt == null }.forEach { cycle ->
+                        if (cycle.status == CycleStatus.PAID) return@forEach
+                        shareDao.findByCycle(cycle.id).filter { it.deletedAt == null }.forEach { share ->
+                            if (share.status != ShareStatus.PENDING) return@forEach
+                            val member = memberDao.findById(share.memberId) ?: return@forEach
+                            if (member.deletedAt != null || member.status != MemberStatus.ACTIVE) return@forEach
+                            if (now > cycle.dueAt) {
+                                notifications.notifyShareOverdue(
+                                    audienceUserId = member.userId,
+                                    sharedExpenseId = expense.id,
+                                    expenseTitle = expense.title,
+                                    shareCents = share.amountCents,
+                                    dueAt = cycle.dueAt,
+                                    cycleId = cycle.id,
+                                )
+                            } else if (now >= cycle.dueAt - REMINDER_LEAD_MILLIS) {
+                                notifications.notifyShareReminder(
+                                    audienceUserId = member.userId,
+                                    sharedExpenseId = expense.id,
+                                    expenseTitle = expense.title,
+                                    shareCents = share.amountCents,
+                                    dueAt = cycle.dueAt,
+                                    cycleId = cycle.id,
+                                )
+                            }
+                        }
+                    }
+                }
+        }
+
         override suspend fun updatePayment(
             payment: Payment,
             now: Long,
@@ -393,6 +536,10 @@ class SharedExpenseRepositoryImpl
                     member.status == MemberStatus.ACTIVE,
             ) { "Família não encontrada." }
         }!!
+
+        private companion object {
+            const val REMINDER_LEAD_MILLIS = 24L * 60L * 60L * 1_000L
+        }
     }
 
 private fun SharedExpense.validated(): SharedExpense {
