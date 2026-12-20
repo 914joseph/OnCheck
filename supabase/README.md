@@ -57,6 +57,11 @@ npx --yes supabase@3.5.0 <comando>
 5. `20261218120000_family_schema.sql`: Tabelas da família (`families`, `family_members`, `family_invites`, `shared_expenses`, `shared_expense_cycles`, `shares`, `payments`), FKs e o gatilho `set_updated_at()`.
 6. `20261218120100_family_rls.sql`: RLS por membro ativo. As funções ficam no schema `private`, fora da API, para a policy de `family_members` não consultar a própria tabela com o RLS do chamador.
 7. `20261218190000_family_invite_rpc.sql`: Coluna `inviter_name` e a função `resolve_family_invite`, para quem ainda não é membro ler um código sem `select` na tabela.
+8. `20261220120000_receipts_bucket.sql`: Bucket privado `receipts` (JPEG, até 2 MB) e policies de `select`, `insert` e `delete` para membro ativo da família da pasta `<familyId>/`. Não há policy de `update`.
+9. `20261220130000_families_select_creator.sql`: O criador lê a própria família antes da linha de dono. O upsert do PostgREST devolve a linha, e sem isso a publicação para o Storage falha.
+10. `20261220140000_family_members_select_self.sql`: Cada pessoa lê a própria linha de membro. O upsert do dono usa `ON CONFLICT` e precisa enxergar essa linha antes de `is_family_member` valer.
+11. `20261220150000_families_update_creator.sql`: O criador atualiza a família que já publicou, mesmo antes da linha de dono. Sem isso, a nova tentativa de envio do comprovante falha no `UPDATE`.
+12. `20261220160000_family_members_owner_upsert.sql`: O criador republica a própria linha de dono. O upsert confere o `INSERT` mesmo quando a linha já existe; a unicidade `(family_id, user_id)` impede a segunda linha.
 
 ---
 
@@ -66,7 +71,7 @@ O RLS é a barreira de autorização do backend.
 - Cada tabela possui RLS ativado (`alter table ... enable row level security`).
 - O papel `authenticated` possui 4 políticas por tabela (`select`, `insert`, `update`, `delete`).
 - Apenas linhas com `owner_id = (select auth.uid())` (ou `id = (select auth.uid())` para `profiles`) são acessíveis.
-- Nas tabelas da família, quem lê e escreve é membro ativo. Dono e admin editam a família; só o dono apaga. Um estranho não vê a família dos outros.
+- Nas tabelas da família, quem lê e escreve é membro ativo. O criador também lê a família que criou, antes de existir a linha de dono. Dono e admin editam a família; só o dono apaga. Um estranho não vê a família dos outros.
 - O papel `anon` não possui permissão alguma e não consegue acessar dados (`42501`).
 
 ### Conferência Manual no SQL

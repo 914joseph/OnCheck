@@ -35,4 +35,14 @@ interface RemoteStorageDataSource {
         bucket: String,
         folder: String,
     ): List<String>
+
+    /**
+     * URL temporária para ler um objeto de bucket privado. [expiresInSeconds] é o prazo em
+     * segundos. Não grave o retorno no banco: a URL vence.
+     */
+    suspend fun createSignedUrl(
+        bucket: String,
+        path: String,
+        expiresInSeconds: Long,
+    ): String
 }

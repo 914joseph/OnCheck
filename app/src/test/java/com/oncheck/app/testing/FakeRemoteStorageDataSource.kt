@@ -59,6 +59,17 @@ class FakeRemoteStorageDataSource :
         }
     }
 
+    override suspend fun createSignedUrl(
+        bucket: String,
+        path: String,
+        expiresInSeconds: Long,
+    ): String {
+        beforeCall()
+        operations += "sign:$path"
+        if (!files.containsKey(key(bucket, path))) throw RemoteException(RemoteError.NOT_FOUND)
+        return "https://example.test/sign/$bucket/$path?exp=$expiresInSeconds"
+    }
+
     override suspend fun listPaths(
         bucket: String,
         folder: String,
