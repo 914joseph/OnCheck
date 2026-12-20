@@ -25,6 +25,29 @@ data class FamilyManageRoute(
 )
 
 @Serializable
+data class FamilyExpenseCreateRoute(
+    val familyId: String = "",
+    val title: String = "",
+    val amountCents: Long = -1,
+    val date: String = "",
+)
+
+@Serializable
+data class FamilyExpenseSplitRoute(
+    val expenseId: String,
+)
+
+@Serializable
+data class FamilyExpensePayRoute(
+    val expenseId: String,
+)
+
+@Serializable
+data class FamilyExpenseDetailRoute(
+    val expenseId: String,
+)
+
+@Serializable
 object ProfileRoute
 
 @Serializable

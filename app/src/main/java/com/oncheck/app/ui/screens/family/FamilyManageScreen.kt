@@ -3,6 +3,7 @@ package com.oncheck.app.ui.screens.family
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +54,8 @@ fun FamilyManageScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onClose: () -> Unit,
+    onCreateExpense: () -> Unit,
+    onOpenExpense: (String) -> Unit,
     viewModel: FamilyManageViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -200,6 +203,8 @@ fun FamilyManageScreen(
                     onLeave = { confirmLeave = true },
                     onDelete = { confirmDelete = true },
                     onInvite = viewModel::invite,
+                    onCreateExpense = onCreateExpense,
+                    onOpenExpense = onOpenExpense,
                 )
             else ->
                 Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
@@ -226,6 +231,8 @@ private fun ManageBody(
     onLeave: () -> Unit,
     onDelete: () -> Unit,
     onInvite: () -> Unit,
+    onCreateExpense: () -> Unit,
+    onOpenExpense: (String) -> Unit,
 ) {
     Column(
         modifier =
@@ -282,6 +289,9 @@ private fun ManageBody(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.fillMaxWidth(),
         )
+        OutlinedButton(onClick = onCreateExpense, enabled = !isSubmitting, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.family_expense_create))
+        }
         if (content.expenses.isEmpty()) {
             Text(
                 stringResource(R.string.family_expenses_empty),
@@ -290,7 +300,7 @@ private fun ManageBody(
             )
         } else {
             content.expenses.forEach { expense ->
-                ExpenseRow(expense)
+                ExpenseRow(expense, onOpen = onOpenExpense)
             }
         }
         OutlinedButton(
@@ -364,8 +374,14 @@ private fun MemberRow(
 }
 
 @Composable
-private fun ExpenseRow(expense: FamilyExpenseRow) {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun ExpenseRow(
+    expense: FamilyExpenseRow,
+    onOpen: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clickable { onOpen(expense.id) },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Text(expense.title, style = MaterialTheme.typography.titleMedium)
         Text(MoneyFormatter.format(expense.amountCents), color = MaterialTheme.colorScheme.onSurfaceVariant)
         expense.status?.let { status ->

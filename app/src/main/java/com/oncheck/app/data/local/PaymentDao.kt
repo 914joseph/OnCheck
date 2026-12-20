@@ -20,6 +20,15 @@ interface PaymentDao {
     @Query("SELECT * FROM payments WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): PaymentEntity?
 
+    @Query(
+        """
+        SELECT * FROM payments
+        WHERE cycleId = :cycleId AND deletedAt IS NULL
+        ORDER BY paidAt, id
+        """,
+    )
+    suspend fun findByCycle(cycleId: String): List<PaymentEntity>
+
     @Insert
     suspend fun insert(payment: PaymentEntity)
 

@@ -268,6 +268,20 @@ class FakeSharedExpenseRepository : SharedExpenseRepository {
         expenses.value = expenses.value + expense.checked()
     }
 
+    override suspend fun saveExpenseWithCycle(
+        expense: SharedExpense,
+        cycle: SharedExpenseCycle,
+        actorUserId: String,
+        now: Long,
+    ) {
+        require(actorUserId.isNotBlank()) { "Família não encontrada." }
+        require(expense.createdBy == actorUserId) { "Informe o criador da família." }
+        require(cycle.sharedExpenseId == expense.id) { "Ciclo não encontrado." }
+        require(cycle.dueAt > 0L) { "Informe um prazo válido." }
+        saveExpense(expense, now)
+        saveCycle(cycle, now)
+    }
+
     override suspend fun updateExpense(
         expense: SharedExpense,
         now: Long,
@@ -349,6 +363,61 @@ class FakeSharedExpenseRepository : SharedExpenseRepository {
     ) {
         require(payment.amountCents >= 0) { "O valor não pode ser negativo." }
         payments.value = payments.value + payment
+    }
+
+    override suspend fun recordOnePaysForAllPayment(
+        cycleId: String,
+        actorUserId: String,
+        payerMemberId: String,
+        paidAt: Long,
+        receiptPhotoPath: String?,
+        payerDisplayName: String,
+        paymentId: String,
+        now: Long,
+    ): Payment {
+        require(actorUserId.isNotBlank()) { "Família não encontrada." }
+        val cycle = cycles.value.find { it.id == cycleId } ?: throw IllegalArgumentException("Ciclo não encontrado.")
+        val expense =
+            expenses.value.find { it.id == cycle.sharedExpenseId }
+                ?: throw IllegalArgumentException("Despesa não encontrada.")
+        require(expense.registrationMode == RegistrationMode.ONE_PAYS_FOR_ALL) {
+            "Esta despesa não é um paga por todos."
+        }
+        require(paidAt > 0L) { "Informe a data do pagamento." }
+        require(payments.value.none { it.cycleId == cycleId }) { "Este ciclo já tem um pagamento." }
+        val current = shares.value.filter { it.cycleId == cycleId }
+        require(current.isNotEmpty()) { "Divida a despesa antes de registrar o pagamento." }
+        require(current.any { it.memberId == payerMemberId }) {
+            "Quem pagou precisa participar da divisão."
+        }
+        val payment =
+            Payment(
+                id = paymentId,
+                cycleId = cycleId,
+                memberId = payerMemberId,
+                amountCents = expense.amountCents,
+                paidAt = paidAt,
+                receiptPhotoPath = receiptPhotoPath,
+            )
+        payments.value = payments.value + payment
+        shares.value =
+            shares.value.map { share ->
+                if (share.cycleId != cycleId) {
+                    share
+                } else if (share.memberId == payerMemberId) {
+                    share.copy(status = ShareStatus.PAID)
+                } else {
+                    share.copy(status = ShareStatus.PENDING)
+                }
+            }
+        val settled = shares.value.filter { it.cycleId == cycleId }.all { it.status == ShareStatus.PAID }
+        if (settled) {
+            cycles.value =
+                cycles.value.map { row ->
+                    if (row.id == cycleId) row.copy(status = com.oncheck.app.domain.model.CycleStatus.PAID) else row
+                }
+        }
+        return payment
     }
 
     override suspend fun updatePayment(

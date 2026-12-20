@@ -12,6 +12,7 @@ enum class NotificationReferenceType {
     FAMILY,
     INVITE,
     SYNC,
+    SHARED_EXPENSE,
 }
 
 data class NotificationReference(
@@ -39,6 +40,10 @@ sealed interface NotificationTarget {
         val id: String,
     ) : NotificationTarget
 
+    data class SharedExpense(
+        val id: String,
+    ) : NotificationTarget
+
     data object Family : NotificationTarget
 
     data object Sync : NotificationTarget
@@ -51,6 +56,10 @@ object NotificationNavigation {
                 notification.reference.id
                     ?.takeIf { it.isNotBlank() }
                     ?.let(NotificationTarget::Expense)
+            NotificationReferenceType.SHARED_EXPENSE ->
+                notification.reference.id
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let(NotificationTarget::SharedExpense)
             NotificationReferenceType.FAMILY,
             NotificationReferenceType.INVITE,
             -> NotificationTarget.Family

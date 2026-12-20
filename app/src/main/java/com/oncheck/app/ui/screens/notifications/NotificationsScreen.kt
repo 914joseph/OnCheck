@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 fun NotificationsScreen(
     onBack: () -> Unit,
     onOpenExpense: (String) -> Unit,
+    onOpenSharedExpense: (String) -> Unit,
     onOpenFamily: () -> Unit,
     onOpenReminders: () -> Unit,
     viewModel: NotificationsViewModel = hiltViewModel(),
@@ -198,6 +199,7 @@ fun NotificationsScreen(
                                         viewModel.markAsRead(notification.id)
                                         when (val target = NotificationNavigation.target(notification)) {
                                             is NotificationTarget.Expense -> onOpenExpense(target.id)
+                                            is NotificationTarget.SharedExpense -> onOpenSharedExpense(target.id)
                                             NotificationTarget.Family -> onOpenFamily()
                                             NotificationTarget.Sync, null -> Unit
                                         }
