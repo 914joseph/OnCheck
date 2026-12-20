@@ -76,8 +76,7 @@ class ArchitectureTest {
                 "/screens/notifications/",
                 // A pergunta do primeiro login só aparece depois de entrar.
                 "/screens/guestmigration/",
-                // Família exige conta para criar e gerenciar. O visitante segue no placeholder;
-                // a explicação com atalho para entrar é a M6.13.
+                // Família exige conta para criar e gerenciar. O visitante vê a explicação e o atalho para entrar.
                 "/screens/family/",
             )
         val session = Regex("""SessionManager|AuthRepository|SyncRepository|domain\.model\.Session""")

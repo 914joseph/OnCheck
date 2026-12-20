@@ -477,6 +477,7 @@ private fun MainScreen(
                         onTrash = onTrash,
                         unreadNotifications = unreadNotifications,
                         onNotifications = { notificationsDrawerOpen = true },
+                        onSignIn = onSignIn,
                     )
                 }
                 composable<ProfileRoute> {

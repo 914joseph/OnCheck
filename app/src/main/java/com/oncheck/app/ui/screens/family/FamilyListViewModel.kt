@@ -28,16 +28,21 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+enum class FamilyAuthorshipFilter { ALL, CREATED_BY_ME, CREATED_BY_OTHERS }
+
 data class FamilySummary(
     val id: String,
     val name: String,
     val photoPath: String?,
     val canDelete: Boolean,
+    val createdByMe: Boolean,
 )
 
 data class FamilyHome(
     val signedIn: Boolean,
     val families: List<FamilySummary>,
+    val hasAnyFamily: Boolean = families.isNotEmpty(),
+    val authorshipFilter: FamilyAuthorshipFilter = FamilyAuthorshipFilter.ALL,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -54,7 +59,9 @@ class FamilyListViewModel
         private val _batchDeleteState = MutableStateFlow<UiState<List<String>>?>(null)
         val batchDeleteState = _batchDeleteState.asStateFlow()
 
-        val uiState: StateFlow<UiState<FamilyHome>> =
+        private val authorshipFilter = MutableStateFlow(FamilyAuthorshipFilter.ALL)
+
+        private val loadedHome: StateFlow<UiState<FamilyHome>> =
             sessionManager.session
                 .flatMapLatest { session ->
                     when (session) {
@@ -83,6 +90,21 @@ class FamilyListViewModel
                     }
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
+        val uiState: StateFlow<UiState<FamilyHome>> =
+            combine(loadedHome, authorshipFilter) { state, filter ->
+                when (state) {
+                    is UiState.Success ->
+                        UiState.Success(
+                            state.data.copy(
+                                families = state.data.families.filter { family -> family.matches(filter) },
+                                hasAnyFamily = state.data.families.isNotEmpty(),
+                                authorshipFilter = filter,
+                            ),
+                        )
+                    else -> state
+                }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
+
         init {
             viewModelScope.launch {
                 uiState.collect { state ->
@@ -92,6 +114,10 @@ class FamilyListViewModel
                     }
                 }
             }
+        }
+
+        fun filterBy(filter: FamilyAuthorshipFilter) {
+            authorshipFilter.value = filter
         }
 
         fun toggleSelection(id: String) {
@@ -177,8 +203,16 @@ class FamilyListViewModel
                 name = family.name,
                 photoPath = family.photoPath,
                 canDelete = actor != null && FamilyRules.canDeleteFamily(actor.role),
+                createdByMe = family.creatorId == userId,
             )
         }
+
+        private fun FamilySummary.matches(filter: FamilyAuthorshipFilter): Boolean =
+            when (filter) {
+                FamilyAuthorshipFilter.ALL -> true
+                FamilyAuthorshipFilter.CREATED_BY_ME -> createdByMe
+                FamilyAuthorshipFilter.CREATED_BY_OTHERS -> !createdByMe
+            }
 
         private companion object {
             const val LOAD_ERROR = "Não foi possível carregar a família."

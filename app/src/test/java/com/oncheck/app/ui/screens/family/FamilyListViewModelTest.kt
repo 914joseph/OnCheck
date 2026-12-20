@@ -1,15 +1,18 @@
 package com.oncheck.app.ui.screens.family
 
+import com.oncheck.app.domain.model.Family
 import com.oncheck.app.domain.model.FamilyMember
 import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.testing.FakeFamilyRepository
 import com.oncheck.app.testing.FakeSessionManager
 import com.oncheck.app.testing.authenticatedSession
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -161,11 +164,116 @@ class FamilyListViewModelTest {
             assertTrue(viewModel.uiState.value is UiState.Loading)
         }
 
+    @Test
+    fun `authorship filters keep only the matching families`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val mine = repository.createFamily("Minha", "user-1")
+            val theirs = repository.createFamily("Deles", "owner")
+            repository.saveMember(
+                FamilyMember(
+                    familyId = theirs.id,
+                    userId = "user-1",
+                    role = FamilyRole.MEMBER,
+                    status = MemberStatus.ACTIVE,
+                ),
+            )
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            collectHome(viewModel)
+
+            viewModel.filterBy(FamilyAuthorshipFilter.CREATED_BY_ME)
+            val mineOnly = collectHome(viewModel)
+            assertEquals(listOf(mine.id), mineOnly.families.map { it.id })
+            assertEquals(FamilyAuthorshipFilter.CREATED_BY_ME, mineOnly.authorshipFilter)
+            assertTrue(mineOnly.hasAnyFamily)
+
+            viewModel.filterBy(FamilyAuthorshipFilter.CREATED_BY_OTHERS)
+            val othersOnly = collectHome(viewModel)
+            assertEquals(listOf(theirs.id), othersOnly.families.map { it.id })
+            assertEquals(FamilyAuthorshipFilter.CREATED_BY_OTHERS, othersOnly.authorshipFilter)
+
+            viewModel.filterBy(FamilyAuthorshipFilter.ALL)
+            assertEquals(setOf(mine.id, theirs.id), collectHome(viewModel).families.map { it.id }.toSet())
+        }
+
+    @Test
+    fun `a filter with no match keeps the authorship selection and shows an empty list`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            repository.createFamily("Minha", "user-1")
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            collectHome(viewModel)
+
+            viewModel.filterBy(FamilyAuthorshipFilter.CREATED_BY_OTHERS)
+            val home = collectHome(viewModel)
+
+            assertTrue(home.families.isEmpty())
+            assertTrue(home.hasAnyFamily)
+            assertEquals(FamilyAuthorshipFilter.CREATED_BY_OTHERS, home.authorshipFilter)
+        }
+
+    @Test
+    fun `changing the authorship filter drops families that left the list from the selection`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val mine = repository.createFamily("Minha", "user-1")
+            val theirs = repository.createFamily("Deles", "owner")
+            repository.saveMember(
+                FamilyMember(
+                    familyId = theirs.id,
+                    userId = "user-1",
+                    role = FamilyRole.MEMBER,
+                    status = MemberStatus.ACTIVE,
+                ),
+            )
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            collectHome(viewModel)
+
+            viewModel.selectAll()
+            viewModel.filterBy(FamilyAuthorshipFilter.CREATED_BY_ME)
+            collectHome(viewModel)
+
+            assertEquals(setOf(mine.id), viewModel.selectedIds.value)
+        }
+
+    @Test
+    fun `a guest does not observe families and signing in loads the list`() =
+        runTest(dispatcher) {
+            val inner = FakeFamilyRepository()
+            inner.createFamily("Casa", "user-1")
+            val repository = CountingFamilyRepository(inner)
+            val session = FakeSessionManager()
+            val viewModel = FamilyListViewModel(session, repository)
+            val guest = collectHome(viewModel)
+
+            assertFalse(guest.signedIn)
+            assertEquals(0, repository.observeFamiliesCalls)
+
+            session.show(authenticatedSession("user-1"))
+            val signedIn = collectHome(viewModel)
+
+            assertTrue(signedIn.signedIn)
+            assertEquals(listOf("Casa"), signedIn.families.map { it.name })
+            assertTrue(repository.observeFamiliesCalls > 0)
+        }
+
     private fun TestScope.collectHome(viewModel: FamilyListViewModel): FamilyHome {
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
         val state = viewModel.uiState.value
         assertTrue(state is UiState.Success)
         return (state as UiState.Success).data
+    }
+}
+
+private class CountingFamilyRepository(
+    private val inner: FakeFamilyRepository,
+) : FamilyRepository by inner {
+    var observeFamiliesCalls = 0
+        private set
+
+    override fun observeFamilies(userId: String): Flow<List<Family>> {
+        observeFamiliesCalls += 1
+        return inner.observeFamilies(userId)
     }
 }

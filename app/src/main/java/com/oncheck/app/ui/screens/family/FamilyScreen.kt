@@ -3,8 +3,10 @@ package com.oncheck.app.ui.screens.family
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -20,6 +23,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -57,6 +61,7 @@ fun FamilyScreen(
     onTrash: () -> Unit,
     unreadNotifications: Int,
     onNotifications: () -> Unit,
+    onSignIn: () -> Unit,
     viewModel: FamilyListViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -146,16 +151,17 @@ fun FamilyScreen(
                 }
             is UiState.Success ->
                 if (!state.data.signedIn) {
-                    Centered(padding) { Text(stringResource(R.string.family_placeholder)) }
+                    GuestFamily(padding = padding, onSignIn = onSignIn)
                 } else {
                     FamilyList(
-                        families = state.data.families,
+                        home = state.data,
                         selectedIds = selectedIds,
                         selectionMode = selectionMode,
                         padding = padding,
                         onCreateFamily = onCreateFamily,
                         onOpenFamily = onOpenFamily,
                         onEnterCode = { showCodeDialog = true },
+                        onFilter = viewModel::filterBy,
                         onSelectAll = viewModel::selectAll,
                         onToggleSelection = viewModel::toggleSelection,
                     )
@@ -252,16 +258,18 @@ fun FamilyScreen(
 
 @Composable
 private fun FamilyList(
-    families: List<FamilySummary>,
+    home: FamilyHome,
     selectedIds: Set<String>,
     selectionMode: Boolean,
     padding: PaddingValues,
     onCreateFamily: () -> Unit,
     onOpenFamily: (String) -> Unit,
     onEnterCode: () -> Unit,
+    onFilter: (FamilyAuthorshipFilter) -> Unit,
     onSelectAll: () -> Unit,
     onToggleSelection: (String) -> Unit,
 ) {
+    val families = home.families
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(16.dp),
@@ -278,6 +286,9 @@ private fun FamilyList(
                     Text(stringResource(R.string.family_invite_enter))
                 }
             }
+            item {
+                AuthorshipFilters(selected = home.authorshipFilter, onFilter = onFilter)
+            }
         }
         if (selectionMode) {
             item {
@@ -289,7 +300,13 @@ private fun FamilyList(
             }
         }
         if (families.isEmpty()) {
-            item { Text(stringResource(R.string.family_empty)) }
+            item {
+                Text(
+                    stringResource(
+                        if (home.hasAnyFamily) R.string.family_filter_empty else R.string.family_empty,
+                    ),
+                )
+            }
         }
         items(families, key = { it.id }) { family ->
             FamilyRow(
@@ -336,6 +353,53 @@ private fun FamilyRow(
             }
             FamilyPhoto(model = familyPhotoFile(family.photoPath), size = 48.dp)
             Text(family.name, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun AuthorshipFilters(
+    selected: FamilyAuthorshipFilter,
+    onFilter: (FamilyAuthorshipFilter) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(
+            selected = selected == FamilyAuthorshipFilter.ALL,
+            onClick = { onFilter(FamilyAuthorshipFilter.ALL) },
+            label = { Text(stringResource(R.string.family_filter_all)) },
+        )
+        FilterChip(
+            selected = selected == FamilyAuthorshipFilter.CREATED_BY_ME,
+            onClick = { onFilter(FamilyAuthorshipFilter.CREATED_BY_ME) },
+            label = { Text(stringResource(R.string.family_filter_created_by_me)) },
+        )
+        FilterChip(
+            selected = selected == FamilyAuthorshipFilter.CREATED_BY_OTHERS,
+            onClick = { onFilter(FamilyAuthorshipFilter.CREATED_BY_OTHERS) },
+            label = { Text(stringResource(R.string.family_filter_created_by_others)) },
+        )
+    }
+}
+
+@Composable
+private fun GuestFamily(
+    padding: PaddingValues,
+    onSignIn: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            stringResource(R.string.family_guest_description),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.family_guest_sign_in))
         }
     }
 }
