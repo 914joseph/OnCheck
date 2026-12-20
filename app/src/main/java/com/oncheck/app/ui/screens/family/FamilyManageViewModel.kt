@@ -241,6 +241,13 @@ class FamilyManageViewModel
                                 flowOf<UiState<FamilyManageContent>>(UiState.Error(NOT_FOUND))
                             } else {
                                 observeBoards().transform { boards ->
+                                    try {
+                                        expenses.refreshEachPaysOwnDeadlines(familyId = familyId)
+                                    } catch (exception: CancellationException) {
+                                        throw exception
+                                    } catch (ignored: Exception) {
+                                        // A lista continua visível se o aviso de prazo falhar.
+                                    }
                                     val pending = expenses.memberIdsWithPendingShares(active.map { it.id })
                                     emit(UiState.Success(toContent(family, active, actor, pending, boards)))
                                 }
