@@ -108,6 +108,11 @@
     <string name="family_expense_receipt">Comprovante (opcional)</string>
     <string name="family_expense_receipt_add">Anexar comprovante</string>
     <string name="family_expense_receipt_remove">Remover comprovante</string>
+    <string name="family_expense_receipt_label">Comprovante</string>
+    <string name="family_expense_receipt_thumb">Miniatura do comprovante</string>
+    <string name="family_expense_receipt_original">Comprovante em tela cheia</string>
+    <string name="family_expense_delete_title">Excluir despesa?</string>
+    <string name="family_expense_delete_message">A despesa some da família e o comprovante é apagado.</string>
     <string name="family_expense_detail_title">Despesa da família</string>
     <string name="family_expense_shares">Cotas</string>
     <string name="family_expense_paid_by">Pago por %1$s</string>

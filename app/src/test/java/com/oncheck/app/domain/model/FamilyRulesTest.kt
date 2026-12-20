@@ -45,6 +45,9 @@ class FamilyRulesTest {
         assertFalse(FamilyRules.canEditFamily(FamilyRole.MEMBER))
         assertTrue(FamilyRules.canDeleteFamily(FamilyRole.OWNER))
         assertFalse(FamilyRules.canDeleteFamily(FamilyRole.ADMIN))
+        assertTrue(FamilyRules.canDeleteSharedExpense(FamilyRole.MEMBER, isCreator = true))
+        assertTrue(FamilyRules.canDeleteSharedExpense(FamilyRole.ADMIN, isCreator = false))
+        assertFalse(FamilyRules.canDeleteSharedExpense(FamilyRole.MEMBER, isCreator = false))
         assertTrue(FamilyRules.canManageInvites(FamilyRole.ADMIN))
         assertFalse(FamilyRules.canManageInvites(FamilyRole.MEMBER))
 

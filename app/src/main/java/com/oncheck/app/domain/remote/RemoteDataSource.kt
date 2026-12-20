@@ -63,4 +63,12 @@ interface RemoteDataSource {
         code: String,
         action: String,
     ): RemoteFamilyInviteResolution = RemoteFamilyInviteResolution(outcome = "NOT_FOUND")
+
+    /**
+     * Publica a família para o RLS do Storage. O padrão ignora, para um fake que ainda não
+     * simula essas tabelas. Não substitui o motor de sync.
+     */
+    suspend fun upsertFamilies(rows: List<RemoteFamilyWrite>) = Unit
+
+    suspend fun upsertFamilyMembers(rows: List<RemoteFamilyMemberWrite>) = Unit
 }

@@ -62,6 +62,54 @@ class PaymentReceiptStoreImpl
             }
         }
 
+        override fun localPath(paymentId: String): String {
+            requireSafeId(paymentId)
+            return File(File(context.filesDir, DIRECTORY), "$paymentId.jpg").path
+        }
+
+        override suspend fun exists(paymentId: String): Boolean =
+            withContext(Dispatchers.IO) {
+                isSafeId(paymentId) && File(localPath(paymentId)).isFile
+            }
+
+        override suspend fun read(paymentId: String): ByteArray? =
+            withContext(Dispatchers.IO) {
+                if (!isSafeId(paymentId)) return@withContext null
+                val file = File(localPath(paymentId))
+                if (!file.isFile) null else file.readBytes()
+            }
+
+        override suspend fun write(
+            paymentId: String,
+            bytes: ByteArray,
+        ) {
+            withContext(Dispatchers.IO) {
+                requireSafeId(paymentId)
+                if (bytes.isEmpty()) throw IOException(PHOTO_ERROR)
+                val directory = File(context.filesDir, DIRECTORY)
+                if (!directory.exists() && !directory.mkdirs()) throw IOException(WRITE_ERROR)
+                val destination = File(directory, "$paymentId.jpg")
+                val temporary = File(directory, "$paymentId.jpg.tmp")
+                try {
+                    temporary.writeBytes(bytes)
+                    if (destination.exists() && !destination.delete()) throw IOException(WRITE_ERROR)
+                    if (!temporary.renameTo(destination)) {
+                        temporary.copyTo(destination, overwrite = true)
+                        temporary.delete()
+                    }
+                } catch (exception: CancellationException) {
+                    temporary.delete()
+                    throw exception
+                } catch (exception: IOException) {
+                    temporary.delete()
+                    throw exception
+                } catch (exception: Exception) {
+                    temporary.delete()
+                    throw IOException(WRITE_ERROR, exception)
+                }
+            }
+        }
+
         private fun copyToCache(uri: String): File {
             val destination = File(context.cacheDir, "payment-src-${UUID.randomUUID()}.img")
             try {
