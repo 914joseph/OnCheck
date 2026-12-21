@@ -7,6 +7,7 @@ import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.testing.FakeFamilyRepository
+import com.oncheck.app.testing.FakeSharedExpenseRepository
 import com.oncheck.app.testing.FakeSessionManager
 import com.oncheck.app.testing.authenticatedSession
 import com.oncheck.app.ui.common.UiState
@@ -45,7 +46,7 @@ class FamilyListViewModelTest {
     @Test
     fun `a guest keeps the signed out home`() =
         runTest(dispatcher) {
-            val viewModel = FamilyListViewModel(FakeSessionManager(), FakeFamilyRepository())
+            val viewModel = FamilyListViewModel(FakeSessionManager(), FakeFamilyRepository(), FakeSharedExpenseRepository())
             val home = collectHome(viewModel)
 
             assertFalse(home.signedIn)
@@ -60,7 +61,7 @@ class FamilyListViewModelTest {
             val alfa = repository.createFamily("alfa", "user-1")
             repository.createFamily("Outra", "user-2")
 
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
             val home = collectHome(viewModel)
 
             assertTrue(home.signedIn)
@@ -74,7 +75,7 @@ class FamilyListViewModelTest {
             val repository = FakeFamilyRepository()
             val first = repository.createFamily("Alfa", "user-1")
             val second = repository.createFamily("Beta", "user-1")
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
             collectHome(viewModel)
 
             viewModel.toggleSelection(first.id)
@@ -102,7 +103,7 @@ class FamilyListViewModelTest {
                     status = MemberStatus.ACTIVE,
                 ),
             )
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
             val home = collectHome(viewModel)
 
             assertEquals(setOf(true, false), home.families.map { it.canDelete }.toSet())
@@ -120,7 +121,7 @@ class FamilyListViewModelTest {
         runTest(dispatcher) {
             val repository = FakeFamilyRepository()
             val family = repository.createFamily("Casa", "user-1")
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
             collectHome(viewModel)
 
             viewModel.toggleSelection(family.id)
@@ -143,7 +144,7 @@ class FamilyListViewModelTest {
                     status = MemberStatus.ACTIVE,
                 ),
             )
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
             collectHome(viewModel)
 
             viewModel.selectAll()
@@ -157,7 +158,7 @@ class FamilyListViewModelTest {
     @Test
     fun `the list stays loading while the session is loading`() =
         runTest(dispatcher) {
-            val viewModel = FamilyListViewModel(FakeSessionManager(Session.Loading), FakeFamilyRepository())
+            val viewModel = FamilyListViewModel(FakeSessionManager(Session.Loading), FakeFamilyRepository(), FakeSharedExpenseRepository())
             backgroundScope.launch { viewModel.uiState.collect {} }
             runCurrent()
 
@@ -178,7 +179,7 @@ class FamilyListViewModelTest {
                     status = MemberStatus.ACTIVE,
                 ),
             )
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
             collectHome(viewModel)
 
             viewModel.filterBy(FamilyAuthorshipFilter.CREATED_BY_ME)
@@ -201,7 +202,7 @@ class FamilyListViewModelTest {
         runTest(dispatcher) {
             val repository = FakeFamilyRepository()
             repository.createFamily("Minha", "user-1")
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
             collectHome(viewModel)
 
             viewModel.filterBy(FamilyAuthorshipFilter.CREATED_BY_OTHERS)
@@ -226,7 +227,7 @@ class FamilyListViewModelTest {
                     status = MemberStatus.ACTIVE,
                 ),
             )
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository)
+            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
             collectHome(viewModel)
 
             viewModel.selectAll()
@@ -243,7 +244,7 @@ class FamilyListViewModelTest {
             inner.createFamily("Casa", "user-1")
             val repository = CountingFamilyRepository(inner)
             val session = FakeSessionManager()
-            val viewModel = FamilyListViewModel(session, repository)
+            val viewModel = FamilyListViewModel(session, repository, FakeSharedExpenseRepository())
             val guest = collectHome(viewModel)
 
             assertFalse(guest.signedIn)

@@ -9,6 +9,7 @@ import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.domain.repository.SessionManager
+import com.oncheck.app.domain.repository.SharedExpenseRepository
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -52,6 +53,7 @@ class FamilyListViewModel
     constructor(
         sessionManager: SessionManager,
         private val repository: FamilyRepository,
+        private val expenses: SharedExpenseRepository,
     ) : ViewModel() {
         private val _selectedIds = MutableStateFlow<Set<String>>(emptySet())
         val selectedIds = _selectedIds.asStateFlow()
@@ -106,6 +108,18 @@ class FamilyListViewModel
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
         init {
+            viewModelScope.launch {
+                sessionManager.session.collect { session ->
+                    if (session !is Session.Authenticated) return@collect
+                    try {
+                        expenses.refreshCycleStatuses()
+                    } catch (exception: CancellationException) {
+                        throw exception
+                    } catch (ignored: Exception) {
+                        // A lista continua visível se a conferência do prazo falhar.
+                    }
+                }
+            }
             viewModelScope.launch {
                 uiState.collect { state ->
                     if (state is UiState.Success) {

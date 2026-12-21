@@ -242,6 +242,7 @@ class FamilyManageViewModel
                             } else {
                                 observeBoards().transform { boards ->
                                     try {
+                                        expenses.refreshCycleStatuses()
                                         expenses.refreshEachPaysOwnDeadlines(familyId = familyId)
                                     } catch (exception: CancellationException) {
                                         throw exception

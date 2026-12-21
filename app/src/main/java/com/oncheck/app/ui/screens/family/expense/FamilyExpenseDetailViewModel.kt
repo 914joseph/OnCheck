@@ -144,6 +144,7 @@ class FamilyExpenseDetailViewModel
                                         DetailSnapshot(shares, payments, gone, error)
                                     }.transformLatest { snapshot ->
                                         try {
+                                            expenses.refreshCycleStatuses()
                                             expenses.refreshEachPaysOwnDeadlines(expenseId = expense.id)
                                         } catch (exception: CancellationException) {
                                             throw exception

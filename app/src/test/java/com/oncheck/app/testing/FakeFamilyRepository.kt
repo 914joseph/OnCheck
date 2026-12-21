@@ -1,5 +1,7 @@
 package com.oncheck.app.testing
 
+import com.oncheck.app.domain.model.CycleRules
+import com.oncheck.app.domain.model.CycleStatus
 import com.oncheck.app.domain.model.Family
 import com.oncheck.app.domain.model.FamilyInvite
 import com.oncheck.app.domain.model.FamilyInviteLinks
@@ -306,15 +308,25 @@ class FakeSharedExpenseRepository : SharedExpenseRepository {
         now: Long,
     ) {
         require(cycle.dueAt > 0L) { "Informe um prazo válido." }
-        cycles.value = cycles.value + cycle
+        val status = CycleRules.nextStatus(CycleStatus.OPEN, now, cycle.dueAt, shareStatuses(cycle.id))
+        cycles.value = cycles.value + cycle.copy(status = status)
     }
 
     override suspend fun updateCycle(
         cycle: SharedExpenseCycle,
         now: Long,
     ) {
-        require(cycles.value.any { it.id == cycle.id }) { "Ciclo não encontrado." }
-        cycles.value = cycles.value.map { if (it.id == cycle.id) cycle else it }
+        val current = cycles.value.find { it.id == cycle.id } ?: throw IllegalArgumentException("Ciclo não encontrado.")
+        val next = CycleRules.nextStatus(current.status, now, cycle.dueAt, shareStatuses(cycle.id))
+        cycles.value = cycles.value.map { if (it.id == cycle.id) cycle.copy(status = next) else it }
+    }
+
+    override suspend fun refreshCycleStatuses(now: Long) {
+        cycles.value =
+            cycles.value.map { cycle ->
+                val next = CycleRules.nextStatus(cycle.status, now, cycle.dueAt, shareStatuses(cycle.id))
+                if (next == cycle.status) cycle else cycle.copy(status = next)
+            }
     }
 
     override fun observeShares(cycleId: String): Flow<List<Share>> =
@@ -484,6 +496,9 @@ class FakeSharedExpenseRepository : SharedExpenseRepository {
         require(payments.value.any { it.id == payment.id }) { "Ciclo não encontrado." }
         payments.value = payments.value.map { if (it.id == payment.id) payment else it }
     }
+
+    private fun shareStatuses(cycleId: String): List<ShareStatus> =
+        shares.value.filter { it.cycleId == cycleId }.map { it.status }
 
     private fun SharedExpense.checked(): SharedExpense {
         FamilyRules.validateSchedule(recurrence, dueDay)

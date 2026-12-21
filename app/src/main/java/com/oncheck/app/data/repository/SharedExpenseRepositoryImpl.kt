@@ -139,7 +139,8 @@ class SharedExpenseRepositoryImpl
                     stored.competenceMonth,
                 )
             require(duplicate == null || duplicate.id == stored.id) { "Informe a competência." }
-            cycleDao.insert(SharedExpenseCycleEntity.fromDomain(stored, now))
+            val status = CycleRules.nextStatus(CycleStatus.OPEN, now, stored.dueAt, shareStatuses(stored.id))
+            cycleDao.insert(SharedExpenseCycleEntity.fromDomain(stored.copy(status = status), now))
         }
 
         override suspend fun updateCycle(
@@ -157,16 +158,33 @@ class SharedExpenseRepositoryImpl
                     stored.competenceMonth,
                 )
             require(duplicate == null || duplicate.id == stored.id) { "Informe a competência." }
+            val next = CycleRules.nextStatus(existing.status, now, stored.dueAt, shareStatuses(stored.id))
             cycleDao.update(
                 existing.copy(
                     competenceYear = stored.competenceYear,
                     competenceMonth = stored.competenceMonth,
                     dueAt = stored.dueAt,
-                    status = stored.status,
+                    status = next,
                     updatedAt = now,
                     syncStatus = SyncStatus.PENDING,
                 ),
             )
+        }
+
+        override suspend fun refreshCycleStatuses(now: Long) {
+            cycleDao.findUnsettled().forEach { cycle ->
+                val expense = expenseDao.findById(cycle.sharedExpenseId) ?: return@forEach
+                if (expense.deletedAt != null) return@forEach
+                val next = CycleRules.nextStatus(cycle.status, now, cycle.dueAt, shareStatuses(cycle.id))
+                if (next == cycle.status) return@forEach
+                cycleDao.update(
+                    cycle.copy(
+                        status = next,
+                        updatedAt = now,
+                        syncStatus = SyncStatus.PENDING,
+                    ),
+                )
+            }
         }
 
         override fun observeShares(cycleId: String): Flow<List<Share>> =
@@ -525,6 +543,9 @@ class SharedExpenseRepositoryImpl
                 "Membro não encontrado."
             }
         }
+
+        private suspend fun shareStatuses(cycleId: String): List<ShareStatus> =
+            shareDao.findByCycle(cycleId).filter { it.deletedAt == null }.map { it.status }
 
         private suspend fun requireActiveMember(
             familyId: String,
