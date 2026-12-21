@@ -8,6 +8,7 @@ import android.content.Intent
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.NotificationType
 import com.oncheck.app.domain.model.ReminderPolicy
+import com.oncheck.app.domain.model.SharedExpenseNotification
 import com.oncheck.app.domain.model.SystemNotificationChannel
 import com.oncheck.app.domain.repository.NotificationPermission
 import com.oncheck.app.domain.repository.ReminderPreferences
@@ -28,6 +29,7 @@ class AndroidSystemNotifier
             notificationId: Int,
             title: String,
             body: String,
+            sharedExpenseId: String?,
         ): SystemPostResult {
             require(notificationId != 0) { "Informe o identificador da notificação." }
             require(title.isNotBlank()) { "Informe o título da notificação." }
@@ -48,7 +50,7 @@ class AndroidSystemNotifier
                     .setContentTitle(title)
                     .setContentText(body)
                     .setAutoCancel(true)
-                    .apply { contentIntent(notificationId)?.let(::setContentIntent) }
+                    .apply { contentIntent(notificationId, sharedExpenseId)?.let(::setContentIntent) }
                     .build()
             manager.notify(notificationId, notification)
             return SystemPostResult.Posted(channel)
@@ -61,9 +63,15 @@ class AndroidSystemNotifier
                 .forEach { manager.cancel(it.tag, it.id) }
         }
 
-        private fun contentIntent(notificationId: Int): PendingIntent? {
+        private fun contentIntent(
+            notificationId: Int,
+            sharedExpenseId: String?,
+        ): PendingIntent? {
             val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
             launch.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            if (!sharedExpenseId.isNullOrBlank()) {
+                launch.putExtra(SharedExpenseNotification.EXTRA_ID, sharedExpenseId)
+            }
             return PendingIntent.getActivity(
                 context,
                 notificationId,

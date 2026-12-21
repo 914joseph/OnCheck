@@ -26,6 +26,14 @@ interface FamilyMemberDao {
     )
     suspend fun findByFamily(familyId: String): List<FamilyMemberEntity>
 
+    @Query(
+        """
+        SELECT * FROM family_members
+        WHERE userId = :userId AND deletedAt IS NULL AND status = 'ACTIVE'
+        """,
+    )
+    suspend fun findActiveByUser(userId: String): List<FamilyMemberEntity>
+
     @Query("SELECT * FROM family_members WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): FamilyMemberEntity?
 

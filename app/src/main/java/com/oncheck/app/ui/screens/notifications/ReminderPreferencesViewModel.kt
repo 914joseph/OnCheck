@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.ReminderPolicy
 import com.oncheck.app.domain.model.SystemNotificationChannel
+import com.oncheck.app.domain.repository.DeadlineReminderScheduler
+import com.oncheck.app.domain.repository.NoDeadlineReminderScheduler
 import com.oncheck.app.domain.repository.NotificationPermission
 import com.oncheck.app.domain.repository.ReminderPreferences
 import com.oncheck.app.domain.repository.SystemNotifier
@@ -39,6 +41,7 @@ class ReminderPreferencesViewModel
         private val preferences: ReminderPreferences,
         private val permission: NotificationPermission,
         private val notifier: SystemNotifier,
+        private val reminders: DeadlineReminderScheduler = NoDeadlineReminderScheduler,
     ) : ViewModel() {
         private val permissionGranted = MutableStateFlow(permission.isGranted())
         private val prompt = MutableStateFlow<ReminderPrompt?>(null)
@@ -74,6 +77,7 @@ class ReminderPreferencesViewModel
         fun setLeadDays(days: Int) {
             launch("Não foi possível salvar a antecedência.") {
                 preferences.setLeadDays(ReminderPolicy.normalizeLeadDays(days))
+                reminders.rescheduleAll()
             }
         }
 
@@ -89,6 +93,7 @@ class ReminderPreferencesViewModel
                 launch("Não foi possível salvar o canal.") {
                     preferences.setChannelEnabled(channel, false)
                     notifier.cancel(channel)
+                    reminders.rescheduleAll()
                 }
                 return
             }
@@ -98,6 +103,7 @@ class ReminderPreferencesViewModel
                 permissionGranted.value = true
                 launch("Não foi possível salvar o canal.") {
                     preferences.setChannelEnabled(channel, true)
+                    reminders.rescheduleAll()
                 }
                 return
             }
@@ -122,6 +128,7 @@ class ReminderPreferencesViewModel
                 prompt.value = null
                 launch("Não foi possível salvar o canal.") {
                     preferences.setChannelEnabled(channel, true)
+                    reminders.rescheduleAll()
                 }
                 return
             }

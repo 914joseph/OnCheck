@@ -15,17 +15,25 @@ import com.oncheck.app.data.local.SharedExpenseEntity
 import com.oncheck.app.data.local.SyncStatus
 import com.oncheck.app.domain.model.CycleRules
 import com.oncheck.app.domain.model.CycleStatus
+import com.oncheck.app.domain.model.DeadlineReminderPlanner
 import com.oncheck.app.domain.model.FamilyActor
 import com.oncheck.app.domain.model.FamilyRules
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.Payment
 import com.oncheck.app.domain.model.RegistrationMode
+import com.oncheck.app.domain.model.ReminderPolicy
 import com.oncheck.app.domain.model.Share
 import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
+import com.oncheck.app.domain.model.SystemNotificationChannel
+import com.oncheck.app.domain.repository.DeadlineReminderScheduler
+import com.oncheck.app.domain.repository.NoDeadlineReminderScheduler
 import com.oncheck.app.domain.repository.NotificationRepository
+import com.oncheck.app.domain.repository.PassiveReminderPreferences
+import com.oncheck.app.domain.repository.ReminderPreferences
 import com.oncheck.app.domain.repository.SharedExpenseRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -41,6 +49,8 @@ class SharedExpenseRepositoryImpl
         private val memberDao: FamilyMemberDao,
         private val familyDao: FamilyDao,
         private val notifications: NotificationRepository,
+        private val preferences: ReminderPreferences = PassiveReminderPreferences,
+        private val reminders: DeadlineReminderScheduler = NoDeadlineReminderScheduler,
     ) : SharedExpenseRepository {
         override fun observeExpenses(familyId: String): Flow<List<SharedExpense>> =
             expenseDao.observeByFamily(familyId).map { expenses -> expenses.map(SharedExpenseEntity::toDomain) }
@@ -89,6 +99,7 @@ class SharedExpenseRepositoryImpl
                     SharedExpenseCycleEntity.fromDomain(storedCycle.copy(status = status), now),
                 )
             }
+            rescheduleReminders()
         }
 
         override suspend fun updateExpense(
@@ -121,6 +132,7 @@ class SharedExpenseRepositoryImpl
             now: Long,
         ) {
             expenseDao.markDeleted(id, now)
+            rescheduleReminders()
         }
 
         override fun observeCycles(expenseId: String): Flow<List<SharedExpenseCycle>> =
@@ -141,6 +153,7 @@ class SharedExpenseRepositoryImpl
             require(duplicate == null || duplicate.id == stored.id) { "Informe a competência." }
             val status = CycleRules.nextStatus(CycleStatus.OPEN, now, stored.dueAt, shareStatuses(stored.id))
             cycleDao.insert(SharedExpenseCycleEntity.fromDomain(stored.copy(status = status), now))
+            rescheduleReminders()
         }
 
         override suspend fun updateCycle(
@@ -169,6 +182,7 @@ class SharedExpenseRepositoryImpl
                     syncStatus = SyncStatus.PENDING,
                 ),
             )
+            rescheduleReminders()
         }
 
         override suspend fun refreshCycleStatuses(now: Long) {
@@ -185,6 +199,7 @@ class SharedExpenseRepositoryImpl
                     ),
                 )
             }
+            rescheduleReminders()
         }
 
         override fun observeShares(cycleId: String): Flow<List<Share>> =
@@ -260,6 +275,7 @@ class SharedExpenseRepositoryImpl
                     )
                 }
             }
+            rescheduleReminders()
         }
 
         override fun observePayments(cycleId: String): Flow<List<Payment>> =
@@ -372,6 +388,7 @@ class SharedExpenseRepositoryImpl
                         )
                     }
             }
+            rescheduleReminders()
             return payment
         }
 
@@ -454,6 +471,7 @@ class SharedExpenseRepositoryImpl
                 }
             }
             refreshEachPaysOwnDeadlines(expenseId = expense.id, now = now)
+            rescheduleReminders()
             return payment
         }
 
@@ -469,37 +487,39 @@ class SharedExpenseRepositoryImpl
                     !familyId.isNullOrBlank() -> expenseDao.findByFamily(familyId)
                     else -> return
                 }
-            expenses
-                .filter { it.registrationMode == RegistrationMode.EACH_PAYS_OWN }
-                .forEach { expense ->
-                    cycleDao.findByExpense(expense.id).filter { it.deletedAt == null }.forEach { cycle ->
-                        if (cycle.status == CycleStatus.PAID) return@forEach
-                        shareDao.findByCycle(cycle.id).filter { it.deletedAt == null }.forEach { share ->
-                            if (share.status != ShareStatus.PENDING) return@forEach
-                            val member = memberDao.findById(share.memberId) ?: return@forEach
-                            if (member.deletedAt != null || member.status != MemberStatus.ACTIVE) return@forEach
-                            if (now > cycle.dueAt) {
-                                notifications.notifyShareOverdue(
-                                    audienceUserId = member.userId,
-                                    sharedExpenseId = expense.id,
-                                    expenseTitle = expense.title,
-                                    shareCents = share.amountCents,
-                                    dueAt = cycle.dueAt,
-                                    cycleId = cycle.id,
-                                )
-                            } else if (now >= cycle.dueAt - REMINDER_LEAD_MILLIS) {
-                                notifications.notifyShareReminder(
-                                    audienceUserId = member.userId,
-                                    sharedExpenseId = expense.id,
-                                    expenseTitle = expense.title,
-                                    shareCents = share.amountCents,
-                                    dueAt = cycle.dueAt,
-                                    cycleId = cycle.id,
-                                )
-                            }
+            val leadDays =
+                ReminderPolicy.leadDaysBefore(preferences.current(), SystemNotificationChannel.DEADLINES)
+                    ?: ReminderPolicy.DEFAULT_LEAD_DAYS
+            val leadMillis = leadDays * DeadlineReminderPlanner.DAY_MILLIS
+            expenses.forEach { expense ->
+                cycleDao.findByExpense(expense.id).filter { it.deletedAt == null }.forEach { cycle ->
+                    if (cycle.status == CycleStatus.PAID) return@forEach
+                    shareDao.findByCycle(cycle.id).filter { it.deletedAt == null }.forEach { share ->
+                        if (share.status != ShareStatus.PENDING) return@forEach
+                        val member = memberDao.findById(share.memberId) ?: return@forEach
+                        if (member.deletedAt != null || member.status != MemberStatus.ACTIVE) return@forEach
+                        if (now > cycle.dueAt) {
+                            notifications.notifyShareOverdue(
+                                audienceUserId = member.userId,
+                                sharedExpenseId = expense.id,
+                                expenseTitle = expense.title,
+                                shareCents = share.amountCents,
+                                dueAt = cycle.dueAt,
+                                cycleId = cycle.id,
+                            )
+                        } else if (now >= cycle.dueAt - leadMillis) {
+                            notifications.notifyShareReminder(
+                                audienceUserId = member.userId,
+                                sharedExpenseId = expense.id,
+                                expenseTitle = expense.title,
+                                shareCents = share.amountCents,
+                                dueAt = cycle.dueAt,
+                                cycleId = cycle.id,
+                            )
                         }
                     }
                 }
+            }
         }
 
         override suspend fun updatePayment(
@@ -544,6 +564,16 @@ class SharedExpenseRepositoryImpl
             }
         }
 
+        private suspend fun rescheduleReminders() {
+            try {
+                reminders.rescheduleAll()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (ignored: Exception) {
+                // A despesa já foi gravada. Falha ao agendar não desfaz o ciclo.
+            }
+        }
+
         private suspend fun shareStatuses(cycleId: String): List<ShareStatus> =
             shareDao.findByCycle(cycleId).filter { it.deletedAt == null }.map { it.status }
 
@@ -557,10 +587,6 @@ class SharedExpenseRepositoryImpl
                     member.status == MemberStatus.ACTIVE,
             ) { "Família não encontrada." }
         }!!
-
-        private companion object {
-            const val REMINDER_LEAD_MILLIS = 24L * 60L * 60L * 1_000L
-        }
     }
 
 private fun SharedExpense.validated(): SharedExpense {

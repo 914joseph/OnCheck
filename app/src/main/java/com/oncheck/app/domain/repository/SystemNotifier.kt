@@ -22,6 +22,7 @@ interface SystemNotifier {
         notificationId: Int,
         title: String,
         body: String,
+        sharedExpenseId: String? = null,
     ): SystemPostResult
 
     fun cancel(channel: SystemNotificationChannel)

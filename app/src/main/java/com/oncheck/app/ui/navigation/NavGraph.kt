@@ -427,6 +427,8 @@ private fun MainScreen(
     val migrationViewModel: GuestMigrationViewModel = hiltViewModel()
     val migrationPrompt by migrationViewModel.prompt.collectAsStateWithLifecycle()
     val bellViewModel: NotificationBellViewModel = hiltViewModel()
+    val pendingSharedExpense: PendingSharedExpenseViewModel = hiltViewModel()
+    val pendingSharedExpenseId by pendingSharedExpense.expenseId.collectAsStateWithLifecycle()
     val unreadNotifications by bellViewModel.unreadCount.collectAsStateWithLifecycle()
     val recentNotifications by bellViewModel.recentNotifications.collectAsStateWithLifecycle()
     val openTarget by bellViewModel.openTarget.collectAsStateWithLifecycle()
@@ -454,6 +456,11 @@ private fun MainScreen(
             backStackEntry?.destination?.hasRoute<ProfileRoute>() == true -> TopTab.Profile
             else -> TopTab.Home
         }
+    LaunchedEffect(pendingSharedExpenseId) {
+        val id = pendingSharedExpenseId ?: return@LaunchedEffect
+        pendingSharedExpense.consume()
+        onSharedExpenseClick(id)
+    }
     LaunchedEffect(openTarget) {
         val target = openTarget ?: return@LaunchedEffect
         bellViewModel.consumeOpenTarget()

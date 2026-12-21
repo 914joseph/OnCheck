@@ -258,6 +258,7 @@ private class FakeSystemNotifier : SystemNotifier {
         notificationId: Int,
         title: String,
         body: String,
+        sharedExpenseId: String?,
     ): SystemPostResult = SystemPostResult.SkippedDisabled
 
     override fun cancel(channel: SystemNotificationChannel) {
