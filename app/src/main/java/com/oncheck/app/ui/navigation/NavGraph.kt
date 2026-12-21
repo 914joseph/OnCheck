@@ -48,6 +48,7 @@ import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
 import com.oncheck.app.ui.screens.family.FamilyFormScreen
 import com.oncheck.app.ui.screens.family.FamilyInvitePromptHost
 import com.oncheck.app.ui.screens.family.FamilyInviteViewModel
+import com.oncheck.app.ui.screens.family.FamilyListViewModel
 import com.oncheck.app.ui.screens.family.FamilyManageScreen
 import com.oncheck.app.ui.screens.family.FamilyScreen
 import com.oncheck.app.ui.screens.family.expense.FamilyExpenseCreateScreen
@@ -429,6 +430,9 @@ private fun MainScreen(
     val bellViewModel: NotificationBellViewModel = hiltViewModel()
     val pendingSharedExpense: PendingSharedExpenseViewModel = hiltViewModel()
     val pendingSharedExpenseId by pendingSharedExpense.expenseId.collectAsStateWithLifecycle()
+    val familyBadge: FamilyListViewModel = hiltViewModel()
+    val familyHome by familyBadge.uiState.collectAsStateWithLifecycle()
+    val familyPendingCount = (familyHome as? UiState.Success)?.data?.pendingCount ?: 0
     val unreadNotifications by bellViewModel.unreadCount.collectAsStateWithLifecycle()
     val recentNotifications by bellViewModel.recentNotifications.collectAsStateWithLifecycle()
     val openTarget by bellViewModel.openTarget.collectAsStateWithLifecycle()
@@ -497,6 +501,7 @@ private fun MainScreen(
             bottomBar = {
                 OnCheckBottomBar(
                     selected = selectedTab,
+                    pendingCount = familyPendingCount,
                     onSelect = { tab ->
                         tabNavController.navigate(tab.route) {
                             popUpTo(tabNavController.graph.findStartDestination().id) {

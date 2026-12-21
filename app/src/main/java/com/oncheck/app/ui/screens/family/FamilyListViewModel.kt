@@ -37,6 +37,7 @@ data class FamilySummary(
     val photoPath: String?,
     val canDelete: Boolean,
     val createdByMe: Boolean,
+    val hasOverdue: Boolean = false,
 )
 
 data class FamilyHome(
@@ -44,6 +45,7 @@ data class FamilyHome(
     val families: List<FamilySummary>,
     val hasAnyFamily: Boolean = families.isNotEmpty(),
     val authorshipFilter: FamilyAuthorshipFilter = FamilyAuthorshipFilter.ALL,
+    val pendingCount: Int = 0,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -73,20 +75,8 @@ class FamilyListViewModel
                         is Session.Authenticated ->
                             repository
                                 .observeFamilies(session.userId)
-                                .flatMapLatest { families -> summaries(session.userId, families) }
-                                .map<List<FamilySummary>, UiState<FamilyHome>> { families ->
-                                    UiState.Success(
-                                        FamilyHome(
-                                            signedIn = true,
-                                            families =
-                                                families.sortedWith(
-                                                    compareBy<FamilySummary, String>(String.CASE_INSENSITIVE_ORDER) {
-                                                        it.name
-                                                    }.thenBy { it.id },
-                                                ),
-                                        ),
-                                    )
-                                }.catch { exception ->
+                                .flatMapLatest { families -> home(session.userId, families) }
+                                .catch { exception ->
                                     emit(UiState.Error(exception.message ?: LOAD_ERROR))
                                 }
                     }
@@ -188,6 +178,36 @@ class FamilyListViewModel
 
         private fun visibleSummaries(): List<FamilySummary> =
             (uiState.value as? UiState.Success)?.data?.families.orEmpty()
+
+        private fun home(
+            userId: String,
+            families: List<Family>,
+        ): Flow<UiState<FamilyHome>> =
+            combine(
+                summaries(userId, families),
+                observeFamilyDeadlineIndicators(
+                    userId = userId,
+                    families = families,
+                    membersOf = repository::observeMembers,
+                    expensesOf = expenses::observeExpenses,
+                    cyclesOf = expenses::observeCycles,
+                    sharesOf = expenses::observeShares,
+                ),
+            ) { rows, indicators ->
+                UiState.Success(
+                    FamilyHome(
+                        signedIn = true,
+                        pendingCount = indicators.pendingCount,
+                        families =
+                            rows
+                                .map { row -> row.copy(hasOverdue = row.id in indicators.overdueFamilyIds) }
+                                .sortedWith(
+                                    compareBy<FamilySummary, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+                                        .thenBy { it.id },
+                                ),
+                    ),
+                )
+            }
 
         private fun summaries(
             userId: String,

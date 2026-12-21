@@ -1,14 +1,21 @@
 package com.oncheck.app.ui.screens.family
 
+import com.oncheck.app.domain.model.CycleStatus
 import com.oncheck.app.domain.model.Family
 import com.oncheck.app.domain.model.FamilyMember
 import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.MemberStatus
+import com.oncheck.app.domain.model.Recurrence
+import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.model.Share
+import com.oncheck.app.domain.model.ShareStatus
+import com.oncheck.app.domain.model.SharedExpense
+import com.oncheck.app.domain.model.SharedExpenseCycle
 import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.testing.FakeFamilyRepository
-import com.oncheck.app.testing.FakeSharedExpenseRepository
 import com.oncheck.app.testing.FakeSessionManager
+import com.oncheck.app.testing.FakeSharedExpenseRepository
 import com.oncheck.app.testing.authenticatedSession
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +53,8 @@ class FamilyListViewModelTest {
     @Test
     fun `a guest keeps the signed out home`() =
         runTest(dispatcher) {
-            val viewModel = FamilyListViewModel(FakeSessionManager(), FakeFamilyRepository(), FakeSharedExpenseRepository())
+            val viewModel =
+                FamilyListViewModel(FakeSessionManager(), FakeFamilyRepository(), FakeSharedExpenseRepository())
             val home = collectHome(viewModel)
 
             assertFalse(home.signedIn)
@@ -61,7 +69,12 @@ class FamilyListViewModelTest {
             val alfa = repository.createFamily("alfa", "user-1")
             repository.createFamily("Outra", "user-2")
 
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
+            val viewModel =
+                FamilyListViewModel(
+                    FakeSessionManager(authenticatedSession("user-1")),
+                    repository,
+                    FakeSharedExpenseRepository(),
+                )
             val home = collectHome(viewModel)
 
             assertTrue(home.signedIn)
@@ -75,7 +88,12 @@ class FamilyListViewModelTest {
             val repository = FakeFamilyRepository()
             val first = repository.createFamily("Alfa", "user-1")
             val second = repository.createFamily("Beta", "user-1")
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
+            val viewModel =
+                FamilyListViewModel(
+                    FakeSessionManager(authenticatedSession("user-1")),
+                    repository,
+                    FakeSharedExpenseRepository(),
+                )
             collectHome(viewModel)
 
             viewModel.toggleSelection(first.id)
@@ -103,7 +121,12 @@ class FamilyListViewModelTest {
                     status = MemberStatus.ACTIVE,
                 ),
             )
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
+            val viewModel =
+                FamilyListViewModel(
+                    FakeSessionManager(authenticatedSession("user-1")),
+                    repository,
+                    FakeSharedExpenseRepository(),
+                )
             val home = collectHome(viewModel)
 
             assertEquals(setOf(true, false), home.families.map { it.canDelete }.toSet())
@@ -121,7 +144,12 @@ class FamilyListViewModelTest {
         runTest(dispatcher) {
             val repository = FakeFamilyRepository()
             val family = repository.createFamily("Casa", "user-1")
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
+            val viewModel =
+                FamilyListViewModel(
+                    FakeSessionManager(authenticatedSession("user-1")),
+                    repository,
+                    FakeSharedExpenseRepository(),
+                )
             collectHome(viewModel)
 
             viewModel.toggleSelection(family.id)
@@ -144,7 +172,12 @@ class FamilyListViewModelTest {
                     status = MemberStatus.ACTIVE,
                 ),
             )
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
+            val viewModel =
+                FamilyListViewModel(
+                    FakeSessionManager(authenticatedSession("user-1")),
+                    repository,
+                    FakeSharedExpenseRepository(),
+                )
             collectHome(viewModel)
 
             viewModel.selectAll()
@@ -158,7 +191,12 @@ class FamilyListViewModelTest {
     @Test
     fun `the list stays loading while the session is loading`() =
         runTest(dispatcher) {
-            val viewModel = FamilyListViewModel(FakeSessionManager(Session.Loading), FakeFamilyRepository(), FakeSharedExpenseRepository())
+            val viewModel =
+                FamilyListViewModel(
+                    FakeSessionManager(Session.Loading),
+                    FakeFamilyRepository(),
+                    FakeSharedExpenseRepository(),
+                )
             backgroundScope.launch { viewModel.uiState.collect {} }
             runCurrent()
 
@@ -179,7 +217,12 @@ class FamilyListViewModelTest {
                     status = MemberStatus.ACTIVE,
                 ),
             )
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
+            val viewModel =
+                FamilyListViewModel(
+                    FakeSessionManager(authenticatedSession("user-1")),
+                    repository,
+                    FakeSharedExpenseRepository(),
+                )
             collectHome(viewModel)
 
             viewModel.filterBy(FamilyAuthorshipFilter.CREATED_BY_ME)
@@ -202,7 +245,12 @@ class FamilyListViewModelTest {
         runTest(dispatcher) {
             val repository = FakeFamilyRepository()
             repository.createFamily("Minha", "user-1")
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
+            val viewModel =
+                FamilyListViewModel(
+                    FakeSessionManager(authenticatedSession("user-1")),
+                    repository,
+                    FakeSharedExpenseRepository(),
+                )
             collectHome(viewModel)
 
             viewModel.filterBy(FamilyAuthorshipFilter.CREATED_BY_OTHERS)
@@ -227,7 +275,12 @@ class FamilyListViewModelTest {
                     status = MemberStatus.ACTIVE,
                 ),
             )
-            val viewModel = FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, FakeSharedExpenseRepository())
+            val viewModel =
+                FamilyListViewModel(
+                    FakeSessionManager(authenticatedSession("user-1")),
+                    repository,
+                    FakeSharedExpenseRepository(),
+                )
             collectHome(viewModel)
 
             viewModel.selectAll()
@@ -256,7 +309,97 @@ class FamilyListViewModelTest {
             assertTrue(signedIn.signedIn)
             assertEquals(listOf("Casa"), signedIn.families.map { it.name })
             assertTrue(repository.observeFamiliesCalls > 0)
+            assertEquals(0, guest.pendingCount)
         }
+
+    @Test
+    fun `an overdue cycle shows the seal and a paid cycle is not a pending item`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val expenses = FakeSharedExpenseRepository()
+            val family = repository.createFamily("Casa", "user-1")
+            val member = repository.observeMembers(family.id).first().single()
+            val open = sharedExpense(family.id, "Aluguel")
+            val paid = sharedExpense(family.id, "Internet")
+            expenses.saveExpense(open)
+            expenses.saveExpense(paid)
+            val overdueCycle =
+                SharedExpenseCycle(
+                    sharedExpenseId = open.id,
+                    competenceYear = 2026,
+                    competenceMonth = 12,
+                    dueAt = 1,
+                )
+            val paidCycle =
+                SharedExpenseCycle(
+                    sharedExpenseId = paid.id,
+                    competenceYear = 2026,
+                    competenceMonth = 11,
+                    dueAt = 1,
+                )
+            expenses.saveCycle(overdueCycle, now = 5_000)
+            expenses.saveCycle(paidCycle, now = 5_000)
+            expenses.replaceShares(
+                overdueCycle.id,
+                listOf(Share(cycleId = overdueCycle.id, memberId = member.id, amountCents = 100)),
+            )
+            expenses.replaceShares(
+                paidCycle.id,
+                listOf(
+                    Share(
+                        cycleId = paidCycle.id,
+                        memberId = member.id,
+                        amountCents = 100,
+                        status = ShareStatus.PAID,
+                    ),
+                ),
+            )
+            expenses.refreshCycleStatuses(now = 5_000)
+
+            val viewModel =
+                FamilyListViewModel(FakeSessionManager(authenticatedSession("user-1")), repository, expenses)
+            val home = collectHome(viewModel)
+
+            assertTrue(home.families.single().hasOverdue)
+            assertEquals(1, home.pendingCount)
+
+            expenses.replaceShares(
+                overdueCycle.id,
+                listOf(
+                    Share(
+                        cycleId = overdueCycle.id,
+                        memberId = member.id,
+                        amountCents = 100,
+                        status = ShareStatus.PAID,
+                    ),
+                ),
+            )
+            expenses.refreshCycleStatuses(now = 6_000)
+            val settled = collectHome(viewModel)
+
+            assertFalse(settled.families.single().hasOverdue)
+            assertEquals(0, settled.pendingCount)
+            assertEquals(
+                CycleStatus.PAID,
+                expenses
+                    .observeCycles(open.id)
+                    .first()
+                    .single()
+                    .status,
+            )
+        }
+
+    private fun sharedExpense(
+        familyId: String,
+        title: String,
+    ) = SharedExpense(
+        familyId = familyId,
+        title = title,
+        amountCents = 100,
+        recurrence = Recurrence.ONCE,
+        registrationMode = RegistrationMode.ONE_PAYS_FOR_ALL,
+        createdBy = "user-1",
+    )
 
     private fun TestScope.collectHome(viewModel: FamilyListViewModel): FamilyHome {
         backgroundScope.launch { viewModel.uiState.collect {} }
