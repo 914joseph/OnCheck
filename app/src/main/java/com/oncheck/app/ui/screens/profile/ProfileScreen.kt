@@ -76,6 +76,7 @@ import java.util.Date
 fun ProfileScreen(
     onSignIn: () -> Unit,
     onManageAccount: () -> Unit,
+    onAppearance: () -> Unit,
     onHistory: () -> Unit,
     onTrash: () -> Unit,
     unreadNotifications: Int,
@@ -173,6 +174,12 @@ fun ProfileScreen(
                         onManageAccount = onManageAccount,
                         onSignOut = { signOutStep = SignOutStep.CHOOSE },
                     )
+            }
+            OutlinedButton(
+                onClick = onAppearance,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.appearance_open))
             }
             Feedback(state)
         }

@@ -656,6 +656,17 @@
     <string name="notification_channel_activity_name">Atividade</string>
     <string name="notification_channel_activity_description">Atividade de despesas e notas.</string>
 
+    <string name="appearance_open">Aparência</string>
+    <string name="appearance_title">Aparência</string>
+    <string name="appearance_theme_title">Tema</string>
+    <string name="appearance_theme_body">Sistema segue o tema do aparelho. Claro e Escuro valem só neste app.</string>
+    <string name="appearance_theme_system">Sistema</string>
+    <string name="appearance_theme_light">Claro</string>
+    <string name="appearance_theme_dark">Escuro</string>
+    <string name="appearance_dynamic_color">Cor dinâmica</string>
+    <string name="appearance_dynamic_color_body">Usa as cores do papel de parede no Android 12 ou mais novo.</string>
+    <string name="appearance_error_title">Não foi possível concluir</string>
+
     <string name="theme_preview_title">Título da tela</string>
     <string name="theme_preview_body">Texto de corpo usando as cores padrão do tema.</string>
     <string name="theme_preview_card_title">Cartão de exemplo</string>
