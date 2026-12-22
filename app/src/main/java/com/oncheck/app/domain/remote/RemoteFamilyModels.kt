@@ -96,6 +96,7 @@ data class RemoteSharedExpense(
     @SerialName("recording_permission") val recordingPermission: String,
     @SerialName("split_method") val splitMethod: String,
     @SerialName("created_by") val createdBy: String,
+    @SerialName("recurrence_status") val recurrenceStatus: String = "ACTIVE",
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String,
     @SerialName("deleted_at") val deletedAt: String? = null,
@@ -115,6 +116,7 @@ data class RemoteSharedExpenseWrite(
     @SerialName("recording_permission") val recordingPermission: String,
     @SerialName("split_method") val splitMethod: String,
     @SerialName("created_by") val createdBy: String,
+    @SerialName("recurrence_status") val recurrenceStatus: String = "ACTIVE",
     @SerialName("deleted_at") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val deletedAt: String? = null,
     @SerialName("sync_status") val syncStatus: String = "SYNCED",
 )
@@ -196,6 +198,27 @@ data class RemotePaymentWrite(
     @SerialName("receipt_photo_path")
     @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val receiptPhotoPath: String? = null,
+    @SerialName("deleted_at") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val deletedAt: String? = null,
+    @SerialName("sync_status") val syncStatus: String = "SYNCED",
+)
+
+@Serializable
+data class RemoteSharedExpenseRecorder(
+    val id: String,
+    @SerialName("shared_expense_id") val sharedExpenseId: String,
+    @SerialName("member_id") val memberId: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("updated_at") val updatedAt: String,
+    @SerialName("deleted_at") val deletedAt: String? = null,
+    @SerialName("sync_status") val syncStatus: String = "SYNCED",
+)
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class RemoteSharedExpenseRecorderWrite(
+    val id: String,
+    @SerialName("shared_expense_id") val sharedExpenseId: String,
+    @SerialName("member_id") val memberId: String,
     @SerialName("deleted_at") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val deletedAt: String? = null,
     @SerialName("sync_status") val syncStatus: String = "SYNCED",
 )

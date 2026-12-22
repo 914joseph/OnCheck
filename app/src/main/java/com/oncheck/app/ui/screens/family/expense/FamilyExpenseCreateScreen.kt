@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -41,6 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
+import com.oncheck.app.domain.model.FamilyRole
+import com.oncheck.app.domain.model.RecordingPermission
+import com.oncheck.app.domain.model.Recurrence
 import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.ui.screens.auth.SubmitButton
 
@@ -100,6 +104,10 @@ fun FamilyExpenseCreateScreen(
                     onTitleChange = viewModel::onTitleChange,
                     onAmountChange = viewModel::onAmountChange,
                     onModeChange = viewModel::onModeChange,
+                    onRecurrenceChange = viewModel::onRecurrenceChange,
+                    onDueDayChange = viewModel::onDueDayChange,
+                    onPermissionChange = viewModel::onPermissionChange,
+                    onRecorderToggled = viewModel::onRecorderToggled,
                     onDateChange = viewModel::onDateChange,
                     onDueDateChange = viewModel::onDueDateChange,
                     onSave = viewModel::save,
@@ -117,6 +125,10 @@ private fun CreateForm(
     onTitleChange: (String) -> Unit,
     onAmountChange: (String) -> Unit,
     onModeChange: (RegistrationMode) -> Unit,
+    onRecurrenceChange: (Recurrence) -> Unit,
+    onDueDayChange: (String) -> Unit,
+    onPermissionChange: (RecordingPermission) -> Unit,
+    onRecorderToggled: (String) -> Unit,
     onDateChange: (String) -> Unit,
     onDueDateChange: (String) -> Unit,
     onSave: () -> Unit,
@@ -194,18 +206,51 @@ private fun CreateForm(
             enabled = !state.isSubmitting,
             modifier = Modifier.fillMaxWidth(),
         )
-        DateField(
-            label = stringResource(R.string.family_expense_date_label),
-            value = state.date,
-            enabled = !state.isSubmitting,
-            onClick = { datePicker = "date" },
-        )
-        DateField(
-            label = stringResource(R.string.family_expense_due_label),
-            value = state.dueDate,
-            enabled = !state.isSubmitting,
-            onClick = { datePicker = "due" },
-        )
+        Text(stringResource(R.string.family_expense_recurrence_label), style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = state.recurrence == Recurrence.ONCE,
+                onClick = { onRecurrenceChange(Recurrence.ONCE) },
+                enabled = !state.isSubmitting,
+                label = { Text(stringResource(R.string.family_expense_recurrence_once)) },
+            )
+            FilterChip(
+                selected = state.recurrence == Recurrence.MONTHLY,
+                onClick = { onRecurrenceChange(Recurrence.MONTHLY) },
+                enabled = !state.isSubmitting,
+                label = { Text(stringResource(R.string.family_expense_recurrence_monthly)) },
+            )
+        }
+        if (state.recurrence == Recurrence.MONTHLY) {
+            OutlinedTextField(
+                value = state.dueDay,
+                onValueChange = onDueDayChange,
+                label = { Text(stringResource(R.string.family_expense_due_day_label)) },
+                singleLine = true,
+                enabled = !state.isSubmitting,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (state.mode == RegistrationMode.ONE_PAYS_FOR_ALL) {
+                PermissionPicker(
+                    state = state,
+                    onPermissionChange = onPermissionChange,
+                    onRecorderToggled = onRecorderToggled,
+                )
+            }
+        } else {
+            DateField(
+                label = stringResource(R.string.family_expense_date_label),
+                value = state.date,
+                enabled = !state.isSubmitting,
+                onClick = { datePicker = "date" },
+            )
+            DateField(
+                label = stringResource(R.string.family_expense_due_label),
+                value = state.dueDate,
+                enabled = !state.isSubmitting,
+                onClick = { datePicker = "due" },
+            )
+        }
         state.errorMessage?.let { message ->
             Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth())
         }
@@ -244,6 +289,62 @@ private fun CreateForm(
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PermissionPicker(
+    state: FamilyExpenseCreateState,
+    onPermissionChange: (RecordingPermission) -> Unit,
+    onRecorderToggled: (String) -> Unit,
+) {
+    Text(stringResource(R.string.family_expense_permission_label), style = MaterialTheme.typography.titleMedium)
+    FilterChip(
+        selected = state.permission == RecordingPermission.CREATOR_ONLY,
+        onClick = { onPermissionChange(RecordingPermission.CREATOR_ONLY) },
+        enabled = !state.isSubmitting,
+        label = { Text(stringResource(R.string.family_expense_permission_creator)) },
+    )
+    FilterChip(
+        selected = state.permission == RecordingPermission.ALL_MEMBERS,
+        onClick = { onPermissionChange(RecordingPermission.ALL_MEMBERS) },
+        enabled = !state.isSubmitting,
+        label = { Text(stringResource(R.string.family_expense_permission_all)) },
+    )
+    FilterChip(
+        selected = state.permission == RecordingPermission.SPECIFIC_MEMBERS,
+        onClick = { onPermissionChange(RecordingPermission.SPECIFIC_MEMBERS) },
+        enabled = !state.isSubmitting,
+        label = { Text(stringResource(R.string.family_expense_permission_specific)) },
+    )
+    if (state.permission == RecordingPermission.SPECIFIC_MEMBERS) {
+        state.members.forEach { member ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = member.id in state.selectedRecorderIds,
+                    onCheckedChange = { onRecorderToggled(member.id) },
+                    enabled = !state.isSubmitting,
+                )
+                Text(
+                    stringResource(
+                        if (member.isCurrentUser) R.string.family_you else R.string.family_participant,
+                    ),
+                )
+                Text(
+                    stringResource(roleLabel(member.role)),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun roleLabel(role: FamilyRole): Int =
+    when (role) {
+        FamilyRole.OWNER -> R.string.family_role_owner
+        FamilyRole.ADMIN -> R.string.family_role_admin
+        FamilyRole.MEMBER -> R.string.family_role_member
+    }
 
 @Composable
 private fun DateField(

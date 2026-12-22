@@ -7,6 +7,7 @@ import com.oncheck.app.data.local.PaymentEntity
 import com.oncheck.app.data.local.ShareEntity
 import com.oncheck.app.data.local.SharedExpenseCycleEntity
 import com.oncheck.app.data.local.SharedExpenseEntity
+import com.oncheck.app.data.local.SharedExpenseRecorderEntity
 import com.oncheck.app.data.local.SyncStatus
 import com.oncheck.app.domain.remote.RemoteFamily
 import com.oncheck.app.domain.remote.RemoteFamilyInvite
@@ -21,6 +22,8 @@ import com.oncheck.app.domain.remote.RemoteShareWrite
 import com.oncheck.app.domain.remote.RemoteSharedExpense
 import com.oncheck.app.domain.remote.RemoteSharedExpenseCycle
 import com.oncheck.app.domain.remote.RemoteSharedExpenseCycleWrite
+import com.oncheck.app.domain.remote.RemoteSharedExpenseRecorder
+import com.oncheck.app.domain.remote.RemoteSharedExpenseRecorderWrite
 import com.oncheck.app.domain.remote.RemoteSharedExpenseWrite
 
 private const val UNREADABLE_FAMILY = "Não foi possível ler os dados da família."
@@ -148,6 +151,7 @@ fun SharedExpenseEntity.toRemoteWrite() =
         recordingPermission = recordingPermission.name,
         splitMethod = splitMethod.name,
         createdBy = createdBy,
+        recurrenceStatus = recurrenceStatus.name,
         deletedAt = deletedAt?.let(::formatSyncTimestamp),
     )
 
@@ -167,6 +171,7 @@ fun RemoteSharedExpense.toEntity() =
         updatedAt = parseSyncTimestamp(updatedAt),
         deletedAt = deletedAt?.let(::parseSyncTimestamp),
         syncStatus = syncStatus.toFamilyEnum(),
+        recurrenceStatus = recurrenceStatus.toFamilyEnum(),
     )
 
 fun RemoteSharedExpense.mergeInto(local: SharedExpenseEntity) =
@@ -184,6 +189,7 @@ fun RemoteSharedExpense.mergeInto(local: SharedExpenseEntity) =
         updatedAt = parseSyncTimestamp(updatedAt),
         deletedAt = deletedAt?.let(::parseSyncTimestamp),
         syncStatus = SyncStatus.SYNCED,
+        recurrenceStatus = recurrenceStatus.toFamilyEnum(),
     )
 
 fun SharedExpenseCycleEntity.toRemoteWrite() =
@@ -291,6 +297,35 @@ fun RemotePayment.mergeInto(local: PaymentEntity) =
         amountCents = amountCents,
         paidAt = parseSyncTimestamp(paidAt),
         receiptPhotoPath = receiptPhotoPath,
+        createdAt = parseSyncTimestamp(createdAt),
+        updatedAt = parseSyncTimestamp(updatedAt),
+        deletedAt = deletedAt?.let(::parseSyncTimestamp),
+        syncStatus = SyncStatus.SYNCED,
+    )
+
+fun SharedExpenseRecorderEntity.toRemoteWrite() =
+    RemoteSharedExpenseRecorderWrite(
+        id = id,
+        sharedExpenseId = sharedExpenseId,
+        memberId = memberId,
+        deletedAt = deletedAt?.let(::formatSyncTimestamp),
+    )
+
+fun RemoteSharedExpenseRecorder.toEntity() =
+    SharedExpenseRecorderEntity(
+        id = id,
+        sharedExpenseId = sharedExpenseId,
+        memberId = memberId,
+        createdAt = parseSyncTimestamp(createdAt),
+        updatedAt = parseSyncTimestamp(updatedAt),
+        deletedAt = deletedAt?.let(::parseSyncTimestamp),
+        syncStatus = syncStatus.toFamilyEnum(),
+    )
+
+fun RemoteSharedExpenseRecorder.mergeInto(local: SharedExpenseRecorderEntity) =
+    local.copy(
+        sharedExpenseId = sharedExpenseId,
+        memberId = memberId,
         createdAt = parseSyncTimestamp(createdAt),
         updatedAt = parseSyncTimestamp(updatedAt),
         deletedAt = deletedAt?.let(::parseSyncTimestamp),

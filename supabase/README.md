@@ -62,6 +62,7 @@ npx --yes supabase@3.5.0 <comando>
 10. `20261220140000_family_members_select_self.sql`: Cada pessoa lê a própria linha de membro. O upsert do dono usa `ON CONFLICT` e precisa enxergar essa linha antes de `is_family_member` valer.
 11. `20261220150000_families_update_creator.sql`: O criador atualiza a família que já publicou, mesmo antes da linha de dono. Sem isso, a nova tentativa de envio do comprovante falha no `UPDATE`.
 12. `20261220160000_family_members_owner_upsert.sql`: O criador republica a própria linha de dono. O upsert confere o `INSERT` mesmo quando a linha já existe; a unicidade `(family_id, user_id)` impede a segunda linha.
+13. `20261221120000_recurring_expense_cycles.sql`: Status da recorrência, lista de quem pode registrar e a função `generate_recurring_expense_cycles`, agendada todo dia às 03:15 UTC pelo `pg_cron` (incluso no plano gratuito). A competência usa `America/Sao_Paulo`.
 
 ---
 

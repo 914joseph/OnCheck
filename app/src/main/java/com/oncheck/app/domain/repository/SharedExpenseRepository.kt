@@ -1,10 +1,18 @@
 package com.oncheck.app.domain.repository
 
 import com.oncheck.app.domain.model.Payment
+import com.oncheck.app.domain.model.RecordingPermission
+import com.oncheck.app.domain.model.RecurrenceStatus
 import com.oncheck.app.domain.model.Share
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
+import com.oncheck.app.domain.model.SharedExpenseRecorder
 import kotlinx.coroutines.flow.Flow
+
+data class CycleGenerationReport(
+    val created: Int,
+    val errorMessage: String?,
+)
 
 interface SharedExpenseRepository {
     fun observeExpenses(familyId: String): Flow<List<SharedExpense>>
@@ -22,6 +30,7 @@ interface SharedExpenseRepository {
         cycle: SharedExpenseCycle,
         actorUserId: String,
         now: Long = System.currentTimeMillis(),
+        recorderMemberIds: Set<String> = emptySet(),
     )
 
     suspend fun updateExpense(
@@ -51,6 +60,37 @@ interface SharedExpenseRepository {
      * Só escreve quando o status muda. Ciclo pago não reabre.
      */
     suspend fun refreshCycleStatuses(now: Long = System.currentTimeMillis())
+
+    /**
+     * Cria o ciclo da competência que ainda não venceu, se a despesa mensal estiver ativa.
+     * A segunda chamada não duplica. Falha volta na mensagem, sem apagar o que já existe.
+     */
+    suspend fun ensureUpcomingCycle(
+        expenseId: String,
+        now: Long = System.currentTimeMillis(),
+    ): CycleGenerationReport
+
+    /** Percorre as despesas mensais ativas. Uma falha não impede as outras. */
+    suspend fun ensureUpcomingCycles(now: Long = System.currentTimeMillis()): CycleGenerationReport
+
+    fun observeRecorders(expenseId: String): Flow<List<SharedExpenseRecorder>>
+
+    /** Só o criador ativo, em despesa mensal de um paga por todos. */
+    suspend fun updateRecordingPermission(
+        expenseId: String,
+        actorUserId: String,
+        permission: RecordingPermission,
+        memberIds: Set<String>,
+        now: Long = System.currentTimeMillis(),
+    )
+
+    /** Pausar, retomar ou encerrar. Encerrada não volta. */
+    suspend fun updateRecurrenceStatus(
+        expenseId: String,
+        actorUserId: String,
+        status: RecurrenceStatus,
+        now: Long = System.currentTimeMillis(),
+    )
 
     fun observeShares(cycleId: String): Flow<List<Share>>
 

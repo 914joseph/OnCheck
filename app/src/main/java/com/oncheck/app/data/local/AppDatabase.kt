@@ -19,8 +19,9 @@ import com.oncheck.app.domain.model.ExpenseCategory
         SharedExpenseCycleEntity::class,
         ShareEntity::class,
         PaymentEntity::class,
+        SharedExpenseRecorderEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -45,6 +46,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun shareDao(): ShareDao
 
     abstract fun paymentDao(): PaymentDao
+
+    abstract fun sharedExpenseRecorderDao(): SharedExpenseRecorderDao
 
     companion object {
         val MIGRATION_1_2 =
@@ -328,6 +331,41 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                     db.execSQL("CREATE INDEX IF NOT EXISTS `index_payments_cycleId` ON `payments` (`cycleId`)")
                     db.execSQL("CREATE INDEX IF NOT EXISTS `index_payments_memberId` ON `payments` (`memberId`)")
+                }
+            }
+
+        val MIGRATION_11_12 =
+            object : Migration(11, 12) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "ALTER TABLE `shared_expenses` ADD COLUMN `recurrenceStatus` TEXT NOT NULL DEFAULT 'ACTIVE'",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `shared_expense_recorders` (
+                            `id` TEXT NOT NULL,
+                            `sharedExpenseId` TEXT NOT NULL,
+                            `memberId` TEXT NOT NULL,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`),
+                            FOREIGN KEY(`sharedExpenseId`) REFERENCES `shared_expenses`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(`memberId`) REFERENCES `family_members`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS `index_shared_expense_recorders_sharedExpenseId_memberId` " +
+                            "ON `shared_expense_recorders` (`sharedExpenseId`, `memberId`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_shared_expense_recorders_memberId` " +
+                            "ON `shared_expense_recorders` (`memberId`)",
+                    )
                 }
             }
 

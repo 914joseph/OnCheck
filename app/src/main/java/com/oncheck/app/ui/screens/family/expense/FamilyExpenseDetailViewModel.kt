@@ -4,8 +4,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.CycleStatus
+import com.oncheck.app.domain.model.FamilyActor
+import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.FamilyRules
 import com.oncheck.app.domain.model.MemberStatus
+import com.oncheck.app.domain.model.RecordingPermission
+import com.oncheck.app.domain.model.Recurrence
+import com.oncheck.app.domain.model.RecurrenceStatus
 import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.model.ShareStatus
@@ -60,6 +65,29 @@ data class FamilyExpenseDetailContent(
     val canDelete: Boolean,
     val deleted: Boolean,
     val deleteError: String?,
+    val recurrence: Recurrence = Recurrence.ONCE,
+    val recurrenceStatus: RecurrenceStatus = RecurrenceStatus.ACTIVE,
+    val dueDay: Int? = null,
+    val history: List<CycleHistoryRow> = emptyList(),
+    val canManageRecurrence: Boolean = false,
+    val permission: RecordingPermission = RecordingPermission.ALL_MEMBERS,
+    val canEditPermission: Boolean = false,
+    val recorders: List<RecorderChoice> = emptyList(),
+    val generationError: String? = null,
+    val recordingBlocked: Boolean = false,
+    val actionError: String? = null,
+)
+
+data class CycleHistoryRow(
+    val label: String,
+    val status: CycleStatus,
+)
+
+data class RecorderChoice(
+    val memberId: String,
+    val isCurrentUser: Boolean,
+    val role: FamilyRole,
+    val selected: Boolean,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,6 +104,8 @@ class FamilyExpenseDetailViewModel
         private val expenseId: String = requireNotNull(savedStateHandle["expenseId"])
         private val deleted = MutableStateFlow(false)
         private val deleteError = MutableStateFlow<String?>(null)
+        private val generationError = MutableStateFlow<String?>(null)
+        private val actionError = MutableStateFlow<String?>(null)
         private var actorUserId: String = ""
         private var familyId: String = ""
 
@@ -91,6 +121,41 @@ class FamilyExpenseDetailViewModel
                 }.catch { exception ->
                     emit(UiState.Error(exception.message ?: LOAD_ERROR))
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
+
+        fun pauseRecurrence() = changeRecurrence(RecurrenceStatus.PAUSED)
+
+        fun resumeRecurrence() = changeRecurrence(RecurrenceStatus.ACTIVE)
+
+        fun endRecurrence() = changeRecurrence(RecurrenceStatus.ENDED)
+
+        fun updatePermission(
+            permission: RecordingPermission,
+            memberIds: Set<String>,
+        ) {
+            viewModelScope.launch {
+                actionError.value = null
+                try {
+                    expenses.updateRecordingPermission(expenseId, actorUserId, permission, memberIds)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    actionError.value = exception.message ?: ACTION_ERROR
+                }
+            }
+        }
+
+        fun retryGeneration() {
+            viewModelScope.launch {
+                generationError.value = null
+                try {
+                    generationError.value = expenses.ensureUpcomingCycle(expenseId).errorMessage
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    generationError.value = exception.message ?: GENERATION_ERROR
+                }
+            }
+        }
 
         fun deleteExpense() {
             if (deleted.value) return
@@ -128,23 +193,33 @@ class FamilyExpenseDetailViewModel
                             flowOf<UiState<FamilyExpenseDetailContent>>(UiState.Error(NOT_FOUND))
                         } else {
                             expenses.observeCycles(expense.id).flatMapLatest { cycles ->
-                                val cycle =
-                                    cycles.maxWithOrNull(
-                                        compareBy({ it.competenceYear }, { it.competenceMonth }),
-                                    )
+                                val cycle = focusCycle(cycles)
                                 if (cycle == null) {
                                     flowOf<UiState<FamilyExpenseDetailContent>>(UiState.Error(NOT_FOUND))
                                 } else {
                                     combine(
-                                        expenses.observeShares(cycle.id),
-                                        expenses.observePayments(cycle.id),
-                                        deleted,
-                                        deleteError,
-                                    ) { shares, payments, gone, error ->
-                                        DetailSnapshot(shares, payments, gone, error)
+                                        combine(
+                                            expenses.observeShares(cycle.id),
+                                            expenses.observePayments(cycle.id),
+                                            expenses.observeRecorders(expense.id),
+                                        ) { shares, payments, recorderRows ->
+                                            Triple(shares, payments, recorderRows)
+                                        },
+                                        combine(
+                                            deleted,
+                                            deleteError,
+                                            generationError,
+                                            actionError,
+                                        ) { gone, error, generation, action ->
+                                            DetailFlags(gone, error, generation, action)
+                                        },
+                                    ) { rows, flags ->
+                                        DetailSnapshot(rows.first, rows.second, rows.third, flags)
                                     }.transformLatest { snapshot ->
                                         try {
                                             expenses.refreshCycleStatuses()
+                                            generationError.value =
+                                                expenses.ensureUpcomingCycle(expense.id).errorMessage
                                             expenses.refreshEachPaysOwnDeadlines(expenseId = expense.id)
                                         } catch (exception: CancellationException) {
                                             throw exception
@@ -192,6 +267,19 @@ class FamilyExpenseDetailViewModel
                                             }
                                         }
                                         val eachPays = expense.registrationMode == RegistrationMode.EACH_PAYS_OWN
+                                        val allowed = snapshot.recorders.map { it.memberId }.toSet()
+                                        val creatorMemberId =
+                                            members.find { it.userId == expense.createdBy }?.id.orEmpty()
+                                        val canRecord =
+                                            FamilyRules.canRecordPayment(
+                                                recurrence = expense.recurrence,
+                                                mode = expense.registrationMode,
+                                                permission = expense.recordingPermission,
+                                                actor = FamilyActor(actor.id, actor.role, actor.status),
+                                                payerMemberId = actor.id,
+                                                expenseCreatorMemberId = creatorMemberId,
+                                                allowedMemberIds = allowed,
+                                            )
                                         val actorShare = snapshot.shares.find { it.memberId == actor.id }
                                         val paidCount = snapshot.shares.count { it.status == ShareStatus.PAID }
                                         emit(
@@ -235,18 +323,60 @@ class FamilyExpenseDetailViewModel
                                                     receivableCents = receivable,
                                                     needsSplit = snapshot.shares.isEmpty(),
                                                     canPay =
-                                                        if (eachPays) {
-                                                            actorShare?.status == ShareStatus.PENDING
-                                                        } else {
-                                                            snapshot.shares.isNotEmpty() && payment == null
-                                                        },
+                                                        canRecord &&
+                                                            if (eachPays) {
+                                                                actorShare?.status == ShareStatus.PENDING
+                                                            } else {
+                                                                snapshot.shares.isNotEmpty() && payment == null
+                                                            },
                                                     canDelete =
                                                         FamilyRules.canDeleteSharedExpense(
                                                             actor.role,
                                                             expense.createdBy == userId,
                                                         ),
-                                                    deleted = snapshot.gone,
-                                                    deleteError = snapshot.error,
+                                                    deleted = snapshot.flags.gone,
+                                                    deleteError = snapshot.flags.error,
+                                                    recurrence = expense.recurrence,
+                                                    recurrenceStatus = expense.recurrenceStatus,
+                                                    dueDay = expense.dueDay,
+                                                    history =
+                                                        cycles.map { item ->
+                                                            CycleHistoryRow(
+                                                                label =
+                                                                    "%02d/%04d".format(
+                                                                        item.competenceMonth,
+                                                                        item.competenceYear,
+                                                                    ),
+                                                                status = item.status,
+                                                            )
+                                                        },
+                                                    canManageRecurrence =
+                                                        expense.recurrence == Recurrence.MONTHLY &&
+                                                            expense.createdBy == userId &&
+                                                            expense.recurrenceStatus != RecurrenceStatus.ENDED,
+                                                    permission = expense.recordingPermission,
+                                                    canEditPermission =
+                                                        expense.recurrence == Recurrence.MONTHLY &&
+                                                            !eachPays &&
+                                                            FamilyRules.canEditRecordingPermission(
+                                                                FamilyActor(actor.id, actor.role, actor.status),
+                                                                creatorMemberId,
+                                                            ),
+                                                    recorders =
+                                                        active.map { member ->
+                                                            RecorderChoice(
+                                                                memberId = member.id,
+                                                                isCurrentUser = member.userId == userId,
+                                                                role = member.role,
+                                                                selected = member.id in allowed,
+                                                            )
+                                                        },
+                                                    generationError = snapshot.flags.generation,
+                                                    recordingBlocked =
+                                                        expense.recurrence == Recurrence.MONTHLY &&
+                                                            !eachPays &&
+                                                            !canRecord,
+                                                    actionError = snapshot.flags.action,
                                                 ),
                                             ),
                                         )
@@ -282,11 +412,39 @@ class FamilyExpenseDetailViewModel
                 deleteError = null,
             )
 
+        private fun changeRecurrence(status: RecurrenceStatus) {
+            viewModelScope.launch {
+                actionError.value = null
+                try {
+                    expenses.updateRecurrenceStatus(expenseId, actorUserId, status)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    actionError.value = exception.message ?: ACTION_ERROR
+                }
+            }
+        }
+
+        private fun focusCycle(
+            cycles: List<com.oncheck.app.domain.model.SharedExpenseCycle>,
+        ): com.oncheck.app.domain.model.SharedExpenseCycle? {
+            val open = cycles.filter { it.status != CycleStatus.PAID }
+            val pool = open.ifEmpty { cycles }
+            return pool.minWithOrNull(compareBy({ it.competenceYear }, { it.competenceMonth }))
+        }
+
+        private data class DetailFlags(
+            val gone: Boolean,
+            val error: String?,
+            val generation: String?,
+            val action: String?,
+        )
+
         private data class DetailSnapshot(
             val shares: List<com.oncheck.app.domain.model.Share>,
             val payments: List<com.oncheck.app.domain.model.Payment>,
-            val gone: Boolean,
-            val error: String?,
+            val recorders: List<com.oncheck.app.domain.model.SharedExpenseRecorder>,
+            val flags: DetailFlags,
         )
 
         private companion object {
@@ -294,5 +452,7 @@ class FamilyExpenseDetailViewModel
             const val NOT_FOUND = "Despesa não encontrada."
             const val LOAD_ERROR = "Não foi possível carregar a despesa."
             const val DELETE_ERROR = "Não foi possível excluir a despesa."
+            const val ACTION_ERROR = "Não foi possível atualizar a recorrência."
+            const val GENERATION_ERROR = "Não foi possível gerar o próximo ciclo."
         }
     }

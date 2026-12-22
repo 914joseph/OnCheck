@@ -4,6 +4,8 @@ import java.util.UUID
 
 enum class Recurrence { ONCE, MONTHLY }
 
+enum class RecurrenceStatus { ACTIVE, PAUSED, ENDED }
+
 enum class RegistrationMode { ONE_PAYS_FOR_ALL, EACH_PAYS_OWN }
 
 enum class RecordingPermission { CREATOR_ONLY, ALL_MEMBERS, SPECIFIC_MEMBERS }
@@ -25,6 +27,13 @@ data class SharedExpense(
     val recordingPermission: RecordingPermission = RecordingPermission.ALL_MEMBERS,
     val splitMethod: SplitMethod = SplitMethod.EQUAL,
     val createdBy: String,
+    val recurrenceStatus: RecurrenceStatus = RecurrenceStatus.ACTIVE,
+)
+
+data class SharedExpenseRecorder(
+    val id: String = UUID.randomUUID().toString(),
+    val sharedExpenseId: String,
+    val memberId: String,
 )
 
 data class SharedExpenseCycle(

@@ -353,6 +353,39 @@ class MigrationTest {
     }
 
     @Test
+    fun `migrate 11 para 12 preserva a despesa e marca a recorrencia como ativa`() {
+        helper.createDatabase(11).use { connection ->
+            connection
+                .prepare("INSERT INTO families (id, name, creatorId) VALUES ('$FAMILY_ID', 'Casa', 'user-1')")
+                .use { it.step() }
+            connection
+                .prepare(
+                    """
+                    INSERT INTO shared_expenses (
+                        id, familyId, title, amountCents, recurrence, registrationMode,
+                        recordingPermission, splitMethod, createdBy
+                    ) VALUES (
+                        'expense-1', '$FAMILY_ID', 'Aluguel', 1000, 'ONCE',
+                        'ONE_PAYS_FOR_ALL', 'ALL_MEMBERS', 'EQUAL', 'user-1'
+                    )
+                    """.trimIndent(),
+                ).use { it.step() }
+        }
+
+        val connection = helper.runMigrationsAndValidate(12, listOf(AppDatabase.MIGRATION_11_12))
+
+        connection.prepare("SELECT title, recurrenceStatus FROM shared_expenses").use { statement ->
+            assertTrue(statement.step())
+            assertEquals("Aluguel", statement.getText(0))
+            assertEquals("ACTIVE", statement.getText(1))
+        }
+        connection.prepare("SELECT COUNT(*) FROM shared_expense_recorders").use { statement ->
+            assertTrue(statement.step())
+            assertEquals(0, statement.getInt(0))
+        }
+    }
+
+    @Test
     fun `banco novo na versao 2 ja tem as categorias padrao`() {
         val database =
             Room

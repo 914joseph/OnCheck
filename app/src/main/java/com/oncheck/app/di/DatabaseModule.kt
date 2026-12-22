@@ -20,6 +20,7 @@ import com.oncheck.app.data.local.ReminderPreferencesStore
 import com.oncheck.app.data.local.ShareDao
 import com.oncheck.app.data.local.SharedExpenseCycleDao
 import com.oncheck.app.data.local.SharedExpenseDao
+import com.oncheck.app.data.local.SharedExpenseRecorderDao
 import com.oncheck.app.data.notification.AndroidNotificationPermission
 import com.oncheck.app.data.notification.AndroidSystemNotifier
 import com.oncheck.app.data.notification.WorkManagerDeadlineReminderScheduler
@@ -172,6 +173,7 @@ object DatabaseModule {
                 AppDatabase.MIGRATION_8_9,
                 AppDatabase.MIGRATION_9_10,
                 AppDatabase.MIGRATION_10_11,
+                AppDatabase.MIGRATION_11_12,
             ).addCallback(AppDatabase.CALLBACK)
             .build()
 
@@ -207,4 +209,8 @@ object DatabaseModule {
 
     @Provides
     fun providePaymentDao(database: AppDatabase): PaymentDao = database.paymentDao()
+
+    @Provides
+    fun provideSharedExpenseRecorderDao(database: AppDatabase): SharedExpenseRecorderDao =
+        database.sharedExpenseRecorderDao()
 }

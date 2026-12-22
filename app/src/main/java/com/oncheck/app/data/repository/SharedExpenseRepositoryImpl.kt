@@ -12,6 +12,8 @@ import com.oncheck.app.data.local.SharedExpenseCycleDao
 import com.oncheck.app.data.local.SharedExpenseCycleEntity
 import com.oncheck.app.data.local.SharedExpenseDao
 import com.oncheck.app.data.local.SharedExpenseEntity
+import com.oncheck.app.data.local.SharedExpenseRecorderDao
+import com.oncheck.app.data.local.SharedExpenseRecorderEntity
 import com.oncheck.app.data.local.SyncStatus
 import com.oncheck.app.domain.model.CycleRules
 import com.oncheck.app.domain.model.CycleStatus
@@ -20,13 +22,19 @@ import com.oncheck.app.domain.model.FamilyActor
 import com.oncheck.app.domain.model.FamilyRules
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.Payment
+import com.oncheck.app.domain.model.RecordingPermission
+import com.oncheck.app.domain.model.Recurrence
+import com.oncheck.app.domain.model.RecurrenceRules
+import com.oncheck.app.domain.model.RecurrenceStatus
 import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.ReminderPolicy
 import com.oncheck.app.domain.model.Share
 import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
+import com.oncheck.app.domain.model.SharedExpenseRecorder
 import com.oncheck.app.domain.model.SystemNotificationChannel
+import com.oncheck.app.domain.repository.CycleGenerationReport
 import com.oncheck.app.domain.repository.DeadlineReminderScheduler
 import com.oncheck.app.domain.repository.NoDeadlineReminderScheduler
 import com.oncheck.app.domain.repository.NotificationRepository
@@ -36,6 +44,7 @@ import com.oncheck.app.domain.repository.SharedExpenseRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 import javax.inject.Inject
 
 class SharedExpenseRepositoryImpl
@@ -48,6 +57,7 @@ class SharedExpenseRepositoryImpl
         private val paymentDao: PaymentDao,
         private val memberDao: FamilyMemberDao,
         private val familyDao: FamilyDao,
+        private val recorderDao: SharedExpenseRecorderDao,
         private val notifications: NotificationRepository,
         private val preferences: ReminderPreferences = PassiveReminderPreferences,
         private val reminders: DeadlineReminderScheduler = NoDeadlineReminderScheduler,
@@ -72,6 +82,7 @@ class SharedExpenseRepositoryImpl
             cycle: SharedExpenseCycle,
             actorUserId: String,
             now: Long,
+            recorderMemberIds: Set<String>,
         ) {
             val stored = expense.validated()
             requireFamily(stored.familyId)
@@ -86,6 +97,7 @@ class SharedExpenseRepositoryImpl
                     storedCycle.competenceMonth,
                 )
             require(duplicate == null || duplicate.id == storedCycle.id) { "Informe a competência." }
+            val recorders = validatedRecorders(stored, recorderMemberIds)
             val status =
                 CycleRules.nextStatus(
                     CycleStatus.OPEN,
@@ -98,6 +110,14 @@ class SharedExpenseRepositoryImpl
                 cycleDao.insert(
                     SharedExpenseCycleEntity.fromDomain(storedCycle.copy(status = status), now),
                 )
+                recorders.forEach { memberId ->
+                    recorderDao.insert(
+                        SharedExpenseRecorderEntity.fromDomain(
+                            SharedExpenseRecorder(sharedExpenseId = stored.id, memberId = memberId),
+                            now,
+                        ),
+                    )
+                }
             }
             rescheduleReminders()
         }
@@ -119,8 +139,9 @@ class SharedExpenseRepositoryImpl
                     recurrence = stored.recurrence,
                     dueDay = stored.dueDay,
                     registrationMode = stored.registrationMode,
-                    recordingPermission = stored.recordingPermission,
+                    recordingPermission = existing.recordingPermission,
                     splitMethod = stored.splitMethod,
+                    recurrenceStatus = existing.recurrenceStatus,
                     updatedAt = now,
                     syncStatus = SyncStatus.PENDING,
                 ),
@@ -327,6 +348,7 @@ class SharedExpenseRepositoryImpl
                     actor = FamilyActor(actor.id, actor.role, actor.status),
                     payerMemberId = payer.id,
                     expenseCreatorMemberId = creator?.id.orEmpty(),
+                    allowedMemberIds = allowedRecorderIds(expense.id),
                 ),
             ) { "Você não pode registrar este pagamento." }
             require(paidAt > 0L) { "Informe a data do pagamento." }
@@ -417,6 +439,7 @@ class SharedExpenseRepositoryImpl
                     actor = FamilyActor(actor.id, actor.role, actor.status),
                     payerMemberId = actor.id,
                     expenseCreatorMemberId = creator?.id.orEmpty(),
+                    allowedMemberIds = allowedRecorderIds(expense.id),
                 ),
             ) { "Você só pode registrar o próprio pagamento." }
             require(paidAt > 0L) { "Informe a data do pagamento." }
@@ -543,6 +566,276 @@ class SharedExpenseRepositoryImpl
             )
         }
 
+        override suspend fun ensureUpcomingCycle(
+            expenseId: String,
+            now: Long,
+        ): CycleGenerationReport {
+            val expense = expenseDao.findById(expenseId)
+            if (expense == null || expense.deletedAt != null) {
+                return CycleGenerationReport(0, "Despesa não encontrada.")
+            }
+            if (!RecurrenceRules.shouldGenerate(expense.recurrence, expense.recurrenceStatus)) {
+                return CycleGenerationReport(0, null)
+            }
+            val dueDay = expense.dueDay
+            if (dueDay == null || dueDay !in 1..31) {
+                return CycleGenerationReport(0, "Informe um dia de vencimento entre 1 e 31.")
+            }
+            return try {
+                val created = insertUpcomingCycle(expense, dueDay, now)
+                if (created) rescheduleReminders()
+                CycleGenerationReport(if (created) 1 else 0, null)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                val today = RecurrenceRules.localDate(now)
+                val (year, month) = RecurrenceRules.upcomingCompetence(today, dueDay)
+                val existing = cycleDao.findByCompetence(expenseId, year, month)
+                if (existing != null && existing.deletedAt == null) {
+                    CycleGenerationReport(0, null)
+                } else {
+                    CycleGenerationReport(0, exception.message ?: GENERATION_ERROR)
+                }
+            }
+        }
+
+        override suspend fun ensureUpcomingCycles(now: Long): CycleGenerationReport {
+            var created = 0
+            var error: String? = null
+            expenseDao.findActiveMonthly().forEach { expense ->
+                val report = ensureUpcomingCycle(expense.id, now)
+                created += report.created
+                if (error == null) error = report.errorMessage
+            }
+            return CycleGenerationReport(created, error)
+        }
+
+        override fun observeRecorders(expenseId: String): Flow<List<SharedExpenseRecorder>> =
+            recorderDao.observeByExpense(expenseId).map { rows -> rows.map(SharedExpenseRecorderEntity::toDomain) }
+
+        override suspend fun updateRecordingPermission(
+            expenseId: String,
+            actorUserId: String,
+            permission: RecordingPermission,
+            memberIds: Set<String>,
+            now: Long,
+        ) {
+            val expense = requireExpense(expenseId)
+            require(
+                expense.recurrence == Recurrence.MONTHLY &&
+                    expense.registrationMode == RegistrationMode.ONE_PAYS_FOR_ALL,
+            ) {
+                "A permissão de registro vale para a despesa mensal em que um paga por todos."
+            }
+            val actor = requireActiveMember(expense.familyId, actorUserId)
+            val creator = memberDao.findByFamilyAndUser(expense.familyId, expense.createdBy)
+            require(
+                FamilyRules.canEditRecordingPermission(
+                    FamilyActor(actor.id, actor.role, actor.status),
+                    creator?.id.orEmpty(),
+                ),
+            ) {
+                "Só o criador altera quem pode registrar."
+            }
+            val recorders =
+                validatedRecorders(
+                    expense.toDomain().copy(recordingPermission = permission),
+                    memberIds,
+                )
+            database.withTransaction {
+                expenseDao.update(
+                    expense.copy(
+                        recordingPermission = permission,
+                        updatedAt = now,
+                        syncStatus = SyncStatus.PENDING,
+                    ),
+                )
+                replaceRecorders(expense.id, recorders, now)
+            }
+        }
+
+        override suspend fun updateRecurrenceStatus(
+            expenseId: String,
+            actorUserId: String,
+            status: RecurrenceStatus,
+            now: Long,
+        ) {
+            val expense = requireExpense(expenseId)
+            require(expense.recurrence == Recurrence.MONTHLY) {
+                "Despesa única não tem recorrência para pausar."
+            }
+            val actor = requireActiveMember(expense.familyId, actorUserId)
+            val creator = memberDao.findByFamilyAndUser(expense.familyId, expense.createdBy)
+            val creatorMemberId = creator?.id.orEmpty()
+            require(actor.id == creatorMemberId && actor.status == MemberStatus.ACTIVE) {
+                "Só o criador altera a recorrência."
+            }
+            require(
+                FamilyRules.canChangeRecurrenceStatus(
+                    actor = FamilyActor(actor.id, actor.role, actor.status),
+                    expenseCreatorMemberId = creatorMemberId,
+                    recurrence = expense.recurrence,
+                    from = expense.recurrenceStatus,
+                    to = status,
+                ),
+            ) {
+                if (expense.recurrenceStatus == RecurrenceStatus.ENDED) {
+                    "Recorrência encerrada não volta."
+                } else {
+                    "Não foi possível alterar a recorrência."
+                }
+            }
+            expenseDao.update(
+                expense.copy(
+                    recurrenceStatus = status,
+                    updatedAt = now,
+                    syncStatus = SyncStatus.PENDING,
+                ),
+            )
+        }
+
+        private suspend fun insertUpcomingCycle(
+            expense: SharedExpenseEntity,
+            dueDay: Int,
+            now: Long,
+        ): Boolean {
+            val today = RecurrenceRules.localDate(now)
+            val (year, month) = RecurrenceRules.upcomingCompetence(today, dueDay)
+            val existing = cycleDao.findByCompetence(expense.id, year, month)
+            if (existing != null && existing.deletedAt == null) return false
+            val dueAt = RecurrenceRules.dueAtMillis(year, month, dueDay)
+            val templates = previousShares(expense.id, year, month)
+            val statuses = List(templates.size) { ShareStatus.PENDING }
+            val status = CycleRules.nextStatus(CycleStatus.OPEN, now, dueAt, statuses)
+            database.withTransaction {
+                val cycleId = existing?.id ?: UUID.randomUUID().toString()
+                if (existing == null) {
+                    cycleDao.insert(
+                        SharedExpenseCycleEntity.fromDomain(
+                            SharedExpenseCycle(
+                                id = cycleId,
+                                sharedExpenseId = expense.id,
+                                competenceYear = year,
+                                competenceMonth = month,
+                                dueAt = dueAt,
+                                status = status,
+                            ),
+                            now,
+                        ),
+                    )
+                } else {
+                    cycleDao.update(
+                        existing.copy(
+                            dueAt = dueAt,
+                            status = status,
+                            deletedAt = null,
+                            updatedAt = now,
+                            syncStatus = SyncStatus.PENDING,
+                        ),
+                    )
+                }
+                val current = shareDao.findByCycle(cycleId).filter { it.deletedAt == null }
+                if (current.isEmpty()) {
+                    templates.forEach { share ->
+                        shareDao.insert(
+                            ShareEntity.fromDomain(
+                                share.copy(
+                                    id = UUID.randomUUID().toString(),
+                                    cycleId = cycleId,
+                                    status = ShareStatus.PENDING,
+                                ),
+                                now,
+                            ),
+                        )
+                    }
+                }
+            }
+            return true
+        }
+
+        private suspend fun previousShares(
+            expenseId: String,
+            year: Int,
+            month: Int,
+        ): List<Share> {
+            val source =
+                cycleDao
+                    .findByExpense(expenseId)
+                    .filter { it.deletedAt == null }
+                    .filter { it.competenceYear != year || it.competenceMonth != month }
+                    .maxWithOrNull(
+                        compareBy<SharedExpenseCycleEntity> { it.competenceYear }
+                            .thenBy { it.competenceMonth },
+                    )
+                    ?: return emptyList()
+            return shareDao
+                .findByCycle(source.id)
+                .filter { it.deletedAt == null }
+                .map(ShareEntity::toDomain)
+        }
+
+        private suspend fun allowedRecorderIds(expenseId: String): Set<String> =
+            recorderDao
+                .findByExpense(expenseId)
+                .filter { it.deletedAt == null }
+                .map { it.memberId }
+                .toSet()
+
+        private suspend fun replaceRecorders(
+            expenseId: String,
+            memberIds: Set<String>,
+            now: Long,
+        ) {
+            val current = recorderDao.findByExpense(expenseId).associateBy { it.memberId }
+            current.values
+                .filter { it.deletedAt == null && it.memberId !in memberIds }
+                .forEach { recorderDao.markDeleted(it.id, now) }
+            memberIds.forEach { memberId ->
+                val existing = current[memberId]
+                if (existing == null) {
+                    recorderDao.insert(
+                        SharedExpenseRecorderEntity.fromDomain(
+                            SharedExpenseRecorder(sharedExpenseId = expenseId, memberId = memberId),
+                            now,
+                        ),
+                    )
+                } else if (existing.deletedAt != null) {
+                    recorderDao.update(
+                        existing.copy(
+                            deletedAt = null,
+                            updatedAt = now,
+                            syncStatus = SyncStatus.PENDING,
+                        ),
+                    )
+                }
+            }
+        }
+
+        private suspend fun validatedRecorders(
+            expense: SharedExpense,
+            memberIds: Set<String>,
+        ): Set<String> {
+            val applies =
+                expense.recurrence == Recurrence.MONTHLY &&
+                    expense.registrationMode == RegistrationMode.ONE_PAYS_FOR_ALL
+            val ids = if (applies) memberIds else emptySet()
+            if (applies) {
+                FamilyRules.validateRecorders(expense.recordingPermission, ids)
+            }
+            ids.forEach { memberId ->
+                val member = memberDao.findById(memberId)
+                require(
+                    member != null &&
+                        member.deletedAt == null &&
+                        member.familyId == expense.familyId &&
+                        member.status == MemberStatus.ACTIVE,
+                ) {
+                    "Membro não encontrado."
+                }
+            }
+            return ids
+        }
+
         private suspend fun requireFamily(id: String) {
             val family = familyDao.findById(id)
             require(family != null && family.deletedAt == null) { "Família não encontrada." }
@@ -588,6 +881,8 @@ class SharedExpenseRepositoryImpl
             ) { "Família não encontrada." }
         }!!
     }
+
+private const val GENERATION_ERROR = "Não foi possível gerar o próximo ciclo."
 
 private fun SharedExpense.validated(): SharedExpense {
     require(createdBy.isNotBlank()) { "Informe o criador da família." }

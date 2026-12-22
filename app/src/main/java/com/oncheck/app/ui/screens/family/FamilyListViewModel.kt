@@ -103,6 +103,7 @@ class FamilyListViewModel
                     if (session !is Session.Authenticated) return@collect
                     try {
                         expenses.refreshCycleStatuses()
+                        expenses.ensureUpcomingCycles()
                     } catch (exception: CancellationException) {
                         throw exception
                     } catch (ignored: Exception) {

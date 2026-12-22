@@ -47,6 +47,8 @@ import com.oncheck.app.domain.model.CycleStatus
 import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.IssuedFamilyInvite
 import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.domain.model.Recurrence
+import com.oncheck.app.domain.model.RecurrenceStatus
 import com.oncheck.app.ui.common.UiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -384,6 +386,17 @@ private fun ExpenseRow(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(expense.title, style = MaterialTheme.typography.titleMedium)
+        if (expense.recurrence == Recurrence.MONTHLY) {
+            Text(
+                when (expense.recurrenceStatus) {
+                    RecurrenceStatus.PAUSED -> stringResource(R.string.family_expense_monthly_paused)
+                    RecurrenceStatus.ENDED -> stringResource(R.string.family_expense_monthly_ended)
+                    RecurrenceStatus.ACTIVE ->
+                        stringResource(R.string.family_expense_monthly_summary, expense.dueDay ?: 0)
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Text(MoneyFormatter.format(expense.amountCents), color = MaterialTheme.colorScheme.onSurfaceVariant)
         expense.status?.let { status ->
             if (status == CycleStatus.OVERDUE) {
