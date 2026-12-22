@@ -1139,6 +1139,8 @@ P2 · G · depende de `feat/familia/prazos-notificacoes`
 #### `feat/compartilhar-nota-link` — Compartilhar nota por link
 P2 · M · depende de `feat/contas/sincronizacao`
 
+**Spec:** `docs/specs/M7/feat-compartilhar-nota-link.md`
+
 - M7.1 — Link com token opaco e validade, criado e revogado só pelo dono.
 - M7.2 — Deep link verificado abrindo uma tela de visualização somente leitura, com a foto.
 - M7.3 — "Importar para minhas despesas" para quem está logado, criando uma cópia.
