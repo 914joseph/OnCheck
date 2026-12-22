@@ -66,6 +66,26 @@ object ReminderPreferencesRoute
 object AppearanceRoute
 
 @Serializable
+object SettingsRoute
+
+@Serializable
+object SettingsDataRoute
+
+@Serializable
+object SettingsAboutRoute
+
+@Serializable
+object SettingsLicensesRoute
+
+@Serializable
+data class SettingsLicenseRoute(
+    val libraryId: String,
+)
+
+@Serializable
+object SettingsPrivacyRoute
+
+@Serializable
 object ScannerRoute
 
 @Serializable
