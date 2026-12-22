@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -75,6 +77,7 @@ fun ExpenseDetailScreen(
     val deleteState by viewModel.deleteState.collectAsStateWithLifecycle()
     val mapError by viewModel.mapError.collectAsStateWithLifecycle()
     val shareDialog by viewModel.shareDialog.collectAsStateWithLifecycle()
+    val shareMenu by viewModel.shareMenu.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     var showRevokeConfirmation by remember { mutableStateOf(false) }
@@ -228,6 +231,28 @@ fun ExpenseDetailScreen(
         ReceiptPhotoDialog(photoPath = receiptPhotoPath, onDismiss = { showPhotoInFullScreen = false })
     }
 
+    val pendingImagePath = shareMenu.pendingImagePath
+    val imageShareError = stringResource(R.string.expense_share_image_error)
+    LaunchedEffect(pendingImagePath) {
+        val path = pendingImagePath ?: return@LaunchedEffect
+        val error = sendShareImage(context, path, imageShareError)
+        if (error == null) {
+            viewModel.consumeImageShare()
+        } else {
+            viewModel.reportImageShareError(error)
+        }
+    }
+
+    if (shareMenu.visible) {
+        ExpenseShareMenuDialog(
+            state = shareMenu,
+            onShareCard = viewModel::shareCard,
+            onSharePhoto = viewModel::sharePhoto,
+            onShareLink = viewModel::openLinkShare,
+            onDismiss = viewModel::dismissShareMenu,
+        )
+    }
+
     if (shareDialog.visible) {
         ExpenseShareDialog(
             state = shareDialog,
@@ -299,6 +324,47 @@ fun ExpenseDetailScreen(
             },
         )
     }
+}
+
+@Composable
+private fun ExpenseShareMenuDialog(
+    state: ExpenseShareMenuState,
+    onShareCard: () -> Unit,
+    onSharePhoto: () -> Unit,
+    onShareLink: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { if (!state.loading) onDismiss() },
+        title = { Text(stringResource(R.string.expense_share_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.loading) {
+                    CircularProgressIndicator()
+                }
+                TextButton(onClick = onShareCard, enabled = !state.loading) {
+                    Text(stringResource(R.string.expense_share_card))
+                }
+                if (state.hasPhoto) {
+                    TextButton(onClick = onSharePhoto, enabled = !state.loading) {
+                        Text(stringResource(R.string.expense_share_photo))
+                    }
+                }
+                TextButton(onClick = onShareLink, enabled = !state.loading) {
+                    Text(stringResource(R.string.expense_share_link))
+                }
+                state.error?.let { message ->
+                    Text(message, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !state.loading) {
+                Text(stringResource(R.string.action_close))
+            }
+        },
+    )
 }
 
 @Composable
@@ -383,6 +449,35 @@ private fun sendShareLink(
         null
     } catch (ignored: ActivityNotFoundException) {
         context.getString(R.string.expense_share_error)
+    }
+}
+
+private fun sendShareImage(
+    context: Context,
+    path: String,
+    errorMessage: String,
+): String? {
+    val file = File(path)
+    return try {
+        val uri: Uri =
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val send =
+            Intent(Intent.ACTION_SEND).apply {
+                type = "image/jpeg"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newUri(context.contentResolver, file.name, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        val chooser =
+            Intent.createChooser(send, context.getString(R.string.expense_share)).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        context.startActivity(chooser)
+        null
+    } catch (ignored: ActivityNotFoundException) {
+        errorMessage
+    } catch (ignored: IllegalArgumentException) {
+        errorMessage
     }
 }
 
