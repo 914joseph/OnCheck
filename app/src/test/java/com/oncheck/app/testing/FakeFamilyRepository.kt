@@ -3,6 +3,7 @@ package com.oncheck.app.testing
 import com.oncheck.app.domain.model.CycleRules
 import com.oncheck.app.domain.model.CycleStatus
 import com.oncheck.app.domain.model.Family
+import com.oncheck.app.domain.model.FamilyActor
 import com.oncheck.app.domain.model.FamilyInvite
 import com.oncheck.app.domain.model.FamilyInviteLinks
 import com.oncheck.app.domain.model.FamilyInviteRules
@@ -17,11 +18,17 @@ import com.oncheck.app.domain.model.InviteStatus
 import com.oncheck.app.domain.model.IssuedFamilyInvite
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.Payment
+import com.oncheck.app.domain.model.RecordingPermission
+import com.oncheck.app.domain.model.Recurrence
+import com.oncheck.app.domain.model.RecurrenceRules
+import com.oncheck.app.domain.model.RecurrenceStatus
 import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.Share
 import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
+import com.oncheck.app.domain.model.SharedExpenseRecorder
+import com.oncheck.app.domain.repository.CycleGenerationReport
 import com.oncheck.app.domain.repository.FamilyInviteRepository
 import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.domain.repository.SharedExpenseRepository
@@ -29,6 +36,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 
 class FakeFamilyRepository : FamilyRepository {
     private val families = MutableStateFlow<List<Family>>(emptyList())
@@ -257,6 +265,7 @@ class FakeSharedExpenseRepository : SharedExpenseRepository {
     private val cycles = MutableStateFlow<List<SharedExpenseCycle>>(emptyList())
     private val shares = MutableStateFlow<List<Share>>(emptyList())
     private val payments = MutableStateFlow<List<Payment>>(emptyList())
+    private val recorders = MutableStateFlow<List<SharedExpenseRecorder>>(emptyList())
 
     override fun observeExpenses(familyId: String): Flow<List<SharedExpense>> =
         expenses.map { rows -> rows.filter { it.familyId == familyId } }
@@ -275,21 +284,39 @@ class FakeSharedExpenseRepository : SharedExpenseRepository {
         cycle: SharedExpenseCycle,
         actorUserId: String,
         now: Long,
+        recorderMemberIds: Set<String>,
     ) {
         require(actorUserId.isNotBlank()) { "Família não encontrada." }
         require(expense.createdBy == actorUserId) { "Informe o criador da família." }
         require(cycle.sharedExpenseId == expense.id) { "Ciclo não encontrado." }
         require(cycle.dueAt > 0L) { "Informe um prazo válido." }
+        val applies =
+            expense.recurrence == Recurrence.MONTHLY &&
+                expense.registrationMode == RegistrationMode.ONE_PAYS_FOR_ALL
+        if (applies) FamilyRules.validateRecorders(expense.recordingPermission, recorderMemberIds)
         saveExpense(expense, now)
         saveCycle(cycle, now)
+        if (applies) {
+            recorders.value =
+                recorders.value.filter { it.sharedExpenseId != expense.id } +
+                recorderMemberIds.map { memberId ->
+                    SharedExpenseRecorder(sharedExpenseId = expense.id, memberId = memberId)
+                }
+        }
     }
 
     override suspend fun updateExpense(
         expense: SharedExpense,
         now: Long,
     ) {
-        require(expenses.value.any { it.id == expense.id }) { "Despesa não encontrada." }
-        val stored = expense.checked()
+        val current =
+            expenses.value.find { it.id == expense.id }
+                ?: throw IllegalArgumentException("Despesa não encontrada.")
+        val stored =
+            expense.checked().copy(
+                recordingPermission = current.recordingPermission,
+                recurrenceStatus = current.recurrenceStatus,
+            )
         expenses.value = expenses.value.map { if (it.id == expense.id) stored else it }
     }
 
@@ -327,6 +354,120 @@ class FakeSharedExpenseRepository : SharedExpenseRepository {
                 val next = CycleRules.nextStatus(cycle.status, now, cycle.dueAt, shareStatuses(cycle.id))
                 if (next == cycle.status) cycle else cycle.copy(status = next)
             }
+    }
+
+    override suspend fun ensureUpcomingCycle(
+        expenseId: String,
+        now: Long,
+    ): CycleGenerationReport {
+        val expense =
+            expenses.value.find { it.id == expenseId }
+                ?: return CycleGenerationReport(0, "Despesa não encontrada.")
+        if (!RecurrenceRules.shouldGenerate(expense.recurrence, expense.recurrenceStatus)) {
+            return CycleGenerationReport(0, null)
+        }
+        val dueDay = expense.dueDay ?: return CycleGenerationReport(0, "Informe um dia de vencimento entre 1 e 31.")
+        val today = RecurrenceRules.localDate(now)
+        val (year, month) = RecurrenceRules.upcomingCompetence(today, dueDay)
+        val exists =
+            cycles.value.any {
+                it.sharedExpenseId == expenseId && it.competenceYear == year && it.competenceMonth == month
+            }
+        if (exists) return CycleGenerationReport(0, null)
+        val cycle =
+            SharedExpenseCycle(
+                sharedExpenseId = expenseId,
+                competenceYear = year,
+                competenceMonth = month,
+                dueAt = RecurrenceRules.dueAtMillis(year, month, dueDay),
+            )
+        val source =
+            cycles.value
+                .filter { it.sharedExpenseId == expenseId }
+                .maxWithOrNull(
+                    compareBy<SharedExpenseCycle> { it.competenceYear }.thenBy { it.competenceMonth },
+                )
+        cycles.value = cycles.value + cycle
+        if (source != null) {
+            val copied =
+                shares.value.filter { it.cycleId == source.id }.map { share ->
+                    share.copy(
+                        id = UUID.randomUUID().toString(),
+                        cycleId = cycle.id,
+                        status = ShareStatus.PENDING,
+                    )
+                }
+            shares.value = shares.value + copied
+        }
+        return CycleGenerationReport(1, null)
+    }
+
+    override suspend fun ensureUpcomingCycles(now: Long): CycleGenerationReport {
+        var created = 0
+        var error: String? = null
+        expenses.value
+            .filter { RecurrenceRules.shouldGenerate(it.recurrence, it.recurrenceStatus) }
+            .forEach { expense ->
+                val report = ensureUpcomingCycle(expense.id, now)
+                created += report.created
+                if (error == null) error = report.errorMessage
+            }
+        return CycleGenerationReport(created, error)
+    }
+
+    override fun observeRecorders(expenseId: String): Flow<List<SharedExpenseRecorder>> =
+        recorders.map { rows -> rows.filter { it.sharedExpenseId == expenseId } }
+
+    override suspend fun updateRecordingPermission(
+        expenseId: String,
+        actorUserId: String,
+        permission: RecordingPermission,
+        memberIds: Set<String>,
+        now: Long,
+    ) {
+        val expense =
+            expenses.value.find { it.id == expenseId } ?: throw IllegalArgumentException("Despesa não encontrada.")
+        require(
+            expense.recurrence == Recurrence.MONTHLY &&
+                expense.registrationMode == RegistrationMode.ONE_PAYS_FOR_ALL,
+        ) {
+            "A permissão de registro vale para a despesa mensal em que um paga por todos."
+        }
+        require(expense.createdBy == actorUserId) { "Só o criador altera quem pode registrar." }
+        FamilyRules.validateRecorders(permission, memberIds)
+        expenses.value =
+            expenses.value.map { if (it.id == expenseId) it.copy(recordingPermission = permission) else it }
+        recorders.value =
+            recorders.value.filter { it.sharedExpenseId != expenseId } +
+            memberIds.map { memberId -> SharedExpenseRecorder(sharedExpenseId = expenseId, memberId = memberId) }
+    }
+
+    override suspend fun updateRecurrenceStatus(
+        expenseId: String,
+        actorUserId: String,
+        status: RecurrenceStatus,
+        now: Long,
+    ) {
+        val expense =
+            expenses.value.find { it.id == expenseId } ?: throw IllegalArgumentException("Despesa não encontrada.")
+        require(expense.recurrence == Recurrence.MONTHLY) { "Despesa única não tem recorrência para pausar." }
+        require(expense.createdBy == actorUserId) { "Só o criador altera a recorrência." }
+        require(
+            FamilyRules.canChangeRecurrenceStatus(
+                actor = FamilyActor(actorUserId, FamilyRole.MEMBER, MemberStatus.ACTIVE),
+                expenseCreatorMemberId = actorUserId,
+                recurrence = expense.recurrence,
+                from = expense.recurrenceStatus,
+                to = status,
+            ),
+        ) {
+            if (expense.recurrenceStatus == RecurrenceStatus.ENDED) {
+                "Recorrência encerrada não volta."
+            } else {
+                "Não foi possível alterar a recorrência."
+            }
+        }
+        expenses.value = expenses.value.map { if (it.id == expenseId) it.copy(recurrenceStatus = status) else it }
     }
 
     override fun observeShares(cycleId: String): Flow<List<Share>> =
@@ -395,6 +536,13 @@ class FakeSharedExpenseRepository : SharedExpenseRepository {
                 ?: throw IllegalArgumentException("Despesa não encontrada.")
         require(expense.registrationMode == RegistrationMode.ONE_PAYS_FOR_ALL) {
             "Esta despesa não é um paga por todos."
+        }
+        if (
+            expense.recurrence == Recurrence.MONTHLY &&
+            expense.recordingPermission == RecordingPermission.CREATOR_ONLY &&
+            actorUserId != expense.createdBy
+        ) {
+            throw IllegalArgumentException("Você não pode registrar este pagamento.")
         }
         require(paidAt > 0L) { "Informe a data do pagamento." }
         require(payments.value.none { it.cycleId == cycleId }) { "Este ciclo já tem um pagamento." }

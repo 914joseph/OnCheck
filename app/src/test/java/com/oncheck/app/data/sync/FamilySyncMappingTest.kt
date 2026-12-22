@@ -261,6 +261,7 @@ class FamilySyncMappingTest {
                 recordingPermission = write.recordingPermission,
                 splitMethod = write.splitMethod,
                 createdBy = write.createdBy,
+                recurrenceStatus = write.recurrenceStatus,
                 createdAt = formatSyncTimestamp(expense.createdAt),
                 updatedAt = formatSyncTimestamp(expense.updatedAt),
                 deletedAt = write.deletedAt,

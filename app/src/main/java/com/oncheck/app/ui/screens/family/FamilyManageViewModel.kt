@@ -12,6 +12,8 @@ import com.oncheck.app.domain.model.FamilyRules
 import com.oncheck.app.domain.model.IssuedFamilyInvite
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.Payment
+import com.oncheck.app.domain.model.Recurrence
+import com.oncheck.app.domain.model.RecurrenceStatus
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.model.Share
 import com.oncheck.app.domain.model.ShareStatus
@@ -58,6 +60,9 @@ data class FamilyExpenseRow(
     val title: String,
     val amountCents: Long,
     val status: CycleStatus?,
+    val recurrence: Recurrence = Recurrence.ONCE,
+    val recurrenceStatus: RecurrenceStatus = RecurrenceStatus.ACTIVE,
+    val dueDay: Int? = null,
 )
 
 data class FamilyManageContent(
@@ -243,6 +248,7 @@ class FamilyManageViewModel
                                 observeBoards().transform { boards ->
                                     try {
                                         expenses.refreshCycleStatuses()
+                                        expenses.ensureUpcomingCycles()
                                         expenses.refreshEachPaysOwnDeadlines(familyId = familyId)
                                     } catch (exception: CancellationException) {
                                         throw exception
@@ -347,6 +353,9 @@ class FamilyManageViewModel
                             title = board.expense.title,
                             amountCents = board.expense.amountCents,
                             status = latest?.status,
+                            recurrence = board.expense.recurrence,
+                            recurrenceStatus = board.expense.recurrenceStatus,
+                            dueDay = board.expense.dueDay,
                         )
                     }
             boards.forEach { board ->
@@ -370,6 +379,7 @@ class FamilyManageViewModel
         }
 
         private fun ExpenseBoard.isActive(): Boolean {
+            if (expense.recurrence == Recurrence.MONTHLY) return true
             val latest = latestCycle()
             return latest == null || latest.status != CycleStatus.PAID
         }

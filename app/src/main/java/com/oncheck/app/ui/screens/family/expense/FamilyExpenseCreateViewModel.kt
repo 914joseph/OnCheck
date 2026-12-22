@@ -4,10 +4,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.Family
+import com.oncheck.app.domain.model.FamilyRole
+import com.oncheck.app.domain.model.FamilyRules
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.model.RecordingPermission
 import com.oncheck.app.domain.model.Recurrence
+import com.oncheck.app.domain.model.RecurrenceRules
 import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.model.SharedExpense
@@ -25,6 +28,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class ExpenseMemberChoice(
+    val id: String,
+    val isCurrentUser: Boolean,
+    val role: FamilyRole,
+)
+
 data class FamilyExpenseCreateState(
     val isLoading: Boolean = true,
     val needsAccount: Boolean = false,
@@ -33,6 +42,11 @@ data class FamilyExpenseCreateState(
     val title: String = "",
     val amount: String = "",
     val mode: RegistrationMode = RegistrationMode.ONE_PAYS_FOR_ALL,
+    val recurrence: Recurrence = Recurrence.ONCE,
+    val dueDay: String = "",
+    val permission: RecordingPermission = RecordingPermission.ALL_MEMBERS,
+    val members: List<ExpenseMemberChoice> = emptyList(),
+    val selectedRecorderIds: Set<String> = emptySet(),
     val date: String = todayIso(),
     val dueDate: String = todayIso(),
     val isSubmitting: Boolean = false,
@@ -87,7 +101,55 @@ class FamilyExpenseCreateViewModel
         }
 
         fun onFamilySelected(familyId: String) {
-            _state.update { it.copy(familyId = familyId, errorMessage = null) }
+            _state.update { it.copy(familyId = familyId, errorMessage = null, selectedRecorderIds = emptySet()) }
+            viewModelScope.launch {
+                val userId = sessionManager.currentUserId() ?: return@launch
+                loadMembers(familyId, userId)
+            }
+        }
+
+        fun onRecurrenceChange(recurrence: Recurrence) {
+            _state.update {
+                it.copy(
+                    recurrence = recurrence,
+                    permission = RecordingPermission.ALL_MEMBERS,
+                    selectedRecorderIds = emptySet(),
+                    errorMessage = null,
+                )
+            }
+        }
+
+        fun onDueDayChange(dueDay: String) {
+            _state.update {
+                it.copy(dueDay = dueDay.filter(Char::isDigit).take(2), errorMessage = null)
+            }
+        }
+
+        fun onPermissionChange(permission: RecordingPermission) {
+            _state.update {
+                it.copy(
+                    permission = permission,
+                    selectedRecorderIds =
+                        if (permission == RecordingPermission.SPECIFIC_MEMBERS) {
+                            it.selectedRecorderIds
+                        } else {
+                            emptySet()
+                        },
+                    errorMessage = null,
+                )
+            }
+        }
+
+        fun onRecorderToggled(memberId: String) {
+            _state.update { current ->
+                val selected =
+                    if (memberId in current.selectedRecorderIds) {
+                        current.selectedRecorderIds - memberId
+                    } else {
+                        current.selectedRecorderIds + memberId
+                    }
+                current.copy(selectedRecorderIds = selected, errorMessage = null)
+            }
         }
 
         fun onTitleChange(title: String) {
@@ -127,28 +189,61 @@ class FamilyExpenseCreateViewModel
                     val amountCents =
                         MoneyFormatter.parseToCents(current.amount)
                             ?: throw IllegalArgumentException(AMOUNT)
-                    val date = current.date.toLocalDateOrNull() ?: throw IllegalArgumentException(DATE)
-                    val due = current.dueDate.toLocalDateOrNull() ?: throw IllegalArgumentException(DUE)
+                    val monthly = current.recurrence == Recurrence.MONTHLY
+                    val dueDay = if (monthly) current.dueDay.toIntOrNull() else null
+                    if (monthly && (dueDay == null || dueDay !in 1..31)) throw IllegalArgumentException(DUE_DAY)
+                    val permission =
+                        if (monthly && current.mode == RegistrationMode.ONE_PAYS_FOR_ALL) {
+                            current.permission
+                        } else {
+                            RecordingPermission.ALL_MEMBERS
+                        }
+                    val recorders =
+                        if (permission == RecordingPermission.SPECIFIC_MEMBERS) {
+                            current.selectedRecorderIds
+                        } else {
+                            emptySet()
+                        }
+                    if (monthly && current.mode == RegistrationMode.ONE_PAYS_FOR_ALL) {
+                        FamilyRules.validateRecorders(permission, recorders)
+                    }
+                    val date = if (monthly) null else current.date.toLocalDateOrNull()
+                    val due = if (monthly) null else current.dueDate.toLocalDateOrNull()
+                    if (!monthly && date == null) throw IllegalArgumentException(DATE)
+                    if (!monthly && due == null) throw IllegalArgumentException(DUE)
+                    val today = RecurrenceRules.localDate(System.currentTimeMillis())
+                    val competence =
+                        if (monthly) {
+                            RecurrenceRules.upcomingCompetence(today, dueDay!!)
+                        } else {
+                            date!!.year to date.monthValue
+                        }
+                    val dueAt =
+                        if (monthly) {
+                            RecurrenceRules.dueAtMillis(competence.first, competence.second, dueDay!!)
+                        } else {
+                            due!!.endOfDayMillis()
+                        }
                     val expense =
                         SharedExpense(
                             familyId = familyId,
                             title = current.title,
                             amountCents = amountCents,
-                            recurrence = Recurrence.ONCE,
-                            dueDay = null,
+                            recurrence = current.recurrence,
+                            dueDay = dueDay,
                             registrationMode = current.mode,
-                            recordingPermission = RecordingPermission.ALL_MEMBERS,
+                            recordingPermission = permission,
                             splitMethod = SplitMethod.EQUAL,
                             createdBy = userId,
                         )
                     val cycle =
                         SharedExpenseCycle(
                             sharedExpenseId = expense.id,
-                            competenceYear = date.year,
-                            competenceMonth = date.monthValue,
-                            dueAt = due.endOfDayMillis(),
+                            competenceYear = competence.first,
+                            competenceMonth = competence.second,
+                            dueAt = dueAt,
                         )
-                    expenses.saveExpenseWithCycle(expense, cycle, userId)
+                    expenses.saveExpenseWithCycle(expense, cycle, userId, recorderMemberIds = recorders)
                     _state.update { it.copy(isSubmitting = false, completedExpenseId = expense.id) }
                 } catch (exception: CancellationException) {
                     throw exception
@@ -166,11 +261,11 @@ class FamilyExpenseCreateViewModel
         private suspend fun loadFamilies(userId: String) {
             try {
                 val list = families.observeFamilies(userId).first()
+                val selected =
+                    _state.value.familyId.ifBlank {
+                        if (list.size == 1) list.single().id else ""
+                    }
                 _state.update { current ->
-                    val selected =
-                        current.familyId.ifBlank {
-                            if (list.size == 1) list.single().id else ""
-                        }
                     current.copy(
                         isLoading = false,
                         needsAccount = false,
@@ -178,6 +273,7 @@ class FamilyExpenseCreateViewModel
                         familyId = selected,
                     )
                 }
+                if (selected.isNotBlank()) loadMembers(selected, userId)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
@@ -187,6 +283,25 @@ class FamilyExpenseCreateViewModel
             }
         }
 
+        private suspend fun loadMembers(
+            familyId: String,
+            userId: String,
+        ) {
+            val members =
+                families
+                    .observeMembers(familyId)
+                    .first()
+                    .filter { it.status == MemberStatus.ACTIVE }
+                    .map { member ->
+                        ExpenseMemberChoice(
+                            id = member.id,
+                            isCurrentUser = member.userId == userId,
+                            role = member.role,
+                        )
+                    }
+            _state.update { it.copy(members = members) }
+        }
+
         private companion object {
             const val ACCOUNT = "Entre na sua conta para dividir com a família."
             const val NEED_FAMILY = "Crie uma família antes de dividir."
@@ -194,6 +309,7 @@ class FamilyExpenseCreateViewModel
             const val AMOUNT = "Informe o valor da despesa."
             const val DATE = "Informe a data da despesa."
             const val DUE = "Informe um prazo válido."
+            const val DUE_DAY = "Informe um dia de vencimento entre 1 e 31."
             const val SAVE_ERROR = "Não foi possível salvar a despesa."
             const val LOAD_ERROR = "Não foi possível carregar a família."
         }

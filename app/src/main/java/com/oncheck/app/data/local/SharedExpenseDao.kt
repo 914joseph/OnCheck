@@ -31,6 +31,16 @@ interface SharedExpenseDao {
     )
     suspend fun findByFamily(familyId: String): List<SharedExpenseEntity>
 
+    @Query(
+        """
+        SELECT * FROM shared_expenses
+        WHERE recurrence = 'MONTHLY'
+          AND recurrenceStatus = 'ACTIVE'
+          AND deletedAt IS NULL
+        """,
+    )
+    suspend fun findActiveMonthly(): List<SharedExpenseEntity>
+
     @Insert
     suspend fun insert(expense: SharedExpenseEntity)
 

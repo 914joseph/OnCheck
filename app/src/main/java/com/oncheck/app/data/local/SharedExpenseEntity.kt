@@ -7,6 +7,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.oncheck.app.domain.model.RecordingPermission
 import com.oncheck.app.domain.model.Recurrence
+import com.oncheck.app.domain.model.RecurrenceStatus
 import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SplitMethod
@@ -38,6 +39,7 @@ data class SharedExpenseEntity(
     @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0L,
     val deletedAt: Long? = null,
     @ColumnInfo(defaultValue = "LOCAL") val syncStatus: SyncStatus = SyncStatus.LOCAL,
+    @ColumnInfo(defaultValue = "ACTIVE") val recurrenceStatus: RecurrenceStatus = RecurrenceStatus.ACTIVE,
 ) {
     fun toDomain() =
         SharedExpense(
@@ -51,6 +53,7 @@ data class SharedExpenseEntity(
             recordingPermission = recordingPermission,
             splitMethod = splitMethod,
             createdBy = createdBy,
+            recurrenceStatus = recurrenceStatus,
         )
 
     companion object {
@@ -69,6 +72,7 @@ data class SharedExpenseEntity(
             splitMethod = expense.splitMethod,
             createdBy = expense.createdBy,
             createdAt = now,
+            recurrenceStatus = expense.recurrenceStatus,
             updatedAt = now,
             syncStatus = SyncStatus.PENDING,
         )

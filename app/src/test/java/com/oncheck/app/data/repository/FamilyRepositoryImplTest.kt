@@ -67,6 +67,7 @@ class FamilyRepositoryImplTest {
                 database.paymentDao(),
                 database.familyMemberDao(),
                 database.familyDao(),
+                database.sharedExpenseRecorderDao(),
                 NotificationRepositoryImpl(database.notificationDao(), FakeSessionManager()),
             )
     }

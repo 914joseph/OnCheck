@@ -54,6 +54,7 @@ class SharedExpenseEachPaysOwnTest {
                 database.paymentDao(),
                 database.familyMemberDao(),
                 database.familyDao(),
+                database.sharedExpenseRecorderDao(),
                 notifications,
             )
     }

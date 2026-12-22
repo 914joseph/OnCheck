@@ -118,6 +118,70 @@ class FamilyRulesTest {
     }
 
     @Test
+    fun `specific recorders need at least one member and the other modes need none`() {
+        FamilyRules.validateRecorders(RecordingPermission.SPECIFIC_MEMBERS, setOf("member"))
+        FamilyRules.validateRecorders(RecordingPermission.ALL_MEMBERS, emptySet())
+        assertMessage("Escolha ao menos um membro.") {
+            FamilyRules.validateRecorders(RecordingPermission.SPECIFIC_MEMBERS, emptySet())
+        }
+        assertMessage("Essa permissão não usa uma lista de membros.") {
+            FamilyRules.validateRecorders(RecordingPermission.CREATOR_ONLY, setOf("member"))
+        }
+        assertMessage("Membro repetido na permissão.") {
+            FamilyRules.validateRecorders(RecordingPermission.SPECIFIC_MEMBERS, listOf("member", "member"))
+        }
+    }
+
+    @Test
+    fun `only the creator pauses resumes or ends a monthly expense`() {
+        assertTrue(
+            FamilyRules.canChangeRecurrenceStatus(
+                creator,
+                "creator",
+                Recurrence.MONTHLY,
+                RecurrenceStatus.ACTIVE,
+                RecurrenceStatus.PAUSED,
+            ),
+        )
+        assertTrue(
+            FamilyRules.canChangeRecurrenceStatus(
+                creator,
+                "creator",
+                Recurrence.MONTHLY,
+                RecurrenceStatus.PAUSED,
+                RecurrenceStatus.ACTIVE,
+            ),
+        )
+        assertFalse(
+            FamilyRules.canChangeRecurrenceStatus(
+                creator,
+                "creator",
+                Recurrence.MONTHLY,
+                RecurrenceStatus.ENDED,
+                RecurrenceStatus.ACTIVE,
+            ),
+        )
+        assertFalse(
+            FamilyRules.canChangeRecurrenceStatus(
+                admin,
+                "creator",
+                Recurrence.MONTHLY,
+                RecurrenceStatus.ACTIVE,
+                RecurrenceStatus.PAUSED,
+            ),
+        )
+        assertFalse(
+            FamilyRules.canChangeRecurrenceStatus(
+                creator,
+                "creator",
+                Recurrence.ONCE,
+                RecurrenceStatus.ACTIVE,
+                RecurrenceStatus.PAUSED,
+            ),
+        )
+    }
+
+    @Test
     fun `only the active creator changes the recording permission`() {
         assertTrue(FamilyRules.canEditRecordingPermission(creator, expenseCreatorMemberId = "creator"))
         assertFalse(FamilyRules.canEditRecordingPermission(admin, expenseCreatorMemberId = "creator"))

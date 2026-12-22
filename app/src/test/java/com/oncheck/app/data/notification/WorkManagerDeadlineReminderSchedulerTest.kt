@@ -134,6 +134,7 @@ class WorkManagerDeadlineReminderSchedulerTest {
                 database.paymentDao(),
                 database.familyMemberDao(),
                 database.familyDao(),
+                database.sharedExpenseRecorderDao(),
                 notifications,
             )
         val family = families.createFamily("Casa", "user-1")

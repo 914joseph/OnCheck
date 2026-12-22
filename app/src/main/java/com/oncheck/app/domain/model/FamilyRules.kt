@@ -89,6 +89,35 @@ object FamilyRules {
         expenseCreatorMemberId: String,
     ): Boolean = actor.status == MemberStatus.ACTIVE && actor.memberId == expenseCreatorMemberId
 
+    fun validateRecorders(
+        permission: RecordingPermission,
+        memberIds: Collection<String>,
+    ) {
+        require(memberIds.distinct().size == memberIds.size) { "Membro repetido na permissão." }
+        when (permission) {
+            RecordingPermission.SPECIFIC_MEMBERS ->
+                require(memberIds.isNotEmpty()) { "Escolha ao menos um membro." }
+            RecordingPermission.CREATOR_ONLY, RecordingPermission.ALL_MEMBERS ->
+                require(memberIds.isEmpty()) { "Essa permissão não usa uma lista de membros." }
+        }
+    }
+
+    fun canChangeRecurrenceStatus(
+        actor: FamilyActor,
+        expenseCreatorMemberId: String,
+        recurrence: Recurrence,
+        from: RecurrenceStatus,
+        to: RecurrenceStatus,
+    ): Boolean {
+        if (recurrence != Recurrence.MONTHLY) return false
+        if (actor.status != MemberStatus.ACTIVE || actor.memberId != expenseCreatorMemberId) return false
+        return when (from) {
+            RecurrenceStatus.ACTIVE -> to == RecurrenceStatus.PAUSED || to == RecurrenceStatus.ENDED
+            RecurrenceStatus.PAUSED -> to == RecurrenceStatus.ACTIVE || to == RecurrenceStatus.ENDED
+            RecurrenceStatus.ENDED -> false
+        }
+    }
+
     fun canRecordPayment(
         recurrence: Recurrence,
         mode: RegistrationMode,

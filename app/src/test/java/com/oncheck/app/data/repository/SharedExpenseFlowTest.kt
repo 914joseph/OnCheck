@@ -287,6 +287,7 @@ class SharedExpenseFlowTest {
             database.paymentDao(),
             database.familyMemberDao(),
             database.familyDao(),
+            database.sharedExpenseRecorderDao(),
             notificationRepository,
         )
 
