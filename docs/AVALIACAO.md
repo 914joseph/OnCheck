@@ -419,16 +419,23 @@ AV-39 passou no emulador API 37, em build de debug deste branch, com duas contas
 | AV-45 | Troque o tema entre Sistema, Claro e Escuro e feche o app. | A escolha persiste e nenhuma tela fica ilegível. | ⏳ |
 | AV-46 | Abra Configurações > Sobre. | A versão do app, as licenças de código aberto e a política de privacidade aparecem. | ⏳ |
 
-AV-43, AV-120 e AV-121 foram conferidos em parte no emulador API 37, em build de debug deste
-branch, com a conta já logada. **Compartilhar** abriu o diálogo; **Criar link** mostrou o HTTPS
+AV-43, AV-120 e AV-121 foram conferidos no emulador API 37, em build de debug deste
+branch. **Compartilhar** abriu o diálogo; **Criar link** mostrou o HTTPS
 sem o id da despesa e "Válido até 29/12/2026." **Copiar** e a folha do sistema levaram o mesmo
 endereço. Com o app fechado, `oncheck://nota?token=` abriu a visualização somente leitura, com
 valor, data e categoria, sem editar nem excluir. **Importar para minhas despesas** criou outra
 nota com id novo; a original permaneceu; girar a tela não duplicou. Token vazio ou inventado
 mostrou "Este link não é válido." **Revogar** pediu confirmação; o mesmo link depois mostrou
-"Este link foi revogado." A nota de teste não tinha foto. Sem conta, a segunda conta, a página
-HTTPS publicada e o APK de release ficaram pendentes. O App Link verificado também fica pendente:
-o GitHub Pages de projeto não publica `assetlinks.json` na raiz do host.
+"Este link foi revogado." Sem conta, o detalhe mostrou "Entre para compartilhar esta nota." e a
+visualização mostrou a foto, "Entre para importar esta nota." e **Entrar**, sem importar. A
+segunda conta importou o link de outra pessoa: a cópia ficou com outro id e outro dono; a
+original permaneceu. A nota com recibo mostrou a foto na visualização, inclusive sem sessão,
+depois da migration `20261222120000_shared_receipts_anon_read.sql`. A página
+`https://914joseph.github.io/OnCheck/n/?t=` respondeu 200 enquanto o Pages apontava para este
+branch e abriu o OnCheck. O mesmo token, com `expires_at` no passado, mostrou "Este link
+expirou." O App Link verificado continua pendente: o intent-filter HTTPS não leva `autoVerify`,
+`https://914joseph.github.io/.well-known/assetlinks.json` responde 404 e o domínio do pacote
+ficou sem verificação. O APK de release também fica pendente.
 
 ### 5.10 Qualidade e casos de borda
 
