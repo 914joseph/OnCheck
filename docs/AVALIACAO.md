@@ -416,7 +416,8 @@ AV-39 passou no emulador API 37, em build de debug deste branch, com duas contas
 | AV-120 | Sem conta, abra o detalhe de uma nota e toque em **Compartilhar**. Depois abra um token inventado e um link revogado. | O visitante lê "Entre para compartilhar esta nota." Token inventado diz "Este link não é válido." Link revogado diz "Este link foi revogado." | ⏳ |
 | AV-121 | Com conta, abra o link de outra nota e toque em **Importar para minhas despesas**. Gire a tela. Sem conta, abra o mesmo link. | A cópia aparece nas despesas com outro id; a original permanece. Girar não duplica. Sem conta, a tela pede **Entrar** e não importa. | ⏳ |
 | AV-44 | No detalhe, toque em **Compartilhar**. Envie o cartão e, se houver, a foto. Cancele a folha. | O seletor do sistema abre com a imagem. O cartão mostra estabelecimento, valor, data e categoria. Sem foto, a opção da foto não aparece. Cancelar não mostra erro. | ⏳ |
-| AV-45 | Troque o tema entre Sistema, Claro e Escuro e feche o app. | A escolha persiste e nenhuma tela fica ilegível. | ⏳ |
+| AV-45 | No Perfil, toque em **Aparência**. Troque o tema entre Sistema, Claro e Escuro, volte à Home e feche o app. | A escolha persiste, vale no app inteiro e nenhuma tela fica ilegível. **Sistema** segue o tema do aparelho. | ✅ |
+| AV-122 | No Android 12 ou mais novo, em Perfil > **Aparência**, ligue **Cor dinâmica**, confira a Home e o Perfil, desligue e feche o app. | A opção aparece; ligar e desligar muda as cores na hora; a escolha persiste; o texto continua legível no claro e no escuro. | ✅ |
 | AV-46 | Abra Configurações > Sobre. | A versão do app, as licenças de código aberto e a política de privacidade aparecem. | ⏳ |
 
 AV-43, AV-120 e AV-121 foram conferidos no emulador API 37, em build de debug deste
@@ -455,6 +456,19 @@ Na despesa manual, o menu ficou só com cartão e link (`32-menu-manual-visitant
 abriu o cartão (`33-folha-cartao-manual-visitante.png`). A conta anterior voltou a entrar; no
 diálogo das despesas deste aparelho, **Agora não** manteve as quatro notas na lista. O APK de
 release fica pendente.
+
+AV-45 e AV-122 passaram no emulador API 37, em build de debug deste branch, com a conta já
+logada. No Perfil, **Aparência** abriu com **Sistema** selecionado e **Cor dinâmica** desligada
+(`capturas/feat-configuracoes-tema/05-aparencia-padrao.png`). **Claro** pintou a tela e a Home
+na hora, com o aparelho ainda em modo escuro (`06-tema-claro.png` e `07-home-claro.png`). Fechar
+e abrir o app manteve o tema claro (`09-reaberto-claro.png`). **Escuro** voltou ao fundo escuro
+(`10-tema-escuro.png`). Com **Sistema**, o app acompanhou o aparelho ao alternar claro e escuro
+(`20-sistema-aparelho-claro.png` e `21-sistema-aparelho-escuro.png`). **Cor dinâmica** apareceu;
+ligada, a Home e o Perfil mudaram de paleta e o texto continuou legível no claro e no escuro
+(`12-home-dinamica-escuro.png`, `13-perfil-dinamica-escuro.png` e `15-home-claro-dinamica.png`).
+Reabrir o app manteve **Claro** e a cor dinâmica ligada (`16-reaberto-dinamica.png`). No fim,
+**Sistema** e a cor dinâmica desligada foram restaurados. O modo visitante não foi aberto nesta
+passagem, para não encerrar a sessão da conta. O APK de release fica pendente.
 
 ### 5.10 Qualidade e casos de borda
 
