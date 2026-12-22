@@ -703,4 +703,16 @@
     <string name="theme_preview_chip_selected">Selecionado</string>
     <string name="theme_preview_chip_available">Disponível</string>
     <string name="theme_preview_error_message">Mensagem de erro de exemplo</string>
+
+    <string name="home_events">Eventos</string>
+    <string name="event_create_title">Novo evento</string>
+    <string name="event_name_label">Nome</string>
+    <string name="event_start_label">Começo</string>
+    <string name="event_end_label">Fim</string>
+    <string name="event_date_missing">Escolher data</string>
+    <string name="event_recurrence_label">Recorrência</string>
+    <string name="event_recurrence_once">Único</string>
+    <string name="event_recurrence_monthly">Mensal</string>
+    <string name="event_recurrence_yearly">Anual</string>
+    <string name="event_save">Salvar</string>
 </resources>

@@ -54,6 +54,9 @@ object ProfileRoute
 object HistoryRoute
 
 @Serializable
+object EventCreateRoute
+
+@Serializable
 object TrashRoute
 
 @Serializable

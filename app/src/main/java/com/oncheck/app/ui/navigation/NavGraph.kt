@@ -47,6 +47,7 @@ import com.oncheck.app.ui.screens.auth.ResetPasswordScreen
 import com.oncheck.app.ui.screens.auth.SignInScreen
 import com.oncheck.app.ui.screens.auth.SignUpScreen
 import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
+import com.oncheck.app.ui.screens.eventos.EventCreateScreen
 import com.oncheck.app.ui.screens.family.FamilyFormScreen
 import com.oncheck.app.ui.screens.family.FamilyInvitePromptHost
 import com.oncheck.app.ui.screens.family.FamilyInviteViewModel
@@ -185,6 +186,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
             MainScreen(
                 onScan = { navController.navigate(ScannerRoute) },
                 onAddManually = { navController.navigate(ReviewRoute) },
+                onEvents = { navController.navigate(EventCreateRoute) },
                 onHistory = { navController.navigate(HistoryRoute) },
                 onTrash = { navController.navigate(TrashRoute) },
                 onNotifications = { navController.navigate(NotificationsRoute) },
@@ -206,6 +208,12 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onCreateFamily = { navController.navigate(FamilyCreateRoute) },
                 onOpenFamily = { id -> navController.navigate(FamilyManageRoute(id)) },
                 onRedeemInvite = inviteViewModel::open,
+            )
+        }
+        composable<EventCreateRoute> {
+            EventCreateScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { _ -> navController.popBackStack() },
             )
         }
         composable<HistoryRoute> {
@@ -502,6 +510,7 @@ private fun NavController.openSignIn() {
 private fun MainScreen(
     onScan: () -> Unit,
     onAddManually: () -> Unit,
+    onEvents: () -> Unit,
     onHistory: () -> Unit,
     onTrash: () -> Unit,
     onNotifications: () -> Unit,
@@ -621,6 +630,7 @@ private fun MainScreen(
                 composable<HomeRoute> {
                     HomeScreen(
                         onAddManually = onAddManually,
+                        onEvents = onEvents,
                         onHistory = onHistory,
                         onTrash = onTrash,
                         unreadNotifications = unreadNotifications,
