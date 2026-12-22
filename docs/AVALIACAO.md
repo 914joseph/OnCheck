@@ -415,7 +415,7 @@ AV-39 passou no emulador API 37, em build de debug deste branch, com duas contas
 | AV-43 | No detalhe de uma nota, com conta, toque em **Compartilhar**, depois em **Criar link**. Copie o HTTPS e abra em outro navegador. No app, abra o mesmo endereço ou `oncheck://nota?token=`. | O link vale 7 dias e não contém o id da despesa. A página pede para abrir o OnCheck. A visualização mostra a nota, a foto se houver, e não oferece editar nem excluir. | ⏳ |
 | AV-120 | Sem conta, abra o detalhe de uma nota e toque em **Compartilhar**. Depois abra um token inventado e um link revogado. | O visitante lê "Entre para compartilhar esta nota." Token inventado diz "Este link não é válido." Link revogado diz "Este link foi revogado." | ⏳ |
 | AV-121 | Com conta, abra o link de outra nota e toque em **Importar para minhas despesas**. Gire a tela. Sem conta, abra o mesmo link. | A cópia aparece nas despesas com outro id; a original permanece. Girar não duplica. Sem conta, a tela pede **Entrar** e não importa. | ⏳ |
-| AV-44 | Compartilhe a foto ou o cartão da despesa pelo compartilhamento do Android. | O app de destino recebe o arquivo correto. | ⏳ |
+| AV-44 | No detalhe, toque em **Compartilhar**. Envie o cartão e, se houver, a foto. Cancele a folha. | O seletor do sistema abre com a imagem. O cartão mostra estabelecimento, valor, data e categoria. Sem foto, a opção da foto não aparece. Cancelar não mostra erro. | ⏳ |
 | AV-45 | Troque o tema entre Sistema, Claro e Escuro e feche o app. | A escolha persiste e nenhuma tela fica ilegível. | ⏳ |
 | AV-46 | Abra Configurações > Sobre. | A versão do app, as licenças de código aberto e a política de privacidade aparecem. | ⏳ |
 
@@ -436,6 +436,17 @@ branch e abriu o OnCheck. O mesmo token, com `expires_at` no passado, mostrou "E
 expirou." O App Link verificado continua pendente: o intent-filter HTTPS não leva `autoVerify`,
 `https://914joseph.github.io/.well-known/assetlinks.json` responde 404 e o domínio do pacote
 ficou sem verificação. O APK de release também fica pendente.
+
+AV-44 passou no emulador API 37, em build de debug deste branch. No detalhe de
+**MERCADO CENTRAL** com foto, **Compartilhar** ofereceu cartão, foto e link. A folha
+**Sharing image** mostrou o cartão com estabelecimento, **R$ 31,40**, **20/12/2026** e
+**Alimentação** (`capturas/feat-compartilhar-imagem/06-folha-cartao-preview.png`). A foto
+enviada foi o JPEG do recibo (`08-folha-foto.png`). Cancelar a folha voltou ao detalhe sem
+mensagem de erro (`07-cancelar-cartao.png` e `09-cancelar-foto.png`). Depois do segundo envio,
+`cache/share/` ficou só com o arquivo novo. Na despesa manual **fghfgh**, sem foto, o menu
+mostrou só cartão e link (`16-menu-manual.png`); a folha mostrou o cartão
+(`17-folha-cartao-manual.png`) e cancelar também não gerou erro. O modo visitante e o APK de
+release ficam pendentes.
 
 ### 5.10 Qualidade e casos de borda
 
