@@ -1156,6 +1156,8 @@ P2 · P · depende de `feat/ia/foto-do-recibo`
 #### `feat/configuracoes/tema` — Aparência do app
 P1 · P · depende de `feat/tema-material3`
 
+**Spec:** `docs/specs/M7/feat-configuracoes-tema.md`
+
 - M7.5 — Seletor Sistema, Claro ou Escuro em DataStore, aplicado no app inteiro na hora.
 - M7.6 — Opção de cor dinâmica (Material You).
 
