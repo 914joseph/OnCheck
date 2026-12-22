@@ -77,5 +77,6 @@ class SyncWorkerRunnerTest {
                 override suspend fun signOut() = Unit
             },
         gate = gate,
+        reminders = com.oncheck.app.domain.repository.NoDeadlineReminderScheduler,
     )
 }

@@ -48,6 +48,7 @@ import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
 import com.oncheck.app.ui.screens.family.FamilyFormScreen
 import com.oncheck.app.ui.screens.family.FamilyInvitePromptHost
 import com.oncheck.app.ui.screens.family.FamilyInviteViewModel
+import com.oncheck.app.ui.screens.family.FamilyListViewModel
 import com.oncheck.app.ui.screens.family.FamilyManageScreen
 import com.oncheck.app.ui.screens.family.FamilyScreen
 import com.oncheck.app.ui.screens.family.expense.FamilyExpenseCreateScreen
@@ -83,10 +84,18 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
     val recoveryLinks: RecoveryDeepLinkViewModel = hiltViewModel()
     val recoveryLink by recoveryLinks.link.collectAsStateWithLifecycle()
     val inviteViewModel: FamilyInviteViewModel = hiltViewModel()
+    val pendingSharedExpense: PendingSharedExpenseViewModel = hiltViewModel()
+    val pendingSharedExpenseId by pendingSharedExpense.expenseId.collectAsStateWithLifecycle()
     LaunchedEffect(recoveryLink) {
         if (recoveryLink != null) {
             navController.navigate(ResetPasswordRoute) { launchSingleTop = true }
         }
+    }
+    // A Home não está composta quando o toque chega em outra rota, como Lembretes.
+    LaunchedEffect(pendingSharedExpenseId) {
+        val id = pendingSharedExpenseId ?: return@LaunchedEffect
+        pendingSharedExpense.consume()
+        navController.navigate(FamilyExpenseDetailRoute(id)) { launchSingleTop = true }
     }
     NavHost(
         navController = navController,
@@ -427,6 +436,9 @@ private fun MainScreen(
     val migrationViewModel: GuestMigrationViewModel = hiltViewModel()
     val migrationPrompt by migrationViewModel.prompt.collectAsStateWithLifecycle()
     val bellViewModel: NotificationBellViewModel = hiltViewModel()
+    val familyBadge: FamilyListViewModel = hiltViewModel()
+    val familyHome by familyBadge.uiState.collectAsStateWithLifecycle()
+    val familyPendingCount = (familyHome as? UiState.Success)?.data?.pendingCount ?: 0
     val unreadNotifications by bellViewModel.unreadCount.collectAsStateWithLifecycle()
     val recentNotifications by bellViewModel.recentNotifications.collectAsStateWithLifecycle()
     val openTarget by bellViewModel.openTarget.collectAsStateWithLifecycle()
@@ -490,6 +502,7 @@ private fun MainScreen(
             bottomBar = {
                 OnCheckBottomBar(
                     selected = selectedTab,
+                    pendingCount = familyPendingCount,
                     onSelect = { tab ->
                         tabNavController.navigate(tab.route) {
                             popUpTo(tabNavController.graph.findStartDestination().id) {

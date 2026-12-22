@@ -438,7 +438,7 @@ class FamilyManageViewModelTest {
                 sharedExpenseId = expense.id,
                 competenceYear = 2026,
                 competenceMonth = 12,
-                dueAt = 2_000,
+                dueAt = if (status == CycleStatus.OVERDUE) 1L else System.currentTimeMillis() + 86_400_000L,
                 status = status,
             )
         expenses.saveCycle(cycle)

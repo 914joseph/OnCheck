@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.oncheck.app.domain.model.SharedExpenseNotification
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.navigation.AppStartViewModel
 import com.oncheck.app.ui.navigation.OnCheckNavGraph
 import com.oncheck.app.ui.navigation.PendingInviteLink
 import com.oncheck.app.ui.navigation.PendingRecoveryLink
+import com.oncheck.app.ui.navigation.PendingSharedExpense
 import com.oncheck.app.ui.theme.OnCheckTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -27,11 +29,14 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var pendingInviteLink: PendingInviteLink
 
+    @Inject lateinit var pendingSharedExpense: PendingSharedExpense
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         pendingRecoveryLink.offer(intent?.dataString)
         pendingInviteLink.offer(intent?.dataString)
+        pendingSharedExpense.offer(intent?.getStringExtra(SharedExpenseNotification.EXTRA_ID))
         splashScreen.setKeepOnScreenCondition { appStartViewModel.start.value is UiState.Loading }
         enableEdgeToEdge()
         setContent {
@@ -48,5 +53,6 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         pendingRecoveryLink.offer(intent.dataString)
         pendingInviteLink.offer(intent.dataString)
+        pendingSharedExpense.offer(intent.getStringExtra(SharedExpenseNotification.EXTRA_ID))
     }
 }

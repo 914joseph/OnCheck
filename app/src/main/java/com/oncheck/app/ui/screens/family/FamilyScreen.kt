@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -352,7 +353,14 @@ private fun FamilyRow(
                 )
             }
             FamilyPhoto(model = familyPhotoFile(family.photoPath), size = 48.dp)
-            Text(family.name, style = MaterialTheme.typography.titleMedium)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(family.name, style = MaterialTheme.typography.titleMedium)
+                if (family.hasOverdue) {
+                    Badge {
+                        Text(stringResource(R.string.family_cycle_overdue))
+                    }
+                }
+            }
         }
     }
 }

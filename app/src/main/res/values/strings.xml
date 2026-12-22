@@ -13,6 +13,10 @@
 
     <string name="tab_expenses">Despesas</string>
     <string name="tab_family">Família</string>
+    <plurals name="family_tab_pending_description">
+        <item quantity="one">Família, %1$d pendência</item>
+        <item quantity="other">Família, %1$d pendências</item>
+    </plurals>
     <string name="tab_profile">Perfil</string>
     <string name="family_placeholder">Suas famílias vão aparecer aqui.</string>
     <string name="family_guest_description">A Família exige uma conta. Entre para criar famílias, aceitar convites e ver quem participa.</string>

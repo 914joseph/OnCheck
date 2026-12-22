@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.oncheck.app.domain.model.NotificationType
 import com.oncheck.app.domain.model.ReminderSettings
+import com.oncheck.app.domain.model.SharedExpenseNotification
 import com.oncheck.app.domain.model.SystemNotificationChannel
 import com.oncheck.app.domain.repository.NotificationPermission
 import com.oncheck.app.domain.repository.ReminderPreferences
@@ -94,6 +95,23 @@ class AndroidSystemNotifierTest {
             notifier.cancel(SystemNotificationChannel.DEADLINES)
 
             assertEquals(setOf(32), manager().activeNotifications.map { it.id }.toSet())
+        }
+
+    @Test
+    fun `the tap intent keeps the shared expense id`() =
+        runBlocking {
+            grant()
+            preferences.replace(ReminderSettings(enabledChannels = setOf(SystemNotificationChannel.DEADLINES)))
+
+            notifier.post(NotificationType.DEADLINE, 41, "Aluguel", "Vence amanhã", sharedExpenseId = "expense-9")
+
+            val pending =
+                manager()
+                    .activeNotifications
+                    .single { it.id == 41 }
+                    .notification.contentIntent
+            val extra = Shadows.shadowOf(pending).savedIntent.getStringExtra(SharedExpenseNotification.EXTRA_ID)
+            assertEquals("expense-9", extra)
         }
 
     @Test

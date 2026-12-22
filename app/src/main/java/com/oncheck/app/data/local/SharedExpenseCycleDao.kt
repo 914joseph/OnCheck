@@ -23,6 +23,9 @@ interface SharedExpenseCycleDao {
     @Query("SELECT * FROM shared_expense_cycles WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): SharedExpenseCycleEntity?
 
+    @Query("SELECT * FROM shared_expense_cycles WHERE deletedAt IS NULL AND status != 'PAID'")
+    suspend fun findUnsettled(): List<SharedExpenseCycleEntity>
+
     @Query(
         """
         SELECT * FROM shared_expense_cycles

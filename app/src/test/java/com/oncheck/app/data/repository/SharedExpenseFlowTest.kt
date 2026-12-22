@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.oncheck.app.data.local.AppDatabase
 import com.oncheck.app.domain.model.AppNotification
+import com.oncheck.app.domain.model.CycleStatus
 import com.oncheck.app.domain.model.FamilyMember
 import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.NotificationReferenceType
@@ -221,6 +222,61 @@ class SharedExpenseFlowTest {
             }
             assertTrue(expenses.observePayments(cycle.id).first().isEmpty())
         }
+
+    @Test
+    fun `a cycle is born open and becomes overdue or paid without going backwards`() =
+        runBlocking {
+            val familyId = familyWithTwoMembers()
+            val owner = member(familyId, "user-1")
+            val other = member(familyId, "user-2")
+            val expense = expense(familyId, "Aluguel", 100)
+            val dueAt = 10_000L
+            val cycle = cycle(expense.id, dueAt)
+
+            expenses.saveExpenseWithCycle(expense, cycle, "user-1", now = 1_000)
+
+            assertEquals(CycleStatus.OPEN, storedCycle(cycle.id).status)
+
+            expenses.replaceShares(
+                cycle.id,
+                listOf(
+                    Share(cycleId = cycle.id, memberId = owner.id, amountCents = 40),
+                    Share(cycleId = cycle.id, memberId = other.id, amountCents = 60),
+                ),
+                now = 1_100,
+            )
+            val before = storedCycle(cycle.id).updatedAt
+            expenses.refreshCycleStatuses(now = dueAt)
+            assertEquals(CycleStatus.OPEN, storedCycle(cycle.id).status)
+            assertEquals(before, storedCycle(cycle.id).updatedAt)
+
+            expenses.refreshCycleStatuses(now = dueAt + 1)
+            assertEquals(CycleStatus.OVERDUE, storedCycle(cycle.id).status)
+            val overdueUpdatedAt = storedCycle(cycle.id).updatedAt
+            expenses.refreshCycleStatuses(now = dueAt + 2)
+            assertEquals(overdueUpdatedAt, storedCycle(cycle.id).updatedAt)
+
+            expenses.updateCycle(cycle.copy(status = CycleStatus.PAID, dueAt = dueAt), now = dueAt + 3)
+            assertEquals(CycleStatus.OVERDUE, storedCycle(cycle.id).status)
+
+            expenses.updateCycle(cycle.copy(dueAt = dueAt + 10_000), now = dueAt + 4)
+            assertEquals(CycleStatus.OPEN, storedCycle(cycle.id).status)
+
+            expenses.replaceShares(
+                cycle.id,
+                listOf(
+                    Share(cycleId = cycle.id, memberId = owner.id, amountCents = 40, status = ShareStatus.PAID),
+                    Share(cycleId = cycle.id, memberId = other.id, amountCents = 60, status = ShareStatus.PAID),
+                ),
+                now = dueAt + 5,
+            )
+            expenses.refreshCycleStatuses(now = dueAt + 6)
+            assertEquals(CycleStatus.PAID, storedCycle(cycle.id).status)
+            expenses.refreshCycleStatuses(now = dueAt + 50_000)
+            assertEquals(CycleStatus.PAID, storedCycle(cycle.id).status)
+        }
+
+    private suspend fun storedCycle(id: String) = database.sharedExpenseCycleDao().findById(id)!!
 
     private fun repository(notificationRepository: NotificationRepository) =
         SharedExpenseRepositoryImpl(

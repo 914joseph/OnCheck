@@ -23,6 +23,14 @@ interface ShareDao {
 
     @Query(
         """
+        SELECT * FROM shares
+        WHERE memberId = :memberId AND status = 'PENDING' AND deletedAt IS NULL
+        """,
+    )
+    suspend fun findPendingByMember(memberId: String): List<ShareEntity>
+
+    @Query(
+        """
         SELECT DISTINCT memberId FROM shares
         WHERE memberId IN (:memberIds) AND status = :status AND deletedAt IS NULL
         """,

@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -385,7 +386,11 @@ private fun ExpenseRow(
         Text(expense.title, style = MaterialTheme.typography.titleMedium)
         Text(MoneyFormatter.format(expense.amountCents), color = MaterialTheme.colorScheme.onSurfaceVariant)
         expense.status?.let { status ->
-            Text(stringResource(cycleLabel(status)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (status == CycleStatus.OVERDUE) {
+                Badge { Text(stringResource(R.string.family_cycle_overdue)) }
+            } else {
+                Text(stringResource(cycleLabel(status)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
