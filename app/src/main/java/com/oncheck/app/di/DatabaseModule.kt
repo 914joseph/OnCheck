@@ -3,6 +3,7 @@ package com.oncheck.app.di
 import android.content.Context
 import androidx.room.Room
 import com.oncheck.app.data.local.AppDatabase
+import com.oncheck.app.data.local.AppearancePreferencesStore
 import com.oncheck.app.data.local.AvatarEncoderImpl
 import com.oncheck.app.data.local.CategoryDao
 import com.oncheck.app.data.local.ContentResolverCsvWriter
@@ -41,6 +42,7 @@ import com.oncheck.app.data.sync.SyncCoordinator
 import com.oncheck.app.data.sync.SyncScheduler
 import com.oncheck.app.data.sync.WorkManagerSyncScheduler
 import com.oncheck.app.domain.repository.AccountRepository
+import com.oncheck.app.domain.repository.AppearancePreferences
 import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.AvatarEncoder
 import com.oncheck.app.domain.repository.CsvWriter
@@ -108,6 +110,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindReminderPreferences(implementation: ReminderPreferencesStore): ReminderPreferences
+
+    @Binds
+    @Singleton
+    abstract fun bindAppearancePreferences(implementation: AppearancePreferencesStore): AppearancePreferences
 
     @Binds
     @Singleton

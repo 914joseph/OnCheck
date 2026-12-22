@@ -41,6 +41,7 @@ import com.oncheck.app.ui.screens.account.AccountSettingsScreen
 import com.oncheck.app.ui.screens.account.ChangeEmailScreen
 import com.oncheck.app.ui.screens.account.ChangePasswordScreen
 import com.oncheck.app.ui.screens.account.DeleteAccountScreen
+import com.oncheck.app.ui.screens.appearance.AppearanceScreen
 import com.oncheck.app.ui.screens.auth.ForgotPasswordScreen
 import com.oncheck.app.ui.screens.auth.ResetPasswordScreen
 import com.oncheck.app.ui.screens.auth.SignInScreen
@@ -183,6 +184,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onNotifications = { navController.navigate(NotificationsRoute) },
                 onSignIn = { navController.navigate(SignInRoute) },
                 onManageAccount = { navController.navigate(AccountSettingsRoute) },
+                onAppearance = { navController.navigate(AppearanceRoute) },
                 onExpenseClick = { id -> navController.navigate(ExpenseDetailRoute(id)) },
                 onSharedExpenseClick = { id -> navController.navigate(FamilyExpenseDetailRoute(id)) },
                 deletedExpenseId = deletedExpenseId,
@@ -223,6 +225,9 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
         }
         composable<ReminderPreferencesRoute> {
             ReminderPreferencesScreen(onBack = { navController.popBackStack() })
+        }
+        composable<AppearanceRoute> {
+            AppearanceScreen(onBack = { navController.popBackStack() })
         }
         composable<ScannerRoute> {
             ScannerScreen(
@@ -459,6 +464,7 @@ private fun MainScreen(
     onNotifications: () -> Unit,
     onSignIn: () -> Unit,
     onManageAccount: () -> Unit,
+    onAppearance: () -> Unit,
     onExpenseClick: (String) -> Unit,
     onSharedExpenseClick: (String) -> Unit,
     deletedExpenseId: String?,
@@ -597,6 +603,7 @@ private fun MainScreen(
                     ProfileScreen(
                         onSignIn = onSignIn,
                         onManageAccount = onManageAccount,
+                        onAppearance = onAppearance,
                         onHistory = onHistory,
                         onTrash = onTrash,
                         unreadNotifications = unreadNotifications,

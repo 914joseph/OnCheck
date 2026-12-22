@@ -63,6 +63,9 @@ object NotificationsRoute
 object ReminderPreferencesRoute
 
 @Serializable
+object AppearanceRoute
+
+@Serializable
 object ScannerRoute
 
 @Serializable
