@@ -445,8 +445,16 @@ enviada foi o JPEG do recibo (`08-folha-foto.png`). Cancelar a folha voltou ao d
 mensagem de erro (`07-cancelar-cartao.png` e `09-cancelar-foto.png`). Depois do segundo envio,
 `cache/share/` ficou só com o arquivo novo. Na despesa manual **fghfgh**, sem foto, o menu
 mostrou só cartão e link (`16-menu-manual.png`); a folha mostrou o cartão
-(`17-folha-cartao-manual.png`) e cancelar também não gerou erro. O modo visitante e o APK de
-release ficam pendentes.
+(`17-folha-cartao-manual.png`) e cancelar também não gerou erro. Depois de **Sair e manter os
+dados**, o Perfil mostrou **Modo visitante** (`23-perfil-visitante.png`). Sem conta, o detalhe
+com foto ofereceu cartão, foto e link (`26-menu-visitante.png`); a folha abriu o cartão
+(`27-folha-cartao-visitante.png`) e o JPEG do recibo (`29-folha-foto-visitante.png`); cancelar
+não mostrou erro (`28-cancelar-cartao-visitante.png` e `30-cancelar-foto-visitante.png`).
+**Compartilhar link** mostrou "Entre para compartilhar esta nota." (`31-link-visitante.png`).
+Na despesa manual, o menu ficou só com cartão e link (`32-menu-manual-visitante.png`) e a folha
+abriu o cartão (`33-folha-cartao-manual-visitante.png`). A conta anterior voltou a entrar; no
+diálogo das despesas deste aparelho, **Agora não** manteve as quatro notas na lista. O APK de
+release fica pendente.
 
 ### 5.10 Qualidade e casos de borda
 
