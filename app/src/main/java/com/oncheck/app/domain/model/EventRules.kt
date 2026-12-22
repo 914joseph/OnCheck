@@ -1,0 +1,184 @@
+package com.oncheck.app.domain.model
+
+import java.time.Instant
+import java.time.ZoneId
+import java.util.UUID
+
+object EventRules {
+    const val MAX_NAME_LENGTH = 60
+
+    fun normalizeName(name: String): String = normalize(name, "Informe o nome do evento.", "O nome do evento")
+
+    fun normalizeStageName(name: String): String = normalize(name, "Informe o nome da etapa.", "O nome da etapa")
+
+    fun validateScope(
+        scope: EventScope,
+        familyId: String?,
+    ) {
+        when (scope) {
+            EventScope.PESSOAL ->
+                require(familyId == null) { "Evento pessoal não pertence a uma família." }
+            EventScope.FAMILIA ->
+                require(!familyId.isNullOrBlank()) { "Informe a família do evento." }
+        }
+    }
+
+    fun validateInterval(
+        startsAt: Long,
+        endsAt: Long,
+    ) {
+        require(endsAt >= startsAt) { "O fim do evento não pode ser antes do começo." }
+    }
+
+    fun requireNonNegative(amountCents: Long) {
+        require(amountCents >= 0L) { "O valor não pode ser negativo." }
+    }
+
+    fun canAcceptExpense(status: EventEditionStatus): Boolean =
+        status == EventEditionStatus.PLANEJANDO || status == EventEditionStatus.EM_ANDAMENTO
+
+    fun requireAcceptsExpense(status: EventEditionStatus) {
+        require(canAcceptExpense(status)) { "Este evento não aceita nota nova." }
+    }
+
+    fun canMutatePlan(status: EventEditionStatus): Boolean = canAcceptExpense(status)
+
+    fun requireMutablePlan(status: EventEditionStatus) {
+        require(canMutatePlan(status)) { "Este evento não aceita nota nova." }
+    }
+
+    fun requireWholeExpense(
+        expenseAmountCents: Long,
+        linkedAmountCents: Long,
+    ) {
+        require(expenseAmountCents == linkedAmountCents) { "A nota entra inteira no evento." }
+    }
+
+    fun requireSingleEdition(
+        existingEditionId: String?,
+        targetEditionId: String,
+    ) {
+        require(existingEditionId == null || existingEditionId == targetEditionId) {
+            "Esta despesa já está em outro evento."
+        }
+    }
+
+    fun ceilingOverage(
+        spentCents: Long,
+        ceilingCents: Long,
+    ): Long = (spentCents - ceilingCents).coerceAtLeast(0L)
+
+    fun canSaveDespiteCeiling(): Boolean = true
+
+    fun totals(
+        edition: EventEdition,
+        stages: List<EventStage>,
+        contributions: List<EventContribution>,
+        linkedExpenses: List<Expense>,
+    ): EventTotals {
+        if (edition.status == EventEditionStatus.ENCERRADO) {
+            val planned = edition.frozenPlannedCents
+            val raised = edition.frozenRaisedCents
+            val spent = edition.frozenSpentCents
+            if (planned != null && raised != null && spent != null) {
+                return EventTotals(planned, raised, spent)
+            }
+        }
+        return EventTotals(
+            plannedCents = stages.sumOf { it.plannedAmountCents },
+            raisedCents = contributions.sumOf { it.amountCents },
+            spentCents = linkedExpenses.sumOf { it.amountCents },
+        )
+    }
+
+    fun monthTotalCents(
+        expenses: List<Expense>,
+        @Suppress("UNUSED_PARAMETER") contributions: List<EventContribution>,
+    ): Long = expenses.sumOf { it.amountCents }
+
+    fun unlinkDeletesExpense(): Boolean = false
+
+    fun shiftInstant(
+        epochMillis: Long,
+        recurrence: EventRecurrence,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Long {
+        val shifted =
+            Instant
+                .ofEpochMilli(epochMillis)
+                .atZone(zone)
+                .let { zoned ->
+                    when (recurrence) {
+                        EventRecurrence.MENSAL -> zoned.plusMonths(1)
+                        EventRecurrence.ANUAL -> zoned.plusYears(1)
+                        EventRecurrence.UNICA ->
+                            throw IllegalArgumentException("Série única não gera outra edição.")
+                    }
+                }
+        return shifted.toInstant().toEpochMilli()
+    }
+
+    fun nextEditionPlan(
+        series: EventSeries,
+        current: EventEdition,
+        stages: List<EventStage>,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): EventEditionPlan {
+        require(series.recurrence != EventRecurrence.UNICA) { "Série única não gera outra edição." }
+        require(current.status == EventEditionStatus.ENCERRADO) {
+            "Encerre a edição atual antes de abrir a próxima."
+        }
+        val editionId = UUID.randomUUID().toString()
+        val edition =
+            EventEdition(
+                id = editionId,
+                seriesId = series.id,
+                startsAt = shiftInstant(current.startsAt, series.recurrence, zone),
+                endsAt = shiftInstant(current.endsAt, series.recurrence, zone),
+                status = EventEditionStatus.PLANEJANDO,
+            )
+        val copied =
+            stages.map { stage ->
+                EventStage(
+                    editionId = editionId,
+                    name = stage.name,
+                    plannedAmountCents = stage.plannedAmountCents,
+                    dueAt = shiftInstant(stage.dueAt, series.recurrence, zone),
+                    status = EventStageStatus.PLANEJADA,
+                    sharedExpenseId = stage.sharedExpenseId,
+                )
+            }
+        return EventEditionPlan(edition, copied)
+    }
+
+    fun freeze(
+        edition: EventEdition,
+        totals: EventTotals,
+    ): EventEdition {
+        require(canAcceptExpense(edition.status)) { "Este evento não aceita nota nova." }
+        return edition.copy(
+            status = EventEditionStatus.ENCERRADO,
+            frozenPlannedCents = totals.plannedCents,
+            frozenRaisedCents = totals.raisedCents,
+            frozenSpentCents = totals.spentCents,
+        )
+    }
+
+    fun cancel(edition: EventEdition): EventEdition {
+        require(canAcceptExpense(edition.status)) { "Este evento não aceita nota nova." }
+        return edition.copy(status = EventEditionStatus.CANCELADO)
+    }
+
+    private fun normalize(
+        value: String,
+        emptyMessage: String,
+        fieldLabel: String,
+    ): String {
+        val normalized = value.trim()
+        require(normalized.isNotEmpty()) { emptyMessage }
+        require(normalized.length <= MAX_NAME_LENGTH) {
+            "$fieldLabel deve ter no máximo $MAX_NAME_LENGTH caracteres."
+        }
+        return normalized
+    }
+}

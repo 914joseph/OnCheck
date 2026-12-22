@@ -1,0 +1,393 @@
+package com.oncheck.app.data.repository
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.oncheck.app.data.local.AppDatabase
+import com.oncheck.app.data.local.ExpenseEntity
+import com.oncheck.app.domain.model.EventContribution
+import com.oncheck.app.domain.model.EventEditionStatus
+import com.oncheck.app.domain.model.EventLimitKind
+import com.oncheck.app.domain.model.EventRecurrence
+import com.oncheck.app.domain.model.EventScope
+import com.oncheck.app.domain.model.EventStage
+import com.oncheck.app.domain.model.EventStageStatus
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class EventRepositoryImplTest {
+    private lateinit var database: AppDatabase
+    private lateinit var events: EventRepositoryImpl
+
+    @Before
+    fun setUp() {
+        database =
+            Room
+                .inMemoryDatabaseBuilder(
+                    ApplicationProvider.getApplicationContext(),
+                    AppDatabase::class.java,
+                ).allowMainThreadQueries()
+                .build()
+        events =
+            EventRepositoryImpl(
+                database,
+                database.eventSeriesDao(),
+                database.eventEditionDao(),
+                database.eventStageDao(),
+                database.eventLimitDao(),
+                database.eventLinkDao(),
+                database.eventContributionDao(),
+                database.expenseDao(),
+            )
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun `guest creates a personal series without an account`() =
+        runBlocking {
+            val series =
+                events.createPersonalSeries(
+                    name = "  Churrasco  ",
+                    recurrence = EventRecurrence.UNICA,
+                    startsAt = 10L,
+                    endsAt = 20L,
+                    now = 5L,
+                )
+
+            assertEquals("Churrasco", series.name)
+            assertEquals(EventScope.PESSOAL, series.scope)
+            assertNull(series.familyId)
+            assertEquals(listOf(series.id), events.observePersonalSeries().first().map { it.id })
+            val edition = events.observeEditions(series.id).first().single()
+            assertEquals(EventEditionStatus.PLANEJANDO, edition.status)
+            assertEquals(10L, edition.startsAt)
+            val stored = database.eventSeriesDao().findById(series.id)
+            assertEquals(SYNC_LOCAL, stored?.syncStatus?.name)
+        }
+
+    @Test
+    fun `crud of stage limit link and contribution goes through the repository`() =
+        runBlocking {
+            val editionId = createEdition()
+            insertExpense("despesa-1", 1250)
+
+            val stage =
+                EventStage(
+                    editionId = editionId,
+                    name = "Carne",
+                    plannedAmountCents = 3000,
+                    dueAt = 12L,
+                )
+            events.saveStage(stage, now = 6L)
+            events.updateStage(stage.copy(plannedAmountCents = 3500), now = 7L)
+            assertEquals(
+                3500L,
+                events
+                    .observeStages(editionId)
+                    .first()
+                    .single()
+                    .plannedAmountCents,
+            )
+
+            val teto = events.saveLimit(editionId, EventLimitKind.TETO, 4000, now = 8L)
+            val meta = events.saveLimit(editionId, EventLimitKind.META, 1000, now = 8L)
+            events.saveLimit(editionId, EventLimitKind.TETO, 500, categoryId = "ALIMENTACAO", now = 8L)
+            assertEquals(3, events.observeLimits(editionId).first().size)
+            events.updateLimit(teto.copy(amountCents = 4500), now = 9L)
+            assertEquals(
+                4500L,
+                events
+                    .observeLimits(editionId)
+                    .first()
+                    .first { it.id == teto.id }
+                    .amountCents,
+            )
+
+            events.linkExpense("despesa-1", editionId, stage.id, now = 10L)
+            assertEquals(
+                editionId,
+                events
+                    .observeLinks(editionId)
+                    .first()
+                    .single()
+                    .editionId,
+            )
+
+            val contribution = EventContribution(editionId = editionId, amountCents = 700)
+            events.saveContribution(contribution, now = 11L)
+            events.updateContribution(contribution.copy(amountCents = 900), now = 12L)
+            assertEquals(
+                900L,
+                events
+                    .observeContributions(editionId)
+                    .first()
+                    .single()
+                    .amountCents,
+            )
+
+            events.deleteContribution(contribution.id, now = 13L)
+            events.deleteLimit(meta.id, now = 13L)
+            events.deleteStage(stage.id, now = 13L)
+            events.unlinkExpense("despesa-1")
+            assertTrue(events.observeContributions(editionId).first().isEmpty())
+            assertEquals(2, events.observeLimits(editionId).first().size)
+            assertTrue(events.observeStages(editionId).first().isEmpty())
+            assertTrue(events.observeLinks(editionId).first().isEmpty())
+            assertNotNull(database.expenseDao().findById("despesa-1"))
+        }
+
+    @Test
+    fun `deleting the edition removes links and stages and keeps the expense`() =
+        runBlocking {
+            val series =
+                events.createPersonalSeries("Viagem", EventRecurrence.UNICA, 1L, 2L, now = 1L)
+            val editionId =
+                events
+                    .observeEditions(series.id)
+                    .first()
+                    .single()
+                    .id
+            insertExpense("despesa-1", 1250)
+            val stage =
+                EventStage(
+                    editionId = editionId,
+                    name = "Hotel",
+                    plannedAmountCents = 1000,
+                    dueAt = 1L,
+                )
+            events.saveStage(stage, now = 2L)
+            events.linkExpense("despesa-1", editionId, stage.id, now = 3L)
+
+            events.deleteEdition(editionId, now = 4L)
+
+            assertTrue(events.observeEditions(series.id).first().isEmpty())
+            assertTrue(events.observeStages(editionId).first().isEmpty())
+            assertTrue(events.observeLinks(editionId).first().isEmpty())
+            assertNull(database.eventLinkDao().findByExpenseId("despesa-1"))
+            assertEquals("Padaria", database.expenseDao().findById("despesa-1")?.merchantName)
+            assertNull(database.expenseDao().findById("despesa-1")?.deletedAt)
+        }
+
+    @Test
+    fun `the same expense cannot join a second edition`() =
+        runBlocking {
+            val first = createEdition()
+            val secondSeries =
+                events.createPersonalSeries("Outro", EventRecurrence.UNICA, 1L, 2L, now = 1L)
+            val second =
+                events
+                    .observeEditions(secondSeries.id)
+                    .first()
+                    .single()
+                    .id
+            insertExpense("despesa-1", 1250)
+            events.linkExpense("despesa-1", first, now = 2L)
+
+            assertMessage("Esta despesa já está em outro evento.") {
+                runBlocking { events.linkExpense("despesa-1", second, now = 3L) }
+            }
+            assertEquals(first, database.eventLinkDao().findByExpenseId("despesa-1")?.editionId)
+        }
+
+    @Test
+    fun `partial note is refused and ceiling overflow still saves`() =
+        runBlocking {
+            val editionId = createEdition()
+            insertExpense("despesa-1", 2000)
+            events.saveLimit(editionId, EventLimitKind.TETO, 1000, now = 2L)
+
+            assertMessage("A nota entra inteira no evento.") {
+                runBlocking { events.linkExpense("despesa-1", editionId, amountCents = 500, now = 3L) }
+            }
+
+            events.linkExpense("despesa-1", editionId, now = 3L)
+            assertEquals(2000L, events.getTotals(editionId).spentCents)
+        }
+
+    @Test
+    fun `closing freezes totals and cancelled edition refuses a new expense`() =
+        runBlocking {
+            val editionId = createEdition()
+            insertExpense("despesa-1", 700)
+            events.saveStage(
+                EventStage(
+                    editionId = editionId,
+                    name = "Bolo",
+                    plannedAmountCents = 400,
+                    dueAt = 1L,
+                    status = EventStageStatus.PLANEJADA,
+                ),
+                now = 2L,
+            )
+            events.saveContribution(EventContribution(editionId = editionId, amountCents = 250), now = 2L)
+            events.linkExpense("despesa-1", editionId, now = 3L)
+
+            val closed = events.closeEdition(editionId, now = 4L)
+            assertEquals(EventEditionStatus.ENCERRADO, closed.status)
+            assertEquals(400L, closed.frozenPlannedCents)
+            assertEquals(250L, closed.frozenRaisedCents)
+            assertEquals(700L, closed.frozenSpentCents)
+            assertEquals(400L, events.getTotals(editionId).plannedCents)
+
+            insertExpense("despesa-2", 100)
+            assertMessage("Este evento não aceita nota nova.") {
+                runBlocking { events.linkExpense("despesa-2", editionId, now = 5L) }
+            }
+
+            val other = createEdition(name = "Cancelado")
+            events.cancelEdition(other, now = 6L)
+            assertEquals(
+                EventEditionStatus.CANCELADO,
+                events.observeEdition(other).first()?.status,
+            )
+            assertMessage("Este evento não aceita nota nova.") {
+                runBlocking { events.linkExpense("despesa-2", other, now = 7L) }
+            }
+            assertEquals(0, events.observeLinks(other).first().size)
+        }
+
+    @Test
+    fun `next monthly edition copies stages without receipts`() =
+        runBlocking {
+            val series =
+                events.createPersonalSeries("Aluguel", EventRecurrence.MENSAL, 1L, 2L, now = 1L)
+            val editionId =
+                events
+                    .observeEditions(series.id)
+                    .first()
+                    .single()
+                    .id
+            insertExpense("despesa-1", 900)
+            events.saveStage(
+                EventStage(
+                    editionId = editionId,
+                    name = "Aluguel",
+                    plannedAmountCents = 900,
+                    dueAt = 2L,
+                ),
+                now = 2L,
+            )
+            events.linkExpense("despesa-1", editionId, now = 3L)
+            events.closeEdition(editionId, now = 4L)
+
+            val next = events.openNextEdition(series.id, now = 5L)
+            val copied = events.observeStages(next.id).first().single()
+            assertEquals("Aluguel", copied.name)
+            assertEquals(900L, copied.plannedAmountCents)
+            assertEquals(EventStageStatus.PLANEJADA, copied.status)
+            assertTrue(events.observeLinks(next.id).first().isEmpty())
+            assertEquals(
+                "despesa-1",
+                events
+                    .observeLinks(editionId)
+                    .first()
+                    .single()
+                    .expenseId,
+            )
+        }
+
+    @Test
+    fun `invalid writes explain the problem in portuguese`() =
+        runBlocking {
+            assertMessage("Informe o nome do evento.") {
+                runBlocking {
+                    events.createPersonalSeries("  ", EventRecurrence.UNICA, 1L, 2L)
+                }
+            }
+            assertMessage("O fim do evento não pode ser antes do começo.") {
+                runBlocking {
+                    events.createPersonalSeries("Festa", EventRecurrence.UNICA, 5L, 1L)
+                }
+            }
+            val editionId = createEdition()
+            events.saveLimit(editionId, EventLimitKind.TETO, 100, now = 2L)
+            assertMessage("Já existe um limite deste tipo neste evento.") {
+                runBlocking { events.saveLimit(editionId, EventLimitKind.TETO, 200, now = 3L) }
+            }
+            assertMessage("Despesa não encontrada.") {
+                runBlocking { events.linkExpense("sumida", editionId, now = 3L) }
+            }
+            assertMessage("O valor não pode ser negativo.") {
+                runBlocking {
+                    events.saveContribution(
+                        EventContribution(editionId = editionId, amountCents = -1),
+                        now = 3L,
+                    )
+                }
+            }
+        }
+
+    @Test
+    fun `updating and deleting the series keeps expenses`() =
+        runBlocking {
+            val series =
+                events.createPersonalSeries("Festa", EventRecurrence.UNICA, 1L, 2L, now = 1L)
+            events.updateSeries(series.copy(name = "Formatura"), now = 2L)
+            assertEquals("Formatura", events.observeSeries(series.id).first()?.name)
+
+            val editionId =
+                events
+                    .observeEditions(series.id)
+                    .first()
+                    .single()
+                    .id
+            insertExpense("despesa-1", 300)
+            events.linkExpense("despesa-1", editionId, now = 3L)
+            events.deleteSeries(series.id, now = 4L)
+
+            assertTrue(events.observePersonalSeries().first().isEmpty())
+            assertNull(database.eventLinkDao().findByExpenseId("despesa-1"))
+            assertNotNull(database.expenseDao().findById("despesa-1"))
+        }
+
+    private suspend fun createEdition(name: String = "Viagem"): String {
+        val series = events.createPersonalSeries(name, EventRecurrence.UNICA, 1L, 2L, now = 1L)
+        return events
+            .observeEditions(series.id)
+            .first()
+            .single()
+            .id
+    }
+
+    private suspend fun insertExpense(
+        id: String,
+        amountCents: Long,
+    ) {
+        database.expenseDao().insert(
+            ExpenseEntity(
+                id = id,
+                merchantName = "Padaria",
+                amountCents = amountCents,
+                date = 1L,
+                categoryId = "ALIMENTACAO",
+                notes = null,
+            ),
+        )
+    }
+
+    private fun assertMessage(
+        message: String,
+        block: () -> Unit,
+    ) {
+        val error = assertThrows(IllegalArgumentException::class.java, block)
+        assertEquals(message, error.message)
+    }
+
+    private companion object {
+        const val SYNC_LOCAL = "LOCAL"
+    }
+}
