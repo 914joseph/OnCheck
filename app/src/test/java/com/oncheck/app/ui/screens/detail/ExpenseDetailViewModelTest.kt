@@ -10,6 +10,7 @@ import com.oncheck.app.domain.model.TrashedExpense
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.MapOpenResult
 import com.oncheck.app.domain.repository.MapOpener
+import com.oncheck.app.testing.FakeExpenseImageShareStore
 import com.oncheck.app.testing.FakeExpenseShareRepository
 import com.oncheck.app.testing.FakeSessionManager
 import com.oncheck.app.testing.authenticatedSession
@@ -99,16 +100,70 @@ class ExpenseDetailViewModelTest {
         }
 
     @Test
-    fun `guest is asked to sign in before sharing`() =
+    fun `guest is asked to sign in before sharing the link`() =
         runTest {
             val shares = FakeExpenseShareRepository()
             val viewModel = viewModel(null, FakeMapOpener(), shares, FakeSessionManager())
             awaitExpense(viewModel)
 
             viewModel.openShare()
+            viewModel.openLinkShare()
 
             assertEquals("Entre para compartilhar esta nota.", viewModel.shareDialog.value.message)
             assertEquals(0, shares.createCount)
+        }
+
+    @Test
+    fun `guest can prepare the summary card without signing in`() =
+        runTest {
+            val images = FakeExpenseImageShareStore()
+            val viewModel =
+                viewModel(
+                    location = null,
+                    opener = FakeMapOpener(),
+                    shares = FakeExpenseShareRepository(),
+                    session = FakeSessionManager(),
+                    images = images,
+                )
+            awaitExpense(viewModel)
+
+            viewModel.openShare()
+            viewModel.shareCard()
+            runCurrent()
+
+            assertEquals("Padaria", images.lastCard?.merchantName)
+            assertEquals("R$ 12,34", images.lastCard?.amountLabel)
+            assertEquals(images.cardPath, viewModel.shareMenu.value.pendingImagePath)
+            assertEquals(null, viewModel.shareMenu.value.error)
+        }
+
+    @Test
+    fun `sharing the photo without a receipt shows the portuguese error`() =
+        runTest {
+            val viewModel = viewModel(null, FakeMapOpener())
+            awaitExpense(viewModel)
+
+            viewModel.openShare()
+            viewModel.sharePhoto()
+
+            assertFalse(viewModel.shareMenu.value.hasPhoto)
+            assertEquals("Não foi possível compartilhar a foto.", viewModel.shareMenu.value.error)
+        }
+
+    @Test
+    fun `cancelling the share sheet does not set an error`() =
+        runTest {
+            val viewModel = viewModel(null, FakeMapOpener())
+            awaitExpense(viewModel)
+
+            viewModel.openShare()
+            viewModel.shareCard()
+            runCurrent()
+            viewModel.consumeImageShare()
+
+            assertFalse(viewModel.shareMenu.value.visible)
+            assertEquals(null, viewModel.shareMenu.value.error)
+            assertEquals(null, viewModel.shareMenu.value.pendingImagePath)
         }
 
     @Test
@@ -124,7 +179,7 @@ class ExpenseDetailViewModelTest {
                 )
             awaitExpense(viewModel)
 
-            viewModel.openShare()
+            viewModel.openLinkShare()
             runCurrent()
             viewModel.createShare()
             runCurrent()
@@ -148,13 +203,21 @@ class ExpenseDetailViewModelTest {
     private fun viewModel(
         location: ExpenseLocation?,
         opener: MapOpener,
-    ): ExpenseDetailViewModel = viewModel(location, opener, FakeExpenseShareRepository(), FakeSessionManager())
+    ): ExpenseDetailViewModel =
+        viewModel(
+            location,
+            opener,
+            FakeExpenseShareRepository(),
+            FakeSessionManager(),
+            FakeExpenseImageShareStore(),
+        )
 
     private fun viewModel(
         location: ExpenseLocation?,
         opener: MapOpener,
         shares: FakeExpenseShareRepository,
         session: FakeSessionManager,
+        images: FakeExpenseImageShareStore = FakeExpenseImageShareStore(),
     ): ExpenseDetailViewModel {
         val expense =
             Expense(
@@ -170,6 +233,7 @@ class ExpenseDetailViewModelTest {
             mapOpener = opener,
             sessionManager = session,
             shares = shares,
+            imageShareStore = images,
         )
     }
 

@@ -445,6 +445,12 @@
     <string name="expense_detail_map_missing">Nenhum app de mapas instalado neste aparelho.</string>
     <string name="expense_share">Compartilhar</string>
     <string name="expense_share_title">Compartilhar nota</string>
+    <string name="expense_share_card">Compartilhar cartão</string>
+    <string name="expense_share_photo">Compartilhar foto</string>
+    <string name="expense_share_link">Compartilhar link</string>
+    <string name="expense_share_image_error">Não foi possível compartilhar a imagem.</string>
+    <string name="expense_share_photo_error">Não foi possível compartilhar a foto.</string>
+    <string name="expense_share_card_error">Não foi possível compartilhar o cartão.</string>
     <string name="expense_share_create">Criar link</string>
     <string name="expense_share_copy">Copiar</string>
     <string name="expense_share_revoke">Revogar</string>

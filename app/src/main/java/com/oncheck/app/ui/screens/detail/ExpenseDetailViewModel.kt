@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.ActiveExpenseShare
 import com.oncheck.app.domain.model.Expense
+import com.oncheck.app.domain.model.ExpenseShareCard
+import com.oncheck.app.domain.repository.ExpenseImageShareStore
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.ExpenseShareRepository
 import com.oncheck.app.domain.repository.MapOpenResult
@@ -30,6 +32,14 @@ data class ExpenseShareDialogState(
     val error: String? = null,
 )
 
+data class ExpenseShareMenuState(
+    val visible: Boolean = false,
+    val hasPhoto: Boolean = false,
+    val loading: Boolean = false,
+    val pendingImagePath: String? = null,
+    val error: String? = null,
+)
+
 @HiltViewModel
 class ExpenseDetailViewModel
     @Inject
@@ -39,6 +49,7 @@ class ExpenseDetailViewModel
         private val mapOpener: MapOpener,
         private val sessionManager: SessionManager,
         private val shares: ExpenseShareRepository,
+        private val imageShareStore: ExpenseImageShareStore,
     ) : ViewModel() {
         val expenseId: String = requireNotNull(savedStateHandle["id"])
 
@@ -63,6 +74,21 @@ class ExpenseDetailViewModel
 
         private val _shareDialog = MutableStateFlow(ExpenseShareDialogState())
         val shareDialog = _shareDialog.asStateFlow()
+
+        private val _shareMenu = MutableStateFlow(ExpenseShareMenuState())
+        val shareMenu = _shareMenu.asStateFlow()
+
+        init {
+            viewModelScope.launch {
+                try {
+                    imageShareStore.clearStale()
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    // A limpeza do cache não impede abrir o detalhe.
+                }
+            }
+        }
 
         fun deleteExpense() {
             if (_deleteState.value == UiState.Loading) return
@@ -93,6 +119,57 @@ class ExpenseDetailViewModel
         }
 
         fun openShare() {
+            val expense = (uiState.value as? UiState.Success)?.data ?: return
+            _shareMenu.value =
+                ExpenseShareMenuState(
+                    visible = true,
+                    hasPhoto = !expense.receiptPhotoPath.isNullOrBlank(),
+                )
+        }
+
+        fun shareCard() {
+            val expense = (uiState.value as? UiState.Success)?.data ?: return
+            prepareImageShare("Não foi possível compartilhar o cartão.") {
+                imageShareStore.prepareCard(ExpenseShareCard.from(expense))
+            }
+        }
+
+        fun sharePhoto() {
+            val photoPath = (uiState.value as? UiState.Success)?.data?.receiptPhotoPath
+            if (photoPath.isNullOrBlank()) {
+                _shareMenu.value =
+                    _shareMenu.value.copy(
+                        visible = true,
+                        error = "Não foi possível compartilhar a foto.",
+                    )
+                return
+            }
+            prepareImageShare("Não foi possível compartilhar a foto.") {
+                imageShareStore.preparePhoto(photoPath)
+            }
+        }
+
+        fun consumeImageShare() {
+            _shareMenu.value = ExpenseShareMenuState()
+        }
+
+        fun reportImageShareError(message: String) {
+            _shareMenu.value =
+                _shareMenu.value.copy(
+                    visible = true,
+                    loading = false,
+                    pendingImagePath = null,
+                    error = message,
+                )
+        }
+
+        fun dismissShareMenu() {
+            if (_shareMenu.value.loading) return
+            _shareMenu.value = ExpenseShareMenuState()
+        }
+
+        fun openLinkShare() {
+            _shareMenu.value = ExpenseShareMenuState()
             if (sessionManager.currentUserId() == null) {
                 _shareDialog.value =
                     ExpenseShareDialogState(
@@ -159,5 +236,32 @@ class ExpenseDetailViewModel
         fun dismissShare() {
             if (_shareDialog.value.loading) return
             _shareDialog.value = ExpenseShareDialogState()
+        }
+
+        private fun prepareImageShare(
+            fallbackMessage: String,
+            prepare: suspend () -> String,
+        ) {
+            if (_shareMenu.value.loading) return
+            viewModelScope.launch {
+                _shareMenu.value = _shareMenu.value.copy(visible = true, loading = true, error = null)
+                try {
+                    val path = prepare()
+                    _shareMenu.value =
+                        _shareMenu.value.copy(
+                            loading = false,
+                            pendingImagePath = path,
+                        )
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    _shareMenu.value =
+                        _shareMenu.value.copy(
+                            loading = false,
+                            pendingImagePath = null,
+                            error = exception.message ?: fallbackMessage,
+                        )
+                }
+            }
         }
     }

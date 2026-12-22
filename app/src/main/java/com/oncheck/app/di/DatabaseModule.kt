@@ -7,6 +7,7 @@ import com.oncheck.app.data.local.AvatarEncoderImpl
 import com.oncheck.app.data.local.CategoryDao
 import com.oncheck.app.data.local.ContentResolverCsvWriter
 import com.oncheck.app.data.local.ExpenseDao
+import com.oncheck.app.data.local.ExpenseImageShareStoreImpl
 import com.oncheck.app.data.local.ExpenseItemDao
 import com.oncheck.app.data.local.ExpenseShareLinkDao
 import com.oncheck.app.data.local.FamilyDao
@@ -44,6 +45,7 @@ import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.AvatarEncoder
 import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.DeadlineReminderScheduler
+import com.oncheck.app.domain.repository.ExpenseImageShareStore
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.ExpenseShareRepository
 import com.oncheck.app.domain.repository.FamilyInviteRepository
@@ -78,6 +80,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindExpenseShareRepository(implementation: ExpenseShareRepositoryImpl): ExpenseShareRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindExpenseImageShareStore(implementation: ExpenseImageShareStoreImpl): ExpenseImageShareStore
 
     @Binds
     @Singleton
