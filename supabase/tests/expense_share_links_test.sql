@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(14);
+select plan(20);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'share-owner@example.test'),
@@ -133,6 +133,77 @@ select throws_ok(
   '42501',
   null,
   'another account cannot revoke'
+);
+
+reset role;
+set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}';
+set local role authenticated;
+
+select lives_ok(
+  $$ select public.create_expense_share(
+       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+       'fffffffffffffffffffffffffffffffffffffffffff',
+       '{"merchant_name":"Padaria","amount_cents":1250,"date":1,"category_label":"Alimentação","has_photo":true}'::jsonb
+     ) $$,
+  'owner creates a share with photo'
+);
+
+reset role;
+
+insert into storage.objects (bucket_id, name, owner)
+values (
+  'shared-receipts',
+  'fffffffffffffffffffffffffffffffffffffffffff.jpg',
+  '11111111-1111-4111-8111-111111111111'
+);
+
+set local role anon;
+
+select throws_ok(
+  $$ select token from public.expense_share_links $$,
+  '42501',
+  null,
+  'anon cannot select share links'
+);
+
+select is(
+  (select count(*)::integer from storage.objects
+    where bucket_id = 'shared-receipts'
+      and name = 'fffffffffffffffffffffffffffffffffffffffffff.jpg'),
+  1,
+  'anon reads the active shared photo'
+);
+
+reset role;
+set local request.jwt.claims = '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}';
+set local role authenticated;
+
+select is(
+  (select count(*)::integer from storage.objects
+    where bucket_id = 'shared-receipts'
+      and name = 'fffffffffffffffffffffffffffffffffffffffffff.jpg'),
+  1,
+  'another account reads the active shared photo'
+);
+
+reset role;
+set local request.jwt.claims = '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}';
+set local role authenticated;
+
+select lives_ok(
+  $$ select public.revoke_expense_share('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') $$,
+  'owner revokes the photo share'
+);
+
+reset role;
+set local role anon;
+
+select is(
+  (select count(*)::integer from storage.objects
+    where bucket_id = 'shared-receipts'
+      and name = 'fffffffffffffffffffffffffffffffffffffffffff.jpg'),
+  0,
+  'anon cannot read the photo after revoke'
 );
 
 select * from finish();
