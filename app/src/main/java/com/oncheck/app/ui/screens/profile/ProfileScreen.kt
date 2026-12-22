@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,6 +29,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -76,7 +78,7 @@ import java.util.Date
 fun ProfileScreen(
     onSignIn: () -> Unit,
     onManageAccount: () -> Unit,
-    onAppearance: () -> Unit,
+    onSettings: () -> Unit,
     onHistory: () -> Unit,
     onTrash: () -> Unit,
     unreadNotifications: Int,
@@ -113,6 +115,12 @@ fun ProfileScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.tab_profile)) },
                 actions = {
+                    IconButton(onClick = onSettings) {
+                        Icon(
+                            Icons.Outlined.Settings,
+                            contentDescription = stringResource(R.string.settings_open),
+                        )
+                    }
                     TopBarActions(
                         unreadNotifications = unreadNotifications,
                         onTrash = onTrash,
@@ -174,12 +182,6 @@ fun ProfileScreen(
                         onManageAccount = onManageAccount,
                         onSignOut = { signOutStep = SignOutStep.CHOOSE },
                     )
-            }
-            OutlinedButton(
-                onClick = onAppearance,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.appearance_open))
             }
             Feedback(state)
         }

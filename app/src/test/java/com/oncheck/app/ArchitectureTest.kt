@@ -82,6 +82,8 @@ class ArchitectureTest {
                 "/screens/detail/",
                 // Importar a nota compartilhada exige conta. Ver o link não exige.
                 "/screens/share/",
+                // Configurações mostra o estado da conta e o sync. O visitante continua com as opções locais.
+                "/screens/settings/",
             )
         val session = Regex("""SessionManager|AuthRepository|SyncRepository|domain\.model\.Session""")
         val offenders =

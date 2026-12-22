@@ -656,6 +656,35 @@
     <string name="notification_channel_activity_name">Atividade</string>
     <string name="notification_channel_activity_description">Atividade de despesas e notas.</string>
 
+    <string name="settings_open">Configurações</string>
+    <string name="settings_title">Configurações</string>
+    <string name="settings_account">Conta</string>
+    <string name="settings_appearance">Aparência</string>
+    <string name="settings_notifications">Notificações</string>
+    <string name="settings_data">Dados</string>
+    <string name="settings_about">Sobre</string>
+    <string name="settings_account_guest">Visitante</string>
+    <string name="settings_notifications_on">%1$d dias, com lembrete ligado</string>
+    <string name="settings_notifications_off">%1$d dias, lembretes desligados</string>
+    <string name="settings_data_local_only">Só neste aparelho</string>
+    <string name="settings_data_export">Exportar CSV</string>
+    <string name="settings_data_export_success">Despesas exportadas em CSV.</string>
+    <string name="settings_data_clear">Apagar dados deste aparelho</string>
+    <string name="settings_data_clear_title">Apagar dados deste aparelho?</string>
+    <string name="settings_data_clear_message">As despesas, categorias, fotos de recibos e comprovantes deste aparelho serão apagados. Isso não pode ser desfeito. A nuvem não é alterada. Com uma conta, sincronizar de novo pode trazer de volta o que já estava na nuvem. O que ainda não foi sincronizado será perdido.</string>
+    <string name="settings_data_clear_confirm">Apagar</string>
+    <string name="settings_data_clear_success">Dados deste aparelho apagados.</string>
+    <plurals name="settings_data_pending">
+        <item quantity="one">%1$d despesa pendente de sincronização</item>
+        <item quantity="other">%1$d despesas pendentes de sincronização</item>
+    </plurals>
+    <string name="settings_about_version">Versão %1$s</string>
+    <string name="settings_about_version_title">Versão</string>
+    <string name="settings_about_licenses">Licenças de código aberto</string>
+    <string name="settings_about_privacy">Política de privacidade</string>
+    <string name="settings_license_missing">Não foi possível abrir esta licença.</string>
+    <string name="settings_load_error">Não foi possível carregar as configurações.</string>
+
     <string name="appearance_open">Aparência</string>
     <string name="appearance_title">Aparência</string>
     <string name="appearance_theme_title">Tema</string>

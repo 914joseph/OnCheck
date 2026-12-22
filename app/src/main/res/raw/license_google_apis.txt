@@ -1,0 +1,6 @@
+Google APIs Terms of Service
+
+O ML Kit Text Recognition é um serviço do Google. O uso no aparelho segue os
+termos das APIs do Google, além da licença do SDK Android.
+
+https://developers.google.com/terms

@@ -9,6 +9,9 @@ interface PaymentReceiptStore {
 
     suspend fun delete(paymentId: String)
 
+    /** Apaga todos os comprovantes deste aparelho. A nuvem não é tocada. */
+    suspend fun deleteAll()
+
     fun localPath(paymentId: String): String
 
     suspend fun exists(paymentId: String): Boolean

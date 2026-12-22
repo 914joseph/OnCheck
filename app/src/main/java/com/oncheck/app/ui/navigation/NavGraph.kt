@@ -69,6 +69,12 @@ import com.oncheck.app.ui.screens.profile.ProfileScreen
 import com.oncheck.app.ui.screens.review.ExpenseEditScreen
 import com.oncheck.app.ui.screens.review.ReviewExpenseScreen
 import com.oncheck.app.ui.screens.scanner.ScannerScreen
+import com.oncheck.app.ui.screens.settings.SettingsAboutScreen
+import com.oncheck.app.ui.screens.settings.SettingsDataScreen
+import com.oncheck.app.ui.screens.settings.SettingsLicenseDetailScreen
+import com.oncheck.app.ui.screens.settings.SettingsLicensesScreen
+import com.oncheck.app.ui.screens.settings.SettingsPrivacyScreen
+import com.oncheck.app.ui.screens.settings.SettingsScreen
 import com.oncheck.app.ui.screens.share.SharedNoteScreen
 import com.oncheck.app.ui.screens.trash.TrashScreen
 import com.oncheck.app.ui.screens.welcome.WelcomeScreen
@@ -184,7 +190,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onNotifications = { navController.navigate(NotificationsRoute) },
                 onSignIn = { navController.navigate(SignInRoute) },
                 onManageAccount = { navController.navigate(AccountSettingsRoute) },
-                onAppearance = { navController.navigate(AppearanceRoute) },
+                onSettings = { navController.navigate(SettingsRoute) },
                 onExpenseClick = { id -> navController.navigate(ExpenseDetailRoute(id)) },
                 onSharedExpenseClick = { id -> navController.navigate(FamilyExpenseDetailRoute(id)) },
                 deletedExpenseId = deletedExpenseId,
@@ -228,6 +234,43 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
         }
         composable<AppearanceRoute> {
             AppearanceScreen(onBack = { navController.popBackStack() })
+        }
+        composable<SettingsRoute> {
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onManageAccount = { navController.navigate(AccountSettingsRoute) },
+                onSignIn = { navController.navigate(SignInRoute) },
+                onAppearance = { navController.navigate(AppearanceRoute) },
+                onNotifications = { navController.navigate(ReminderPreferencesRoute) },
+                onData = { navController.navigate(SettingsDataRoute) },
+                onAbout = { navController.navigate(SettingsAboutRoute) },
+            )
+        }
+        composable<SettingsDataRoute> {
+            SettingsDataScreen(onBack = { navController.popBackStack() })
+        }
+        composable<SettingsAboutRoute> {
+            SettingsAboutScreen(
+                onBack = { navController.popBackStack() },
+                onLicenses = { navController.navigate(SettingsLicensesRoute) },
+                onPrivacy = { navController.navigate(SettingsPrivacyRoute) },
+            )
+        }
+        composable<SettingsLicensesRoute> {
+            SettingsLicensesScreen(
+                onBack = { navController.popBackStack() },
+                onOpenLicense = { id -> navController.navigate(SettingsLicenseRoute(id)) },
+            )
+        }
+        composable<SettingsLicenseRoute> { entry ->
+            val route = entry.toRoute<SettingsLicenseRoute>()
+            SettingsLicenseDetailScreen(
+                libraryId = route.libraryId,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable<SettingsPrivacyRoute> {
+            SettingsPrivacyScreen(onBack = { navController.popBackStack() })
         }
         composable<ScannerRoute> {
             ScannerScreen(
@@ -464,7 +507,7 @@ private fun MainScreen(
     onNotifications: () -> Unit,
     onSignIn: () -> Unit,
     onManageAccount: () -> Unit,
-    onAppearance: () -> Unit,
+    onSettings: () -> Unit,
     onExpenseClick: (String) -> Unit,
     onSharedExpenseClick: (String) -> Unit,
     deletedExpenseId: String?,
@@ -603,7 +646,7 @@ private fun MainScreen(
                     ProfileScreen(
                         onSignIn = onSignIn,
                         onManageAccount = onManageAccount,
-                        onAppearance = onAppearance,
+                        onSettings = onSettings,
                         onHistory = onHistory,
                         onTrash = onTrash,
                         unreadNotifications = unreadNotifications,

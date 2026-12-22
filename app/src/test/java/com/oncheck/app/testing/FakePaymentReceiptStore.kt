@@ -17,6 +17,10 @@ class FakePaymentReceiptStore : PaymentReceiptStore {
         files.remove(paymentId)
     }
 
+    override suspend fun deleteAll() {
+        files.clear()
+    }
+
     override fun localPath(paymentId: String): String = "/tmp/payments/$paymentId.jpg"
 
     override suspend fun exists(paymentId: String): Boolean = files.containsKey(paymentId)

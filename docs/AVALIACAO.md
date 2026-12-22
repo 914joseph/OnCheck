@@ -416,9 +416,11 @@ AV-39 passou no emulador API 37, em build de debug deste branch, com duas contas
 | AV-120 | Sem conta, abra o detalhe de uma nota e toque em **Compartilhar**. Depois abra um token inventado e um link revogado. | O visitante lê "Entre para compartilhar esta nota." Token inventado diz "Este link não é válido." Link revogado diz "Este link foi revogado." | ⏳ |
 | AV-121 | Com conta, abra o link de outra nota e toque em **Importar para minhas despesas**. Gire a tela. Sem conta, abra o mesmo link. | A cópia aparece nas despesas com outro id; a original permanece. Girar não duplica. Sem conta, a tela pede **Entrar** e não importa. | ⏳ |
 | AV-44 | No detalhe, toque em **Compartilhar**. Envie o cartão e, se houver, a foto. Cancele a folha. | O seletor do sistema abre com a imagem. O cartão mostra estabelecimento, valor, data e categoria. Sem foto, a opção da foto não aparece. Cancelar não mostra erro. | ⏳ |
-| AV-45 | No Perfil, toque em **Aparência**. Troque o tema entre Sistema, Claro e Escuro, volte à Home e feche o app. | A escolha persiste, vale no app inteiro e nenhuma tela fica ilegível. **Sistema** segue o tema do aparelho. | ✅ |
-| AV-122 | No Android 12 ou mais novo, em Perfil > **Aparência**, ligue **Cor dinâmica**, confira a Home e o Perfil, desligue e feche o app. | A opção aparece; ligar e desligar muda as cores na hora; a escolha persiste; o texto continua legível no claro e no escuro. | ✅ |
-| AV-46 | Abra Configurações > Sobre. | A versão do app, as licenças de código aberto e a política de privacidade aparecem. | ⏳ |
+| AV-45 | No Perfil, toque na engrenagem e em **Aparência**. Troque o tema entre Sistema, Claro e Escuro, volte à Home e feche o app. | A escolha persiste, vale no app inteiro e nenhuma tela fica ilegível. **Sistema** segue o tema do aparelho. | ✅ |
+| AV-122 | No Android 12 ou mais novo, em Perfil > engrenagem > **Aparência**, ligue **Cor dinâmica**, confira a Home e o Perfil, desligue e feche o app. | A opção aparece; ligar e desligar muda as cores na hora; a escolha persiste; o texto continua legível no claro e no escuro. | ✅ |
+| AV-123 | No Perfil, toque na engrenagem. Abra Conta, Aparência, Notificações, Dados e Sobre. Repita como visitante. | Cada seção mostra o estado atual e navega. O visitante vê **Visitante** em Conta e não vê troca de e-mail nem exclusão. | ✅ |
+| AV-46 | Abra Configurações > Sobre. | A versão do app, as licenças de código aberto e a política de privacidade aparecem. | ✅ |
+| AV-124 | Em Configurações > Dados, exporte o CSV, cancele o seletor e abra o arquivo. Cancele o apagar e depois confirme. Com conta, confira o sync e **Tentar novamente** se houver falha. | O CSV usa `;`. Cancelar o seletor não mostra erro. Cancelar o apagar mantém as despesas. Confirmar apaga só o aparelho e mantém a sessão. O sync aparece e permite tentar de novo. | ✅ |
 
 AV-43, AV-120 e AV-121 foram conferidos no emulador API 37, em build de debug deste
 branch. **Compartilhar** abriu o diálogo; **Criar link** mostrou o HTTPS
@@ -470,6 +472,44 @@ Reabrir o app manteve **Claro** e a cor dinâmica ligada (`16-reaberto-dinamica.
 **Sistema** e a cor dinâmica desligada foram restaurados. O modo visitante não foi aberto nesta
 passagem, para não encerrar a sessão da conta. O APK de release fica pendente.
 
+AV-123 passou no emulador API 37 em build de debug deste branch. Com a conta logada, a
+engrenagem do Perfil abriu Configurações (`capturas/feat-configuracoes-tela/12-perfil.png` e
+`13-configuracoes.png`). Conta mostrou o e-mail e abriu **Gerenciar conta** (`35-conta.png`).
+Aparência mostrou **Sistema** (`36-aparencia.png`). Notificações mostrou **3 dias, com lembrete
+ligado** (`37-notificacoes.png`). Dados mostrou **Pendente de sincronização** (`14-dados.png`).
+Sobre mostrou **Versão 1.0.0-dev** (`26-sobre.png`). O botão solto **Aparência** não está mais
+no Perfil. Depois de **Sair e manter os dados**, o Perfil mostrou **Modo visitante**
+(`38-perfil-visitante.png`). O hub mostrou **Visitante** em Conta e **Só neste aparelho** em
+Dados (`39-configuracoes-visitante.png`). Conta abriu **Entrar**, sem troca de e-mail nem
+exclusão (`40-conta-visitante.png`). Aparência, Notificações, Dados e Sobre abriram
+(`41-aparencia-visitante.png`, `42-notificacoes-visitante.png`, `43-dados-visitante.png` e
+`44-sobre-visitante.png`). Dados do visitante não mostrou botão de sync. A Home manteve
+**R$ 107,24**. A conta voltou a entrar; no diálogo das despesas deste aparelho, **Agora não**
+manteve as quatro notas (`47-conta-restaurada.png`). O APK de release fica pendente.
+
+AV-46 passou no emulador API 37, em build de debug deste branch. Sobre mostrou `1.0.0-dev`,
+igual a `BuildConfig.VERSION_NAME` (`26-sobre.png`). **Licenças de código aberto** listou as
+bibliotecas, inclusive ML Kit, Firebase e Supabase (`27-licencas.png` e `29-licencas-fim.png`).
+O toque abriu o texto Apache-2.0 e o MIT empacotados (`28-licenca-compose.png` e
+`30-licenca-supabase.png`). **Política de privacidade** abriu o documento local, com o envio ao
+Google e ao Supabase (`31-privacidade.png`). Com o modo avião ligado, versão, licença e política
+continuaram abrindo (`32-sobre-offline.png`, `33-licenca-offline.png` e
+`34-privacidade-offline.png`). O APK de release fica pendente.
+
+AV-124 passou no emulador API 37, em build de debug deste branch, com a conta já logada.
+**Exportar CSV** abriu o seletor com `despesas-2026-12-22.csv` (`15b-seletor-csv.png`). Cancelar
+o seletor voltou a Dados sem erro (`16-cancelar-seletor.png`). O arquivo gravado tinha BOM,
+`;` e as quatro despesas vivas, da mais recente para a mais antiga (`17-csv-salvo.png`).
+**Apagar dados deste aparelho** abriu o diálogo próprio (`19-dialogo-apagar.png`). **Cancelar**
+manteve as quatro pendências (`20-cancelar-apagar.png`). **Sincronizar agora** falhou e mostrou
+**Tentar novamente** (`21-sync-agora.png` e `22-tentar-novamente.png`). Confirmar o apagar
+mostrou "Dados deste aparelho apagados.", desabilitou **Exportar CSV** e manteve a sessão
+(`23-apos-apagar.png`). Ao reabrir, a sincronização trouxe de volta o que já estava na nuvem
+(`24-home-apos-apagar.png`). O banco, os recibos e os comprovantes de antes do teste foram
+restaurados; a Home voltou a **R$ 107,24** (`25-home-restaurada.png`). Como visitante, Dados
+mostrou **Só neste aparelho**, sem botão de sync, com exportar e apagar disponíveis
+(`43-dados-visitante.png`). O APK de release fica pendente.
+
 ### 5.10 Qualidade e casos de borda
 
 | ID | Passos | Resultado esperado | Estado |
@@ -479,7 +519,15 @@ passagem, para não encerrar a sessão da conta. O APK de release fica pendente.
 | AV-49 | Ative o TalkBack e percorra o fluxo de cadastro manual e o scanner. | Os controles têm rótulos e a ordem de foco faz sentido. | ⏳ |
 | AV-50 | Use o app no escuro e no claro. | Contraste suficiente; nenhuma tela branca inesperada. | ✅ |
 | AV-51 | Feche o app pelo recente e abra de novo no meio de uma revisão. | O comportamento é previsível: ou o estado é restaurado, ou o app volta para uma tela segura sem perder despesas salvas. | ✅ |
-| AV-52 | Instale uma versão nova por cima da anterior e abra. | Os dados locais continuam; a versão exibida em Sobre é a nova. | ⏳ |
+| AV-52 | Instale uma versão nova por cima da anterior e abra. | Os dados locais continuam; a versão exibida em Sobre é a nova. | ✅ |
+
+AV-52 passou no emulador API 37, em build de debug deste branch. Com `1.0.0-dev` instalado, a
+Home mostrava **R$ 107,24** (`capturas/feat-configuracoes-tela/48-home-antes-av52.png`). O APK
+`1.0.1-av52` (`versionCode` 2) foi instalado por cima. A Home manteve **R$ 107,24**
+(`49-home-apos-av52.png`) e Sobre mostrou `1.0.1-av52` (`50-sobre-av52.png`). Em seguida o APK
+padrão do branch, `1.0.0-dev`, voltou a ser instalado; os dados continuaram
+(`51-home-apk-branch.png`) e Sobre voltou a `1.0.0-dev` (`52-sobre-apk-branch.png`). O APK de
+release fica pendente.
 
 ### 5.11 Eventos
 

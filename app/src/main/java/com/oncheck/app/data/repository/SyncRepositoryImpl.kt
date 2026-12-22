@@ -29,6 +29,7 @@ import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteExpense
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.NotificationRepository
+import com.oncheck.app.domain.repository.PaymentReceiptStore
 import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.domain.repository.SyncMode
 import com.oncheck.app.domain.repository.SyncRepository
@@ -54,6 +55,7 @@ class SyncRepositoryImpl
         private val categoryDao: CategoryDao,
         private val preferences: SyncPreferences,
         private val receiptPhotoStore: ReceiptPhotoStore,
+        private val paymentReceiptStore: PaymentReceiptStore,
         private val expenseRepository: ExpenseRepository,
         private val notificationRepository: NotificationRepository,
     ) : SyncRepository {
@@ -107,6 +109,7 @@ class SyncRepositoryImpl
             withContext(Dispatchers.IO) {
                 database.clearAllTables()
                 receiptPhotoStore.deleteAll()
+                paymentReceiptStore.deleteAll()
                 categoryDao.insertAll(
                     ExpenseCategory.DEFAULT_CATEGORIES.map {
                         CategoryEntity(id = it.id, label = it.label, isDefault = true)
