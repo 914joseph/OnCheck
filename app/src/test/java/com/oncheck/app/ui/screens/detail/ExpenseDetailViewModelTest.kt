@@ -10,6 +10,9 @@ import com.oncheck.app.domain.model.TrashedExpense
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.MapOpenResult
 import com.oncheck.app.domain.repository.MapOpener
+import com.oncheck.app.testing.FakeExpenseShareRepository
+import com.oncheck.app.testing.FakeSessionManager
+import com.oncheck.app.testing.authenticatedSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -95,6 +98,48 @@ class ExpenseDetailViewModelTest {
             assertFalse(viewModel.mapError.value)
         }
 
+    @Test
+    fun `guest is asked to sign in before sharing`() =
+        runTest {
+            val shares = FakeExpenseShareRepository()
+            val viewModel = viewModel(null, FakeMapOpener(), shares, FakeSessionManager())
+            awaitExpense(viewModel)
+
+            viewModel.openShare()
+
+            assertEquals("Entre para compartilhar esta nota.", viewModel.shareDialog.value.message)
+            assertEquals(0, shares.createCount)
+        }
+
+    @Test
+    fun `owner creates and revokes the share link`() =
+        runTest {
+            val shares = FakeExpenseShareRepository()
+            val viewModel =
+                viewModel(
+                    null,
+                    FakeMapOpener(),
+                    shares,
+                    FakeSessionManager(authenticatedSession("user-1")),
+                )
+            awaitExpense(viewModel)
+
+            viewModel.openShare()
+            runCurrent()
+            viewModel.createShare()
+            runCurrent()
+
+            val created = viewModel.shareDialog.value.share
+            assertEquals(1, shares.createCount)
+            assertTrue(created?.httpsUrl?.startsWith("https://914joseph.github.io/OnCheck/n/?t=") == true)
+            assertFalse(created?.httpsUrl?.contains(viewModel.expenseId) == true)
+
+            viewModel.revokeShare()
+            runCurrent()
+            assertEquals(1, shares.revokeCount)
+            assertEquals(null, viewModel.shareDialog.value.share)
+        }
+
     private fun TestScope.awaitExpense(viewModel: ExpenseDetailViewModel) {
         backgroundScope.launch { viewModel.uiState.collect { } }
         runCurrent()
@@ -103,6 +148,13 @@ class ExpenseDetailViewModelTest {
     private fun viewModel(
         location: ExpenseLocation?,
         opener: MapOpener,
+    ): ExpenseDetailViewModel = viewModel(location, opener, FakeExpenseShareRepository(), FakeSessionManager())
+
+    private fun viewModel(
+        location: ExpenseLocation?,
+        opener: MapOpener,
+        shares: FakeExpenseShareRepository,
+        session: FakeSessionManager,
     ): ExpenseDetailViewModel {
         val expense =
             Expense(
@@ -116,6 +168,8 @@ class ExpenseDetailViewModelTest {
             savedStateHandle = SavedStateHandle(mapOf("id" to expense.id)),
             repository = FakeExpenseRepository(expense),
             mapOpener = opener,
+            sessionManager = session,
+            shares = shares,
         )
     }
 

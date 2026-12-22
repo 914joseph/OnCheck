@@ -1,5 +1,10 @@
 package com.oncheck.app.ui.screens.detail
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -19,6 +25,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -66,8 +74,12 @@ fun ExpenseDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val deleteState by viewModel.deleteState.collectAsStateWithLifecycle()
     val mapError by viewModel.mapError.collectAsStateWithLifecycle()
+    val shareDialog by viewModel.shareDialog.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var showRevokeConfirmation by remember { mutableStateOf(false) }
     var showPhotoInFullScreen by rememberSaveable { mutableStateOf(false) }
+    var shareActionError by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(deleteState) {
         if ((deleteState as? UiState.Success)?.data == true) onDeleted(viewModel.expenseId)
@@ -92,6 +104,12 @@ fun ExpenseDetailScreen(
                 },
                 actions = {
                     if (uiState is UiState.Success) {
+                        IconButton(onClick = viewModel::openShare) {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = stringResource(R.string.expense_share),
+                            )
+                        }
                         IconButton(onClick = { onEdit(viewModel.expenseId) }) {
                             Icon(
                                 Icons.Default.Edit,
@@ -210,6 +228,52 @@ fun ExpenseDetailScreen(
         ReceiptPhotoDialog(photoPath = receiptPhotoPath, onDismiss = { showPhotoInFullScreen = false })
     }
 
+    if (shareDialog.visible) {
+        ExpenseShareDialog(
+            state = shareDialog,
+            actionError = shareActionError,
+            onCreate = viewModel::createShare,
+            onCopy = { url ->
+                shareActionError = copyShareLink(context, url)
+            },
+            onShare = { url ->
+                shareActionError = sendShareLink(context, url)
+            },
+            onRevoke = { showRevokeConfirmation = true },
+            onDismiss = {
+                shareActionError = null
+                viewModel.dismissShare()
+            },
+        )
+    }
+
+    if (showRevokeConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!shareDialog.loading) showRevokeConfirmation = false },
+            title = { Text(stringResource(R.string.expense_share_revoke_title)) },
+            text = { Text(stringResource(R.string.expense_share_revoke_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRevokeConfirmation = false
+                        viewModel.revokeShare()
+                    },
+                    enabled = !shareDialog.loading,
+                ) {
+                    Text(stringResource(R.string.expense_share_revoke))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showRevokeConfirmation = false },
+                    enabled = !shareDialog.loading,
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
     if (showDeleteConfirmation) {
         AlertDialog(
             onDismissRequest = {
@@ -234,6 +298,91 @@ fun ExpenseDetailScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun ExpenseShareDialog(
+    state: ExpenseShareDialogState,
+    actionError: String?,
+    onCreate: () -> Unit,
+    onCopy: (String) -> Unit,
+    onShare: (String) -> Unit,
+    onRevoke: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val share = state.share
+    AlertDialog(
+        onDismissRequest = { if (!state.loading) onDismiss() },
+        title = { Text(stringResource(R.string.expense_share_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.loading) {
+                    CircularProgressIndicator()
+                }
+                state.message?.let { Text(it) }
+                if (share != null) {
+                    Text(stringResource(R.string.expense_share_valid_until, formatDate(share.expiresAt)))
+                    SelectionContainer {
+                        Text(share.httpsUrl)
+                    }
+                    TextButton(onClick = { onCopy(share.httpsUrl) }, enabled = !state.loading) {
+                        Text(stringResource(R.string.expense_share_copy))
+                    }
+                    TextButton(onClick = onRevoke, enabled = !state.loading) {
+                        Text(stringResource(R.string.expense_share_revoke))
+                    }
+                } else if (state.message == null && !state.loading) {
+                    TextButton(onClick = onCreate, enabled = !state.loading) {
+                        Text(stringResource(R.string.expense_share_create))
+                    }
+                }
+                (actionError ?: state.error)?.let { message ->
+                    Text(message, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            if (share != null) {
+                TextButton(
+                    onClick = { onShare(share.httpsUrl) },
+                    enabled = !state.loading,
+                ) {
+                    Text(stringResource(R.string.expense_share))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !state.loading) {
+                Text(stringResource(R.string.action_close))
+            }
+        },
+    )
+}
+
+private fun copyShareLink(
+    context: Context,
+    url: String,
+): String? {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.expense_share_title), url))
+    return null
+}
+
+private fun sendShareLink(
+    context: Context,
+    url: String,
+): String? {
+    val send =
+        Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, url)
+        }
+    return try {
+        context.startActivity(Intent.createChooser(send, context.getString(R.string.expense_share)))
+        null
+    } catch (ignored: ActivityNotFoundException) {
+        context.getString(R.string.expense_share_error)
     }
 }
 

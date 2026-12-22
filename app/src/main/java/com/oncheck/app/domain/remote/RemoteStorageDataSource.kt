@@ -22,6 +22,15 @@ interface RemoteStorageDataSource {
         path: String,
     ): ByteArray
 
+    /**
+     * Lê um objeto de bucket privado com o papel atual, inclusive `anon`.
+     * [download] exige sessão autenticada no Storage.
+     */
+    suspend fun downloadPublic(
+        bucket: String,
+        path: String,
+    ): ByteArray = download(bucket, path)
+
     suspend fun delete(
         bucket: String,
         paths: List<String>,

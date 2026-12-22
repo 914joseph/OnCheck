@@ -87,7 +87,10 @@ falha com uma mensagem em português.
 A exclusão de conta usa a função `delete_account()` da migration
 `supabase/migrations/20261214130000_delete_account.sql`, que também precisa estar aplicada no
 projeto de avaliação. Sem ela, a exclusão mostra uma mensagem em português, mantém a sessão e não
-apaga nada no aparelho. A troca de senha, estando logado, não depende de configuração extra do
+apaga nada no aparelho. O link da nota usa as migrations
+`supabase/migrations/20261222100000_expense_share_links.sql` e
+`supabase/migrations/20261222110000_current_expense_share_columns.sql`, que também precisam
+estar aplicadas no projeto de avaliação. Sem elas, criar o link falha. A troca de senha, estando logado, não depende de configuração extra do
 projeto. A recuperação por e-mail ("Esqueci a senha") depende de `oncheck://redefinir-senha` em
 **Authentication > URL Configuration > Redirect URLs**. Sem essa URL, o link do e-mail não abre o
 app.
@@ -409,10 +412,30 @@ AV-39 passou no emulador API 37, em build de debug deste branch, com duas contas
 
 | ID | Passos | Resultado esperado | Estado |
 |---|---|---|---|
-| AV-43 | Gere um link de compartilhamento de uma nota e abra em outro navegador. | A visualização é somente leitura, com validade, e não permite editar. | ⏳ |
+| AV-43 | No detalhe de uma nota, com conta, toque em **Compartilhar**, depois em **Criar link**. Copie o HTTPS e abra em outro navegador. No app, abra o mesmo endereço ou `oncheck://nota?token=`. | O link vale 7 dias e não contém o id da despesa. A página pede para abrir o OnCheck. A visualização mostra a nota, a foto se houver, e não oferece editar nem excluir. | ⏳ |
+| AV-120 | Sem conta, abra o detalhe de uma nota e toque em **Compartilhar**. Depois abra um token inventado e um link revogado. | O visitante lê "Entre para compartilhar esta nota." Token inventado diz "Este link não é válido." Link revogado diz "Este link foi revogado." | ⏳ |
+| AV-121 | Com conta, abra o link de outra nota e toque em **Importar para minhas despesas**. Gire a tela. Sem conta, abra o mesmo link. | A cópia aparece nas despesas com outro id; a original permanece. Girar não duplica. Sem conta, a tela pede **Entrar** e não importa. | ⏳ |
 | AV-44 | Compartilhe a foto ou o cartão da despesa pelo compartilhamento do Android. | O app de destino recebe o arquivo correto. | ⏳ |
 | AV-45 | Troque o tema entre Sistema, Claro e Escuro e feche o app. | A escolha persiste e nenhuma tela fica ilegível. | ⏳ |
 | AV-46 | Abra Configurações > Sobre. | A versão do app, as licenças de código aberto e a política de privacidade aparecem. | ⏳ |
+
+AV-43, AV-120 e AV-121 foram conferidos no emulador API 37, em build de debug deste
+branch. **Compartilhar** abriu o diálogo; **Criar link** mostrou o HTTPS
+sem o id da despesa e "Válido até 29/12/2026." **Copiar** e a folha do sistema levaram o mesmo
+endereço. Com o app fechado, `oncheck://nota?token=` abriu a visualização somente leitura, com
+valor, data e categoria, sem editar nem excluir. **Importar para minhas despesas** criou outra
+nota com id novo; a original permaneceu; girar a tela não duplicou. Token vazio ou inventado
+mostrou "Este link não é válido." **Revogar** pediu confirmação; o mesmo link depois mostrou
+"Este link foi revogado." Sem conta, o detalhe mostrou "Entre para compartilhar esta nota." e a
+visualização mostrou a foto, "Entre para importar esta nota." e **Entrar**, sem importar. A
+segunda conta importou o link de outra pessoa: a cópia ficou com outro id e outro dono; a
+original permaneceu. A nota com recibo mostrou a foto na visualização, inclusive sem sessão,
+depois da migration `20261222120000_shared_receipts_anon_read.sql`. A página
+`https://914joseph.github.io/OnCheck/n/?t=` respondeu 200 enquanto o Pages apontava para este
+branch e abriu o OnCheck. O mesmo token, com `expires_at` no passado, mostrou "Este link
+expirou." O App Link verificado continua pendente: o intent-filter HTTPS não leva `autoVerify`,
+`https://914joseph.github.io/.well-known/assetlinks.json` responde 404 e o domínio do pacote
+ficou sem verificação. O APK de release também fica pendente.
 
 ### 5.10 Qualidade e casos de borda
 
@@ -452,6 +475,7 @@ atual não é falha. O contrato está na seção 2.6 do roadmap.
 - Quando você confirma o envio das despesas deste aparelho, ou toca em **Sincronizar agora**, o e-mail da conta, as categorias e as
   despesas (sem os itens da nota e sem a foto) ficam no Supabase. O RLS isola os dados de cada
   conta. O comprovante da família, quando anexado, sobe para um bucket privado do Supabase Storage. O banco guarda só o caminho do arquivo. A leitura usa URL assinada de curta duração.
+- Se você cria um link da nota, o instantâneo (estabelecimento, valor, data, categoria, observações, itens e local) e, se houver, a foto ficam no Supabase por 7 dias ou até você revogar. Quem tiver o link vê esses dados sem entrar na conta.
 - A localização só é usada quando você pede "usar localização atual" e concede a permissão.
 - Para transformar a localização em endereço e para buscar um endereço digitado, o app envia as coordenadas ou o texto da busca ao serviço de geocodificação do sistema, que no Android é do Google.
 - O app não vende dados nem usa anúncios. Consulte a política de privacidade publicada antes da

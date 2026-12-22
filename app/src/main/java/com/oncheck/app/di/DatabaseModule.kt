@@ -8,6 +8,7 @@ import com.oncheck.app.data.local.CategoryDao
 import com.oncheck.app.data.local.ContentResolverCsvWriter
 import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ExpenseItemDao
+import com.oncheck.app.data.local.ExpenseShareLinkDao
 import com.oncheck.app.data.local.FamilyDao
 import com.oncheck.app.data.local.FamilyInviteDao
 import com.oncheck.app.data.local.FamilyMemberDao
@@ -27,6 +28,7 @@ import com.oncheck.app.data.notification.WorkManagerDeadlineReminderScheduler
 import com.oncheck.app.data.repository.AccountRepositoryImpl
 import com.oncheck.app.data.repository.AuthRepositoryImpl
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
+import com.oncheck.app.data.repository.ExpenseShareRepositoryImpl
 import com.oncheck.app.data.repository.FamilyInviteRepositoryImpl
 import com.oncheck.app.data.repository.FamilyRepositoryImpl
 import com.oncheck.app.data.repository.NotificationRepositoryImpl
@@ -43,6 +45,7 @@ import com.oncheck.app.domain.repository.AvatarEncoder
 import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.DeadlineReminderScheduler
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.domain.repository.ExpenseShareRepository
 import com.oncheck.app.domain.repository.FamilyInviteRepository
 import com.oncheck.app.domain.repository.FamilyPhotoStore
 import com.oncheck.app.domain.repository.FamilyRepository
@@ -71,6 +74,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindExpenseRepository(implementation: ExpenseRepositoryImpl): ExpenseRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindExpenseShareRepository(implementation: ExpenseShareRepositoryImpl): ExpenseShareRepository
 
     @Binds
     @Singleton
@@ -174,6 +181,7 @@ object DatabaseModule {
                 AppDatabase.MIGRATION_9_10,
                 AppDatabase.MIGRATION_10_11,
                 AppDatabase.MIGRATION_11_12,
+                AppDatabase.MIGRATION_12_13,
             ).addCallback(AppDatabase.CALLBACK)
             .build()
 
@@ -213,4 +221,7 @@ object DatabaseModule {
     @Provides
     fun provideSharedExpenseRecorderDao(database: AppDatabase): SharedExpenseRecorderDao =
         database.sharedExpenseRecorderDao()
+
+    @Provides
+    fun provideExpenseShareLinkDao(database: AppDatabase): ExpenseShareLinkDao = database.expenseShareLinkDao()
 }

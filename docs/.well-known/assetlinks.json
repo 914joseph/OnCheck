@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.oncheck.app",
+      "sha256_cert_fingerprints": [
+        "13:A8:90:76:3E:DE:CD:B9:86:53:7F:25:12:28:B9:72:44:C6:27:17:ED:1D:DA:91:D2:5E:29:33:2E:3D:63:EF"
+      ]
+    }
+  }
+]

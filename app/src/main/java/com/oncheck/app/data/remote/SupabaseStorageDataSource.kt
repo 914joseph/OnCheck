@@ -36,6 +36,16 @@ class SupabaseStorageDataSource
             path: String,
         ): ByteArray = remoteCall { storage.from(bucket).downloadAuthenticated(path) }
 
+        override suspend fun downloadPublic(
+            bucket: String,
+            path: String,
+        ): ByteArray =
+            remoteCall {
+                // Bucket privado: /object/public exige bucket público. O papel anon ainda
+                // manda a chave publicável em /object/authenticated e o RLS decide.
+                storage.from(bucket).downloadAuthenticated(path)
+            }
+
         override suspend fun delete(
             bucket: String,
             paths: List<String>,

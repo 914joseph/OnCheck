@@ -71,4 +71,17 @@ interface RemoteDataSource {
     suspend fun upsertFamilies(rows: List<RemoteFamilyWrite>) = Unit
 
     suspend fun upsertFamilyMembers(rows: List<RemoteFamilyMemberWrite>) = Unit
+
+    suspend fun createExpenseShare(
+        expenseId: String,
+        token: String,
+        snapshot: RemoteExpenseShareSnapshot,
+    ): RemoteExpenseShareCreated = throw RemoteException(RemoteError.UNKNOWN)
+
+    suspend fun revokeExpenseShare(expenseId: String): String? = null
+
+    suspend fun currentExpenseShare(expenseId: String): RemoteExpenseShareCurrent? = null
+
+    suspend fun resolveExpenseShare(token: String): RemoteExpenseShareResolution =
+        RemoteExpenseShareResolution(outcome = "NOT_FOUND")
 }

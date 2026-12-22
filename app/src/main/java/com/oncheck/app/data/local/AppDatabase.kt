@@ -20,8 +20,9 @@ import com.oncheck.app.domain.model.ExpenseCategory
         ShareEntity::class,
         PaymentEntity::class,
         SharedExpenseRecorderEntity::class,
+        ExpenseShareLinkEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -48,6 +49,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun paymentDao(): PaymentDao
 
     abstract fun sharedExpenseRecorderDao(): SharedExpenseRecorderDao
+
+    abstract fun expenseShareLinkDao(): ExpenseShareLinkDao
 
     companion object {
         val MIGRATION_1_2 =
@@ -331,6 +334,29 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                     db.execSQL("CREATE INDEX IF NOT EXISTS `index_payments_cycleId` ON `payments` (`cycleId`)")
                     db.execSQL("CREATE INDEX IF NOT EXISTS `index_payments_memberId` ON `payments` (`memberId`)")
+                }
+            }
+
+        val MIGRATION_12_13 =
+            object : Migration(12, 13) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `expense_share_links` (
+                            `expenseId` TEXT NOT NULL,
+                            `token` TEXT NOT NULL,
+                            `expiresAt` INTEGER NOT NULL,
+                            `createdAt` INTEGER NOT NULL,
+                            PRIMARY KEY(`expenseId`),
+                            FOREIGN KEY(`expenseId`) REFERENCES `expenses`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS `index_expense_share_links_token` " +
+                            "ON `expense_share_links` (`token`)",
+                    )
                 }
             }
 

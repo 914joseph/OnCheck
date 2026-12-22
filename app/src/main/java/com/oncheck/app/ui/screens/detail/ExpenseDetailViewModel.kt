@@ -3,10 +3,13 @@ package com.oncheck.app.ui.screens.detail
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.oncheck.app.domain.model.ActiveExpenseShare
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.domain.repository.ExpenseShareRepository
 import com.oncheck.app.domain.repository.MapOpenResult
 import com.oncheck.app.domain.repository.MapOpener
+import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -19,6 +22,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class ExpenseShareDialogState(
+    val visible: Boolean = false,
+    val loading: Boolean = false,
+    val share: ActiveExpenseShare? = null,
+    val message: String? = null,
+    val error: String? = null,
+)
+
 @HiltViewModel
 class ExpenseDetailViewModel
     @Inject
@@ -26,6 +37,8 @@ class ExpenseDetailViewModel
         savedStateHandle: SavedStateHandle,
         private val repository: ExpenseRepository,
         private val mapOpener: MapOpener,
+        private val sessionManager: SessionManager,
+        private val shares: ExpenseShareRepository,
     ) : ViewModel() {
         val expenseId: String = requireNotNull(savedStateHandle["id"])
 
@@ -47,6 +60,9 @@ class ExpenseDetailViewModel
 
         private val _mapError = MutableStateFlow(false)
         val mapError = _mapError.asStateFlow()
+
+        private val _shareDialog = MutableStateFlow(ExpenseShareDialogState())
+        val shareDialog = _shareDialog.asStateFlow()
 
         fun deleteExpense() {
             if (_deleteState.value == UiState.Loading) return
@@ -74,5 +90,74 @@ class ExpenseDetailViewModel
             if (mapOpener.open(location) == MapOpenResult.NO_MAP_APP) {
                 _mapError.value = true
             }
+        }
+
+        fun openShare() {
+            if (sessionManager.currentUserId() == null) {
+                _shareDialog.value =
+                    ExpenseShareDialogState(
+                        visible = true,
+                        message = "Entre para compartilhar esta nota.",
+                    )
+                return
+            }
+            viewModelScope.launch {
+                _shareDialog.value = ExpenseShareDialogState(visible = true, loading = true)
+                try {
+                    val current = shares.currentShare(expenseId)
+                    _shareDialog.value = ExpenseShareDialogState(visible = true, share = current)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    _shareDialog.value =
+                        ExpenseShareDialogState(
+                            visible = true,
+                            error = exception.message ?: "Não foi possível criar o link.",
+                        )
+                }
+            }
+        }
+
+        fun createShare() {
+            if (_shareDialog.value.loading) return
+            viewModelScope.launch {
+                _shareDialog.value = _shareDialog.value.copy(loading = true, error = null)
+                try {
+                    val created = shares.createShare(expenseId)
+                    _shareDialog.value = ExpenseShareDialogState(visible = true, share = created)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    _shareDialog.value =
+                        _shareDialog.value.copy(
+                            loading = false,
+                            error = exception.message ?: "Não foi possível criar o link.",
+                        )
+                }
+            }
+        }
+
+        fun revokeShare() {
+            if (_shareDialog.value.loading) return
+            viewModelScope.launch {
+                _shareDialog.value = _shareDialog.value.copy(loading = true, error = null)
+                try {
+                    shares.revokeShare(expenseId)
+                    _shareDialog.value = ExpenseShareDialogState(visible = true)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    _shareDialog.value =
+                        _shareDialog.value.copy(
+                            loading = false,
+                            error = exception.message ?: "Não foi possível revogar o link.",
+                        )
+                }
+            }
+        }
+
+        fun dismissShare() {
+            if (_shareDialog.value.loading) return
+            _shareDialog.value = ExpenseShareDialogState()
         }
     }

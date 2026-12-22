@@ -74,6 +74,12 @@ data class ExpenseDetailRoute(
 )
 
 @Serializable
+data class SharedNoteRoute(
+    val token: String = "",
+    val invalid: Boolean = false,
+)
+
+@Serializable
 data class ExpenseEditRoute(
     val id: String,
 )
