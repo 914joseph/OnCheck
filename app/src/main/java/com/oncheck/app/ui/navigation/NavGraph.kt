@@ -84,10 +84,18 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
     val recoveryLinks: RecoveryDeepLinkViewModel = hiltViewModel()
     val recoveryLink by recoveryLinks.link.collectAsStateWithLifecycle()
     val inviteViewModel: FamilyInviteViewModel = hiltViewModel()
+    val pendingSharedExpense: PendingSharedExpenseViewModel = hiltViewModel()
+    val pendingSharedExpenseId by pendingSharedExpense.expenseId.collectAsStateWithLifecycle()
     LaunchedEffect(recoveryLink) {
         if (recoveryLink != null) {
             navController.navigate(ResetPasswordRoute) { launchSingleTop = true }
         }
+    }
+    // A Home não está composta quando o toque chega em outra rota, como Lembretes.
+    LaunchedEffect(pendingSharedExpenseId) {
+        val id = pendingSharedExpenseId ?: return@LaunchedEffect
+        pendingSharedExpense.consume()
+        navController.navigate(FamilyExpenseDetailRoute(id)) { launchSingleTop = true }
     }
     NavHost(
         navController = navController,
@@ -428,8 +436,6 @@ private fun MainScreen(
     val migrationViewModel: GuestMigrationViewModel = hiltViewModel()
     val migrationPrompt by migrationViewModel.prompt.collectAsStateWithLifecycle()
     val bellViewModel: NotificationBellViewModel = hiltViewModel()
-    val pendingSharedExpense: PendingSharedExpenseViewModel = hiltViewModel()
-    val pendingSharedExpenseId by pendingSharedExpense.expenseId.collectAsStateWithLifecycle()
     val familyBadge: FamilyListViewModel = hiltViewModel()
     val familyHome by familyBadge.uiState.collectAsStateWithLifecycle()
     val familyPendingCount = (familyHome as? UiState.Success)?.data?.pendingCount ?: 0
@@ -460,11 +466,6 @@ private fun MainScreen(
             backStackEntry?.destination?.hasRoute<ProfileRoute>() == true -> TopTab.Profile
             else -> TopTab.Home
         }
-    LaunchedEffect(pendingSharedExpenseId) {
-        val id = pendingSharedExpenseId ?: return@LaunchedEffect
-        pendingSharedExpense.consume()
-        onSharedExpenseClick(id)
-    }
     LaunchedEffect(openTarget) {
         val target = openTarget ?: return@LaunchedEffect
         bellViewModel.consumeOpenTarget()
