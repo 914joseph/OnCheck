@@ -78,6 +78,10 @@ class ArchitectureTest {
                 "/screens/guestmigration/",
                 // Família exige conta para criar e gerenciar. O visitante vê a explicação e o atalho para entrar.
                 "/screens/family/",
+                // Compartilhar a nota exige conta. O detalhe local continua aberto ao visitante.
+                "/screens/detail/",
+                // Importar a nota compartilhada exige conta. Ver o link não exige.
+                "/screens/share/",
             )
         val session = Regex("""SessionManager|AuthRepository|SyncRepository|domain\.model\.Session""")
         val offenders =

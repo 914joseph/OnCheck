@@ -63,6 +63,8 @@ npx --yes supabase@3.5.0 <comando>
 11. `20261220150000_families_update_creator.sql`: O criador atualiza a família que já publicou, mesmo antes da linha de dono. Sem isso, a nova tentativa de envio do comprovante falha no `UPDATE`.
 12. `20261220160000_family_members_owner_upsert.sql`: O criador republica a própria linha de dono. O upsert confere o `INSERT` mesmo quando a linha já existe; a unicidade `(family_id, user_id)` impede a segunda linha.
 13. `20261221120000_recurring_expense_cycles.sql`: Status da recorrência, lista de quem pode registrar e a função `generate_recurring_expense_cycles`, agendada todo dia às 03:15 UTC pelo `pg_cron` (incluso no plano gratuito). A competência usa `America/Sao_Paulo`.
+14. `20261222100000_expense_share_links.sql`: Link da nota com token opaco, validade de 7 dias, instantâneo e bucket privado `shared-receipts`. `anon` resolve o token e lê a foto só enquanto o link está ativo.
+15. `20261222110000_current_expense_share_columns.sql`: Qualifica `expires_at` em `current_expense_share`. Sem isso, o Postgres recusa a função com coluna ambígua e o detalhe não lê o link ativo.
 
 ---
 

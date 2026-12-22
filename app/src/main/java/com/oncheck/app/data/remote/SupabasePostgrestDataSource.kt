@@ -4,6 +4,11 @@ import com.oncheck.app.domain.remote.RemoteCategory
 import com.oncheck.app.domain.remote.RemoteCategoryWrite
 import com.oncheck.app.domain.remote.RemoteDataSource
 import com.oncheck.app.domain.remote.RemoteExpense
+import com.oncheck.app.domain.remote.RemoteExpenseShareCreated
+import com.oncheck.app.domain.remote.RemoteExpenseShareCurrent
+import com.oncheck.app.domain.remote.RemoteExpenseShareResolution
+import com.oncheck.app.domain.remote.RemoteExpenseShareRevoked
+import com.oncheck.app.domain.remote.RemoteExpenseShareSnapshot
 import com.oncheck.app.domain.remote.RemoteExpenseWrite
 import com.oncheck.app.domain.remote.RemoteFamilyInviteResolution
 import com.oncheck.app.domain.remote.RemoteFamilyMemberWrite
@@ -12,6 +17,7 @@ import com.oncheck.app.domain.remote.RemoteProfile
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import javax.inject.Inject
@@ -151,9 +157,67 @@ class SupabasePostgrestDataSource
             remoteCall { client.from(FAMILY_MEMBERS).upsert(rows) }
         }
 
+        override suspend fun createExpenseShare(
+            expenseId: String,
+            token: String,
+            snapshot: RemoteExpenseShareSnapshot,
+        ): RemoteExpenseShareCreated =
+            remoteCall {
+                client.postgrest
+                    .rpc(
+                        CREATE_EXPENSE_SHARE,
+                        buildJsonObject {
+                            put("p_expense_id", expenseId)
+                            put("p_token", token)
+                            put(
+                                "p_snapshot",
+                                Json.encodeToJsonElement(RemoteExpenseShareSnapshot.serializer(), snapshot),
+                            )
+                        },
+                    ).decodeList<RemoteExpenseShareCreated>()
+                    .first()
+            }
+
+        override suspend fun revokeExpenseShare(expenseId: String): String? =
+            remoteCall {
+                client.postgrest
+                    .rpc(
+                        REVOKE_EXPENSE_SHARE,
+                        buildJsonObject { put("p_expense_id", expenseId) },
+                    ).decodeList<RemoteExpenseShareRevoked>()
+                    .firstOrNull()
+                    ?.token
+            }
+
+        override suspend fun currentExpenseShare(expenseId: String): RemoteExpenseShareCurrent? =
+            remoteCall {
+                client.postgrest
+                    .rpc(
+                        CURRENT_EXPENSE_SHARE,
+                        buildJsonObject { put("p_expense_id", expenseId) },
+                    ).decodeList<RemoteExpenseShareCurrent>()
+                    .firstOrNull()
+                    ?.takeIf { !it.token.isNullOrBlank() }
+            }
+
+        override suspend fun resolveExpenseShare(token: String): RemoteExpenseShareResolution =
+            remoteCall {
+                client.postgrest
+                    .rpc(
+                        RESOLVE_EXPENSE_SHARE,
+                        buildJsonObject { put("p_token", token) },
+                    ).decodeList<RemoteExpenseShareResolution>()
+                    .firstOrNull()
+                    ?: RemoteExpenseShareResolution(outcome = "NOT_FOUND")
+            }
+
         private companion object {
             const val DELETE_ACCOUNT = "delete_account"
             const val RESOLVE_FAMILY_INVITE = "resolve_family_invite"
+            const val CREATE_EXPENSE_SHARE = "create_expense_share"
+            const val REVOKE_EXPENSE_SHARE = "revoke_expense_share"
+            const val CURRENT_EXPENSE_SHARE = "current_expense_share"
+            const val RESOLVE_EXPENSE_SHARE = "resolve_expense_share"
             const val CATEGORIES = "categories"
             const val EXPENSES = "expenses"
             const val PROFILES = "profiles"

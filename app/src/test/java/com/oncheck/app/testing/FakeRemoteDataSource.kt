@@ -8,6 +8,10 @@ import com.oncheck.app.domain.remote.RemoteDataSource
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteExpense
+import com.oncheck.app.domain.remote.RemoteExpenseShareCreated
+import com.oncheck.app.domain.remote.RemoteExpenseShareCurrent
+import com.oncheck.app.domain.remote.RemoteExpenseShareResolution
+import com.oncheck.app.domain.remote.RemoteExpenseShareSnapshot
 import com.oncheck.app.domain.remote.RemoteExpenseWrite
 import com.oncheck.app.domain.remote.RemoteFamilyMemberWrite
 import com.oncheck.app.domain.remote.RemoteFamilyWrite
@@ -26,6 +30,7 @@ class FakeRemoteDataSource(
     private val profileRows = linkedMapOf<String, RemoteProfile>()
     private val familyRows = linkedMapOf<String, RemoteFamilyWrite>()
     private val memberRows = linkedMapOf<String, RemoteFamilyMemberWrite>()
+    private val shareRows = linkedMapOf<String, FakeShare>()
 
     /** Com `true`, insert e update de perfil falham depois de contar a chamada. */
     var failProfileWrites: Boolean = false
@@ -170,6 +175,87 @@ class FakeRemoteDataSource(
         rows.forEach { memberRows[it.id] = it }
     }
 
+    override suspend fun createExpenseShare(
+        expenseId: String,
+        token: String,
+        snapshot: RemoteExpenseShareSnapshot,
+    ): RemoteExpenseShareCreated {
+        beforeCall()
+        val owner = visibleOwnerId ?: expenseRows[expenseId]?.ownerId
+        val expense = expenseRows[expenseId]
+        if (owner == null || expense == null || expense.ownerId != owner || expense.deletedAt != null) {
+            throw RemoteException(RemoteError.PERMISSION_DENIED)
+        }
+        shareRows.values.filter { it.expenseId == expenseId && it.revokedAt == null }.forEach {
+            shareRows[it.token] = it.copy(revokedAt = serverNowMillis)
+        }
+        if (shareRows.containsKey(token)) throw RemoteException(RemoteError.CONFLICT)
+        val created =
+            FakeShare(
+                expenseId = expenseId,
+                ownerId = expense.ownerId,
+                token = token,
+                snapshot = snapshot,
+                expiresAt = serverNowMillis + 7L * 24 * 60 * 60 * 1000,
+                createdAt = serverNowMillis,
+            )
+        shareRows[token] = created
+        return RemoteExpenseShareCreated(
+            token = token,
+            expiresAt = formatSyncTimestamp(created.expiresAt),
+            createdAt = formatSyncTimestamp(created.createdAt),
+        )
+    }
+
+    override suspend fun revokeExpenseShare(expenseId: String): String? {
+        beforeCall()
+        val expense = expenseRows[expenseId]
+        val owner = visibleOwnerId
+        if (expense == null || owner == null || expense.ownerId != owner) {
+            throw RemoteException(RemoteError.PERMISSION_DENIED)
+        }
+        val active = shareRows.values.firstOrNull { it.expenseId == expenseId && it.revokedAt == null }
+        if (active != null) {
+            shareRows[active.token] = active.copy(revokedAt = serverNowMillis)
+        }
+        return active?.token
+    }
+
+    override suspend fun currentExpenseShare(expenseId: String): RemoteExpenseShareCurrent? {
+        beforeCall()
+        val expense = expenseRows[expenseId]
+        val owner = visibleOwnerId
+        if (expense == null || owner == null || expense.ownerId != owner) {
+            throw RemoteException(RemoteError.PERMISSION_DENIED)
+        }
+        val active =
+            shareRows.values.firstOrNull {
+                it.expenseId == expenseId && it.revokedAt == null && it.expiresAt > serverNowMillis
+            } ?: return null
+        return RemoteExpenseShareCurrent(
+            token = active.token,
+            expiresAt = formatSyncTimestamp(active.expiresAt),
+            createdAt = formatSyncTimestamp(active.createdAt),
+        )
+    }
+
+    override suspend fun resolveExpenseShare(token: String): RemoteExpenseShareResolution {
+        beforeCall()
+        val share = shareRows[token] ?: return RemoteExpenseShareResolution(outcome = "NOT_FOUND")
+        if (share.revokedAt != null) return RemoteExpenseShareResolution(outcome = "REVOKED")
+        if (share.expiresAt <= serverNowMillis) return RemoteExpenseShareResolution(outcome = "EXPIRED")
+        return RemoteExpenseShareResolution(
+            outcome = "OPEN",
+            token = share.token,
+            expiresAt = formatSyncTimestamp(share.expiresAt),
+            snapshot = share.snapshot,
+        )
+    }
+
+    fun expireShare(token: String) {
+        shareRows[token]?.let { shareRows[token] = it.copy(expiresAt = serverNowMillis) }
+    }
+
     override suspend fun deleteAccount() {
         beforeCall()
         deleteAccountCount++
@@ -201,4 +287,14 @@ class FakeRemoteDataSource(
     companion object {
         const val DEFAULT_SERVER_NOW = 1_800_000_000_000L
     }
+
+    private data class FakeShare(
+        val expenseId: String,
+        val ownerId: String,
+        val token: String,
+        val snapshot: RemoteExpenseShareSnapshot,
+        val expiresAt: Long,
+        val createdAt: Long,
+        val revokedAt: Long? = null,
+    )
 }
