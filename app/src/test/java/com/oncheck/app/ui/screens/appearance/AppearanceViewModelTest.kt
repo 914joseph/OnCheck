@@ -1,5 +1,6 @@
 package com.oncheck.app.ui.screens.appearance
 
+import android.os.Build
 import com.oncheck.app.domain.model.AppearanceSettings
 import com.oncheck.app.domain.model.ThemeMode
 import com.oncheck.app.domain.repository.AppearancePreferences
@@ -16,6 +17,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -63,6 +66,39 @@ class AppearanceViewModelTest {
             viewModel.setThemeMode(ThemeMode.SYSTEM)
             runCurrent()
             assertEquals(ThemeMode.SYSTEM, viewModel.content().themeMode)
+        }
+
+    @Test
+    fun `dynamic color starts off and can be toggled`() =
+        runTest(dispatcher) {
+            val preferences = FakeAppearancePreferences()
+            val viewModel = AppearanceViewModel(preferences)
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            runCurrent()
+
+            assertFalse(viewModel.content().dynamicColor)
+
+            viewModel.setDynamicColor(true)
+            runCurrent()
+            assertTrue(viewModel.content().dynamicColor)
+            assertTrue(preferences.state.value.dynamicColor)
+
+            viewModel.setDynamicColor(false)
+            runCurrent()
+            assertFalse(viewModel.content().dynamicColor)
+        }
+
+    @Test
+    fun `dynamic color option follows the device api`() =
+        runTest(dispatcher) {
+            val viewModel = AppearanceViewModel(FakeAppearancePreferences())
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            runCurrent()
+
+            assertEquals(
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                viewModel.content().dynamicColorAvailable,
+            )
         }
 
     private fun AppearanceViewModel.content(): AppearanceContent = (uiState.value as UiState.Success).data

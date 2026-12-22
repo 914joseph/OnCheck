@@ -663,6 +663,8 @@
     <string name="appearance_theme_system">Sistema</string>
     <string name="appearance_theme_light">Claro</string>
     <string name="appearance_theme_dark">Escuro</string>
+    <string name="appearance_dynamic_color">Cor dinâmica</string>
+    <string name="appearance_dynamic_color_body">Usa as cores do papel de parede no Android 12 ou mais novo.</string>
     <string name="appearance_error_title">Não foi possível concluir</string>
 
     <string name="theme_preview_title">Título da tela</string>

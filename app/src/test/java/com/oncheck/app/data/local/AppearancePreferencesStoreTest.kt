@@ -53,6 +53,16 @@ class AppearancePreferencesStoreTest {
         }
 
     @Test
+    fun `dynamic color round-trips`() =
+        runBlocking {
+            store.setDynamicColor(true)
+            assertEquals(true, store.current().dynamicColor)
+
+            store.setDynamicColor(false)
+            assertEquals(false, store.observe().first().dynamicColor)
+        }
+
+    @Test
     fun `unknown theme mode falls back to system`() =
         runBlocking {
             dataStore.edit { preferences -> preferences[AppearancePreferenceKeys.themeMode] = "sepia" }
