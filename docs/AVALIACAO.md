@@ -536,7 +536,7 @@ atual não é falha. O contrato está na seção 2.6 do roadmap.
 
 | ID | Passos | Resultado esperado | Estado |
 |---|---|---|---|
-| AV-103 | Na aba Despesas, sem conta, crie um evento com nome e datas. Feche o app e abra de novo. | O evento aparece na lista. O detalhe mostra previsto, arrecadado e gasto zerados. O evento continua lá depois de reabrir. | ⏳ |
+| AV-103 | Na aba Despesas, toque em **Eventos**. Sem conta, crie um evento com nome e datas. Feche o app e abra de novo. | O evento aparece na lista. O detalhe mostra previsto, arrecadado e gasto zerados. O evento continua lá depois de reabrir. | ⏳ |
 | AV-104 | Adicione uma etapa com valor previsto e prazo. Ligue uma despesa a outra etapa. | A soma usa o previsto onde não há nota e o valor da nota onde há. A diferença entre previsto e nota aparece. | ⏳ |
 | AV-105 | Na revisão de um recibo, inclua a nota inteira no evento e numa etapa. No detalhe da despesa, desligue o evento. Apague o evento. | A despesa continua uma vez no total do mês, pela data dela. Desligar ou apagar o evento não apaga a despesa. | ⏳ |
 | AV-106 | Defina um teto abaixo do valor da nota e uma meta. Registre um aporte com foto ou valor. | O app avisa quanto passou do teto e salva a despesa. A meta sobe com o aporte. O aporte não entra no total do mês. | ⏳ |
@@ -544,6 +544,15 @@ atual não é falha. O contrato está na seção 2.6 do roadmap.
 | AV-108 | Crie um evento recorrente de uma etapa, encerre a edição e abra a próxima. | A edição encerrada não muda. A próxima traz a etapa com a data deslocada e sem o recibo. | ⏳ |
 | AV-109 | Crie um evento pelo modelo Churrasco e apague uma etapa sugerida antes de confirmar. Sem internet, abra a lista de modelos. | As etapas que sobraram são as do evento. Os quatro modelos locais ainda aparecem. Nada é criado sem confirmar. | ⏳ |
 | AV-110 | Com duas contas na mesma família, crie um evento na aba Família e uma etapa "um paga por todos". Inclua uma despesa com foto. Encerre. | O outro membro vê o evento e a foto. Uma despesa pessoal que não foi incluída no evento não mostra a foto para a família. O encerramento mostra previsto, arrecadado e gasto, sem uma segunda conta de quem deve. | ⏳ |
+
+AV-103 passou no emulador API 37, em build de debug deste branch. Home → **Eventos** mostrou
+"Você ainda não tem um evento.". Nome vazio mostrou "Informe o nome do evento.". Fim antes do
+começo mostrou "O fim do evento não pode ser antes do começo.". "Viagem" abriu o detalhe com
+Planejando e os três valores em R$ 0,00. Encerrar deixou Encerrado e o aviso de nota nova.
+"Aluguel" mensal cancelado manteve o nome e mostrou Cancelado. Com o modo avião, "Offline"
+gravou. Fechar e abrir o app manteve os eventos. Depois de **Sair e manter os dados**, o
+visitante abriu **Eventos** sem pedir conta, criou "Visitante" e o detalhe mostrou os três
+zeros. Reabrir o app manteve a lista no modo visitante. Não foi repetido no APK de release.
 
 ## 6. Privacidade e dados
 
