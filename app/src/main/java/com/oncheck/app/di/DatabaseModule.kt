@@ -7,6 +7,12 @@ import com.oncheck.app.data.local.AppearancePreferencesStore
 import com.oncheck.app.data.local.AvatarEncoderImpl
 import com.oncheck.app.data.local.CategoryDao
 import com.oncheck.app.data.local.ContentResolverCsvWriter
+import com.oncheck.app.data.local.EventContributionDao
+import com.oncheck.app.data.local.EventEditionDao
+import com.oncheck.app.data.local.EventLimitDao
+import com.oncheck.app.data.local.EventLinkDao
+import com.oncheck.app.data.local.EventSeriesDao
+import com.oncheck.app.data.local.EventStageDao
 import com.oncheck.app.data.local.ExpenseDao
 import com.oncheck.app.data.local.ExpenseImageShareStoreImpl
 import com.oncheck.app.data.local.ExpenseItemDao
@@ -194,6 +200,7 @@ object DatabaseModule {
                 AppDatabase.MIGRATION_10_11,
                 AppDatabase.MIGRATION_11_12,
                 AppDatabase.MIGRATION_12_13,
+                AppDatabase.MIGRATION_13_14,
             ).addCallback(AppDatabase.CALLBACK)
             .build()
 
@@ -236,4 +243,22 @@ object DatabaseModule {
 
     @Provides
     fun provideExpenseShareLinkDao(database: AppDatabase): ExpenseShareLinkDao = database.expenseShareLinkDao()
+
+    @Provides
+    fun provideEventSeriesDao(database: AppDatabase): EventSeriesDao = database.eventSeriesDao()
+
+    @Provides
+    fun provideEventEditionDao(database: AppDatabase): EventEditionDao = database.eventEditionDao()
+
+    @Provides
+    fun provideEventStageDao(database: AppDatabase): EventStageDao = database.eventStageDao()
+
+    @Provides
+    fun provideEventLimitDao(database: AppDatabase): EventLimitDao = database.eventLimitDao()
+
+    @Provides
+    fun provideEventLinkDao(database: AppDatabase): EventLinkDao = database.eventLinkDao()
+
+    @Provides
+    fun provideEventContributionDao(database: AppDatabase): EventContributionDao = database.eventContributionDao()
 }

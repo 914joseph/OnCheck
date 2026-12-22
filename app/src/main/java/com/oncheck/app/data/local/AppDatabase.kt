@@ -21,8 +21,14 @@ import com.oncheck.app.domain.model.ExpenseCategory
         PaymentEntity::class,
         SharedExpenseRecorderEntity::class,
         ExpenseShareLinkEntity::class,
+        EventSeriesEntity::class,
+        EventEditionEntity::class,
+        EventStageEntity::class,
+        EventLimitEntity::class,
+        EventLinkEntity::class,
+        EventContributionEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -51,6 +57,18 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun sharedExpenseRecorderDao(): SharedExpenseRecorderDao
 
     abstract fun expenseShareLinkDao(): ExpenseShareLinkDao
+
+    abstract fun eventSeriesDao(): EventSeriesDao
+
+    abstract fun eventEditionDao(): EventEditionDao
+
+    abstract fun eventStageDao(): EventStageDao
+
+    abstract fun eventLimitDao(): EventLimitDao
+
+    abstract fun eventLinkDao(): EventLinkDao
+
+    abstract fun eventContributionDao(): EventContributionDao
 
     companion object {
         val MIGRATION_1_2 =
@@ -334,6 +352,177 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                     db.execSQL("CREATE INDEX IF NOT EXISTS `index_payments_cycleId` ON `payments` (`cycleId`)")
                     db.execSQL("CREATE INDEX IF NOT EXISTS `index_payments_memberId` ON `payments` (`memberId`)")
+                }
+            }
+
+        val MIGRATION_13_14 =
+            object : Migration(13, 14) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `event_series` (
+                            `id` TEXT NOT NULL,
+                            `name` TEXT NOT NULL,
+                            `scope` TEXT NOT NULL,
+                            `familyId` TEXT,
+                            `recurrence` TEXT NOT NULL,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`),
+                            FOREIGN KEY(`familyId`) REFERENCES `families`(`id`)
+                                ON UPDATE NO ACTION ON DELETE SET NULL
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_series_familyId` ON `event_series` (`familyId`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_series_updatedAt` ON `event_series` (`updatedAt`)",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `event_editions` (
+                            `id` TEXT NOT NULL,
+                            `seriesId` TEXT NOT NULL,
+                            `startsAt` INTEGER NOT NULL,
+                            `endsAt` INTEGER NOT NULL,
+                            `status` TEXT NOT NULL,
+                            `frozenPlannedCents` INTEGER,
+                            `frozenRaisedCents` INTEGER,
+                            `frozenSpentCents` INTEGER,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`),
+                            FOREIGN KEY(`seriesId`) REFERENCES `event_series`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_editions_seriesId` ON `event_editions` (`seriesId`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_editions_updatedAt` ON `event_editions` (`updatedAt`)",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `event_stages` (
+                            `id` TEXT NOT NULL,
+                            `editionId` TEXT NOT NULL,
+                            `name` TEXT NOT NULL,
+                            `plannedAmountCents` INTEGER NOT NULL,
+                            `dueAt` INTEGER NOT NULL,
+                            `status` TEXT NOT NULL,
+                            `sharedExpenseId` TEXT,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`),
+                            FOREIGN KEY(`editionId`) REFERENCES `event_editions`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(`sharedExpenseId`) REFERENCES `shared_expenses`(`id`)
+                                ON UPDATE NO ACTION ON DELETE SET NULL
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_stages_editionId` ON `event_stages` (`editionId`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_stages_sharedExpenseId` " +
+                            "ON `event_stages` (`sharedExpenseId`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_stages_updatedAt` ON `event_stages` (`updatedAt`)",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `event_limits` (
+                            `id` TEXT NOT NULL,
+                            `editionId` TEXT NOT NULL,
+                            `kind` TEXT NOT NULL,
+                            `amountCents` INTEGER NOT NULL,
+                            `categoryId` TEXT,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`),
+                            FOREIGN KEY(`editionId`) REFERENCES `event_editions`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_limits_editionId` ON `event_limits` (`editionId`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_limits_updatedAt` ON `event_limits` (`updatedAt`)",
+                    )
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS `index_event_limits_editionId_kind_categoryId` " +
+                            "ON `event_limits` (`editionId`, `kind`, `categoryId`)",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `event_links` (
+                            `expenseId` TEXT NOT NULL,
+                            `editionId` TEXT NOT NULL,
+                            `stageId` TEXT,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`expenseId`),
+                            FOREIGN KEY(`expenseId`) REFERENCES `expenses`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(`editionId`) REFERENCES `event_editions`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(`stageId`) REFERENCES `event_stages`(`id`)
+                                ON UPDATE NO ACTION ON DELETE SET NULL
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_links_editionId` ON `event_links` (`editionId`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_links_stageId` ON `event_links` (`stageId`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_links_updatedAt` ON `event_links` (`updatedAt`)",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `event_contributions` (
+                            `id` TEXT NOT NULL,
+                            `editionId` TEXT NOT NULL,
+                            `amountCents` INTEGER NOT NULL,
+                            `photoPath` TEXT,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`),
+                            FOREIGN KEY(`editionId`) REFERENCES `event_editions`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_contributions_editionId` " +
+                            "ON `event_contributions` (`editionId`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_event_contributions_updatedAt` " +
+                            "ON `event_contributions` (`updatedAt`)",
+                    )
                 }
             }
 
