@@ -62,6 +62,12 @@ class PaymentReceiptStoreImpl
             }
         }
 
+        override suspend fun deleteAll() {
+            withContext(Dispatchers.IO) {
+                File(context.filesDir, DIRECTORY).listFiles()?.forEach { it.delete() }
+            }
+        }
+
         override fun localPath(paymentId: String): String {
             requireSafeId(paymentId)
             return File(File(context.filesDir, DIRECTORY), "$paymentId.jpg").path

@@ -8,6 +8,7 @@ import com.oncheck.app.data.local.AppDatabase
 import com.oncheck.app.data.local.CategoryEntity
 import com.oncheck.app.data.local.ExpenseEntity
 import com.oncheck.app.data.local.ExpenseItemEntity
+import com.oncheck.app.data.local.PaymentReceiptStoreImpl
 import com.oncheck.app.data.local.ReceiptPhotoStore
 import com.oncheck.app.data.local.SyncPreferences
 import com.oncheck.app.data.local.SyncStatus
@@ -49,6 +50,7 @@ class SyncRepositoryImplTest {
     private lateinit var auth: FakeRemoteAuthDataSource
     private lateinit var sessionManager: SessionManagerImpl
     private lateinit var photos: ReceiptPhotoStore
+    private lateinit var payments: PaymentReceiptStoreImpl
     private lateinit var notifications: NotificationRepositoryImpl
     private lateinit var repository: SyncRepositoryImpl
     private lateinit var expenses: ExpenseRepositoryImpl
@@ -68,6 +70,7 @@ class SyncRepositoryImplTest {
         auth = FakeRemoteAuthDataSource().apply { addAccount("a@example.test", "senha-boa", id = USER_ID) }
         sessionManager = SessionManagerImpl(auth, FakeGuestModeStore(chosen = true))
         photos = ReceiptPhotoStore(context)
+        payments = PaymentReceiptStoreImpl(context)
         expenses =
             ExpenseRepositoryImpl(
                 database,
@@ -89,6 +92,7 @@ class SyncRepositoryImplTest {
             categoryDao = database.categoryDao(),
             preferences = preferences,
             receiptPhotoStore = photos,
+            paymentReceiptStore = payments,
             expenseRepository = expenses,
             notificationRepository = notificationRepository,
         )
@@ -317,6 +321,9 @@ class SyncRepositoryImplTest {
             val remoteBefore = remote.expenses
             val categoriesBefore = remote.categories
             val callsBefore = remote.callCount
+            val paymentFile = File(payments.localPath("pay-1"))
+            paymentFile.parentFile!!.mkdirs()
+            paymentFile.writeBytes(byteArrayOf(1, 2, 3))
 
             repository.clearLocalData()
 
@@ -326,6 +333,7 @@ class SyncRepositoryImplTest {
             assertEquals(callsBefore, remote.callCount)
             assertEquals(remoteBefore, remote.expenses)
             assertEquals(categoriesBefore, remote.categories)
+            assertFalse(paymentFile.exists())
 
             repository.syncNow()
 
