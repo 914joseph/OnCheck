@@ -33,6 +33,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.oncheck.app.R
+import com.oncheck.app.domain.model.ExpenseShareLink
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.model.NotificationTarget
 import com.oncheck.app.ui.common.UiState
@@ -67,6 +68,7 @@ import com.oncheck.app.ui.screens.profile.ProfileScreen
 import com.oncheck.app.ui.screens.review.ExpenseEditScreen
 import com.oncheck.app.ui.screens.review.ReviewExpenseScreen
 import com.oncheck.app.ui.screens.scanner.ScannerScreen
+import com.oncheck.app.ui.screens.share.SharedNoteScreen
 import com.oncheck.app.ui.screens.trash.TrashScreen
 import com.oncheck.app.ui.screens.welcome.WelcomeScreen
 
@@ -86,6 +88,8 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
     val inviteViewModel: FamilyInviteViewModel = hiltViewModel()
     val pendingSharedExpense: PendingSharedExpenseViewModel = hiltViewModel()
     val pendingSharedExpenseId by pendingSharedExpense.expenseId.collectAsStateWithLifecycle()
+    val pendingExpenseShare: PendingExpenseShareViewModel = hiltViewModel()
+    val pendingExpenseShareLink by pendingExpenseShare.link.collectAsStateWithLifecycle()
     LaunchedEffect(recoveryLink) {
         if (recoveryLink != null) {
             navController.navigate(ResetPasswordRoute) { launchSingleTop = true }
@@ -96,6 +100,19 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
         val id = pendingSharedExpenseId ?: return@LaunchedEffect
         pendingSharedExpense.consume()
         navController.navigate(FamilyExpenseDetailRoute(id)) { launchSingleTop = true }
+    }
+    LaunchedEffect(pendingExpenseShareLink) {
+        when (val share = pendingExpenseShareLink) {
+            is ExpenseShareLink.Token -> {
+                pendingExpenseShare.consume()
+                navController.navigate(SharedNoteRoute(token = share.token)) { launchSingleTop = true }
+            }
+            ExpenseShareLink.Invalid -> {
+                pendingExpenseShare.consume()
+                navController.navigate(SharedNoteRoute(invalid = true)) { launchSingleTop = true }
+            }
+            else -> Unit
+        }
     }
     NavHost(
         navController = navController,
@@ -111,7 +128,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
         composable<SignInRoute> {
             SignInScreen(
                 onBack = { navController.popBackStack() },
-                onSignedIn = { navController.enterMain(offerGuestMigration = true) },
+                onSignedIn = { navController.afterAuth(offerGuestMigration = true) },
                 // Troca de tela em vez de empilhar: o voltar do sistema não passa pelas duas.
                 onGoToSignUp = {
                     navController.navigate(SignUpRoute) { popUpTo<SignInRoute> { inclusive = true } }
@@ -139,7 +156,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
         composable<SignUpRoute> {
             SignUpScreen(
                 onBack = { navController.popBackStack() },
-                onSignedIn = { navController.enterMain(offerGuestMigration = true) },
+                onSignedIn = { navController.afterAuth(offerGuestMigration = true) },
                 onGoToSignIn = {
                     navController.navigate(SignInRoute) { popUpTo<SignUpRoute> { inclusive = true } }
                 },
@@ -248,6 +265,22 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                     )
                 },
                 viewModel = hiltViewModel(),
+            )
+        }
+        composable<SharedNoteRoute> {
+            SharedNoteScreen(
+                onBack = {
+                    if (!navController.popBackStack()) {
+                        navController.navigate(MainRoute) {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                        }
+                    }
+                },
+                onSignIn = { navController.navigate(SignInRoute) },
+                onImported = { id ->
+                    navController.navigate(MainRoute) { launchSingleTop = true }
+                    navController.navigate(ExpenseDetailRoute(id))
+                },
             )
         }
         composable<ExpenseDetailRoute> {
@@ -384,6 +417,11 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
  * Perfil), só volta para ela; senão abre a Home e tira o Bem-vindo da pilha, para o voltar do
  * sistema não retornar a ele.
  */
+private fun NavController.afterAuth(offerGuestMigration: Boolean = false) {
+    if (popBackStack<SharedNoteRoute>(inclusive = false)) return
+    enterMain(offerGuestMigration)
+}
+
 private fun NavController.enterMain(offerGuestMigration: Boolean = false) {
     // A Home pode já estar na pilha (login aberto pelo Perfil). A flag precisa existir antes
     // de voltar para ela; no caminho do Bem-vindo, a Home só nasce no navigate abaixo.

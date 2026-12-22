@@ -14,6 +14,7 @@ import com.oncheck.app.domain.model.SharedExpenseNotification
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.navigation.AppStartViewModel
 import com.oncheck.app.ui.navigation.OnCheckNavGraph
+import com.oncheck.app.ui.navigation.PendingExpenseShareLink
 import com.oncheck.app.ui.navigation.PendingInviteLink
 import com.oncheck.app.ui.navigation.PendingRecoveryLink
 import com.oncheck.app.ui.navigation.PendingSharedExpense
@@ -29,6 +30,8 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var pendingInviteLink: PendingInviteLink
 
+    @Inject lateinit var pendingExpenseShareLink: PendingExpenseShareLink
+
     @Inject lateinit var pendingSharedExpense: PendingSharedExpense
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,6 +39,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         pendingRecoveryLink.offer(intent?.dataString)
         pendingInviteLink.offer(intent?.dataString)
+        pendingExpenseShareLink.offer(intent?.dataString)
         pendingSharedExpense.offer(intent?.getStringExtra(SharedExpenseNotification.EXTRA_ID))
         splashScreen.setKeepOnScreenCondition { appStartViewModel.start.value is UiState.Loading }
         enableEdgeToEdge()
@@ -53,6 +57,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         pendingRecoveryLink.offer(intent.dataString)
         pendingInviteLink.offer(intent.dataString)
+        pendingExpenseShareLink.offer(intent.dataString)
         pendingSharedExpense.offer(intent.getStringExtra(SharedExpenseNotification.EXTRA_ID))
     }
 }
