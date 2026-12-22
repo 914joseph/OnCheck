@@ -1148,6 +1148,8 @@ P2 · M · depende de `feat/contas/sincronizacao`
 #### `feat/compartilhar-imagem` — Compartilhar imagem da nota
 P2 · P · depende de `feat/ia/foto-do-recibo`
 
+**Spec:** `docs/specs/M7/feat-compartilhar-imagem.md`
+
 - M7.4 — Compartilhar a foto ou um cartão de resumo da despesa pelo compartilhamento do sistema
   (`FileProvider`).
 
