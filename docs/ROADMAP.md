@@ -1164,6 +1164,8 @@ P1 · P · depende de `feat/tema-material3`
 #### `feat/configuracoes/tela` — Tela de configurações
 P1 · M · depende de `feat/configuracoes/tema`
 
+**Spec:** `docs/specs/M7/feat-configuracoes-tela.md`
+
 - M7.7 — Tela no Perfil (ícone de engrenagem) com as seções Conta, Aparência, Notificações,
   Dados e Sobre.
 - M7.8 — Dados: exportar CSV, apagar dados locais com confirmação e status de sync.
