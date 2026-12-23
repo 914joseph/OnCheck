@@ -30,7 +30,13 @@ import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.EventTotals
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.domain.model.NotificationType
 import com.oncheck.app.domain.repository.EventRepository
+import com.oncheck.app.domain.repository.EventStageReminderScheduler
+import com.oncheck.app.domain.repository.NoEventStageReminderScheduler
+import com.oncheck.app.domain.repository.NotificationRepository
+import com.oncheck.app.domain.repository.SystemNotifier
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -46,6 +52,9 @@ class EventRepositoryImpl
         private val linkDao: EventLinkDao,
         private val contributionDao: EventContributionDao,
         private val expenseDao: ExpenseDao,
+        private val notifications: NotificationRepository,
+        private val notifier: SystemNotifier,
+        private val stageReminders: EventStageReminderScheduler = NoEventStageReminderScheduler,
     ) : EventRepository {
         override fun observePersonalSeries(): Flow<List<EventSeries>> =
             seriesDao.observePersonal().map { rows -> rows.map(EventSeriesEntity::toDomain) }
@@ -145,6 +154,7 @@ class EventRepositoryImpl
                 }
                 seriesDao.markDeleted(id, now)
             }
+            rescheduleStages()
         }
 
         override suspend fun createEdition(
@@ -195,6 +205,7 @@ class EventRepositoryImpl
                 )
                 closed = frozen
             }
+            rescheduleStages()
             return closed
         }
 
@@ -211,6 +222,7 @@ class EventRepositoryImpl
                     syncStatus = SyncStatus.LOCAL,
                 ),
             )
+            rescheduleStages()
             return cancelled
         }
 
@@ -222,6 +234,7 @@ class EventRepositoryImpl
             database.withTransaction {
                 deleteEditionRows(id, now)
             }
+            rescheduleStages()
         }
 
         override suspend fun openNextEdition(
@@ -243,6 +256,7 @@ class EventRepositoryImpl
                 }
                 created = plan.edition
             }
+            rescheduleStages()
             return created
         }
 
@@ -255,6 +269,7 @@ class EventRepositoryImpl
             EventRules.requireNonNegative(stage.plannedAmountCents)
             val stored = stage.copy(name = EventRules.normalizeStageName(stage.name))
             stageDao.insert(EventStageEntity.fromDomain(stored, now))
+            rescheduleStages()
         }
 
         override suspend fun updateStage(
@@ -276,6 +291,7 @@ class EventRepositoryImpl
                     syncStatus = SyncStatus.LOCAL,
                 ),
             )
+            rescheduleStages()
         }
 
         override suspend fun deleteStage(
@@ -289,6 +305,7 @@ class EventRepositoryImpl
                 linkDao.clearStageId(id, now)
                 stageDao.markDeleted(id, now)
             }
+            rescheduleStages()
         }
 
         override suspend fun saveLimit(
@@ -315,6 +332,7 @@ class EventRepositoryImpl
                         syncStatus = SyncStatus.LOCAL,
                     )
                 limitDao.update(restored)
+                notifyCeilingIfNeeded(editionId)
                 return restored.toDomain()
             }
             val limit =
@@ -325,6 +343,7 @@ class EventRepositoryImpl
                     categoryId = category,
                 )
             limitDao.insert(EventLimitEntity.fromDomain(limit, now))
+            notifyCeilingIfNeeded(editionId)
             return limit
         }
 
@@ -350,6 +369,7 @@ class EventRepositoryImpl
                     syncStatus = SyncStatus.LOCAL,
                 ),
             )
+            notifyCeilingIfNeeded(existing.editionId)
         }
 
         override suspend fun deleteLimit(
@@ -400,6 +420,7 @@ class EventRepositoryImpl
                     require(ceilingOverage(editionId) == 0L) { "O teto do evento foi ultrapassado." }
                 }
             }
+            notifyCeilingIfNeeded(editionId)
             return stored
         }
 
@@ -481,6 +502,51 @@ class EventRepositoryImpl
                 expense.toDomain(ExpenseCategory.fromValue(expense.categoryId))
             }
 
+        private suspend fun rescheduleStages() {
+            stageReminders.rescheduleAll()
+        }
+
+        private suspend fun notifyCeilingIfNeeded(editionId: String) {
+            val edition = requireEdition(editionId)
+            val series = requireSeries(edition.seriesId)
+            if (series.scope != EventScope.PESSOAL) return
+            val limits = limitDao.findByEdition(editionId).map(EventLimitEntity::toDomain)
+            val warnings = EventRules.ceilingWarnings(limits, linkedExpensesOf(editionId))
+            warnings.forEach { warning ->
+                val limit =
+                    limits.firstOrNull {
+                        it.kind == EventLimitKind.TETO && it.categoryId == warning.categoryId
+                    } ?: return@forEach
+                val body =
+                    if (warning.categoryId == null) {
+                        "O teto do evento foi ultrapassado em ${MoneyFormatter.format(warning.overageCents)}."
+                    } else {
+                        val label = ExpenseCategory.fromValue(warning.categoryId).label
+                        "O teto de $label foi ultrapassado em ${MoneyFormatter.format(warning.overageCents)}."
+                    }
+                val inserted =
+                    notifications.notifyEventCeiling(
+                        seriesId = series.id,
+                        limitId = limit.id,
+                        title = EVENT_CEILING_TITLE,
+                        body = body,
+                    )
+                if (inserted) {
+                    notifier.post(
+                        type = NotificationType.DEADLINE,
+                        notificationId = ceilingNotificationId(limit.id),
+                        title = EVENT_CEILING_TITLE,
+                        body = body,
+                    )
+                }
+            }
+        }
+
+        private fun ceilingNotificationId(limitId: String): Int {
+            val hash = "event-ceiling:$limitId".hashCode()
+            return if (hash == 0) 1 else hash
+        }
+
         private suspend fun ceilingOverage(editionId: String): Long {
             val spent = totalsOf(requireEdition(editionId)).spentCents
             val ceiling =
@@ -521,5 +587,9 @@ class EventRepositoryImpl
             val contribution = contributionDao.findById(id)
             require(contribution != null && contribution.deletedAt == null) { "Aporte não encontrado." }
             return contribution
+        }
+
+        private companion object {
+            const val EVENT_CEILING_TITLE = "Teto ultrapassado"
         }
     }

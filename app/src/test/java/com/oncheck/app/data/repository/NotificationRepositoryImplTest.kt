@@ -253,6 +253,59 @@ class NotificationRepositoryImplTest {
             )
         }
 
+    @Test
+    fun `event stage and ceiling notices are visible to a guest and do not duplicate`() =
+        runBlocking {
+            assertTrue(
+                repository.notifyEventStageReminder(
+                    seriesId = "series-1",
+                    stageId = "stage-1",
+                    stageName = "Buffet",
+                    seriesName = "Churrasco",
+                    dueAt = 1_798_000_000_000L,
+                    leadDays = 1,
+                ),
+            )
+            assertFalse(
+                repository.notifyEventStageReminder(
+                    seriesId = "series-1",
+                    stageId = "stage-1",
+                    stageName = "Buffet",
+                    seriesName = "Churrasco",
+                    dueAt = 1_798_000_000_000L,
+                    leadDays = 1,
+                ),
+            )
+            assertTrue(
+                repository.notifyEventCeiling(
+                    seriesId = "series-1",
+                    limitId = "limit-1",
+                    title = "Teto ultrapassado",
+                    body = "O teto do evento foi ultrapassado em R$ 2,50.",
+                ),
+            )
+            assertFalse(
+                repository.notifyEventCeiling(
+                    seriesId = "series-1",
+                    limitId = "limit-1",
+                    title = "Teto ultrapassado",
+                    body = "O teto do evento foi ultrapassado em R$ 2,50.",
+                ),
+            )
+
+            val notices = repository.observeNotifications().first()
+            assertEquals(2, notices.size)
+            assertEquals(
+                setOf(
+                    "event-stage-reminder:stage-1:1798000000000:1",
+                    "event-ceiling:limit-1",
+                ),
+                notices.map { it.eventKey }.toSet(),
+            )
+            assertTrue(notices.all { it.audienceUserId == null })
+            assertTrue(notices.all { it.reference.type == NotificationReferenceType.EVENT })
+        }
+
     private fun notification(
         id: String,
         createdAt: Long,

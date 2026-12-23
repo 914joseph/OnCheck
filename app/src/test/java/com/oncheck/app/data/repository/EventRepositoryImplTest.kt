@@ -16,6 +16,11 @@ import com.oncheck.app.domain.model.EventRules
 import com.oncheck.app.domain.model.EventScope
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.EventStageStatus
+import com.oncheck.app.domain.model.NotificationType
+import com.oncheck.app.domain.model.SystemNotificationChannel
+import com.oncheck.app.domain.repository.SystemNotifier
+import com.oncheck.app.domain.repository.SystemPostResult
+import com.oncheck.app.testing.FakeSessionManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -34,6 +39,8 @@ import java.time.ZoneId
 class EventRepositoryImplTest {
     private lateinit var database: AppDatabase
     private lateinit var events: EventRepositoryImpl
+    private lateinit var notifications: NotificationRepositoryImpl
+    private lateinit var notifier: RecordingNotifier
 
     @Before
     fun setUp() {
@@ -44,6 +51,8 @@ class EventRepositoryImplTest {
                     AppDatabase::class.java,
                 ).allowMainThreadQueries()
                 .build()
+        notifications = NotificationRepositoryImpl(database.notificationDao(), FakeSessionManager())
+        notifier = RecordingNotifier()
         events =
             EventRepositoryImpl(
                 database,
@@ -54,6 +63,8 @@ class EventRepositoryImplTest {
                 database.eventLinkDao(),
                 database.eventContributionDao(),
                 database.expenseDao(),
+                notifications,
+                notifier,
             )
     }
 
@@ -493,6 +504,27 @@ class EventRepositoryImplTest {
             assertEquals("Padaria", database.expenseDao().findById("despesa-1")?.merchantName)
         }
 
+    @Test
+    fun `ceiling overflow writes one center notice and a second note does not repeat it`() =
+        runBlocking {
+            val editionId = createEdition("Teto")
+            val teto = events.saveLimit(editionId, EventLimitKind.TETO, 1000, now = 2L)
+            insertExpense("nota-1", 1250)
+            events.linkExpense("nota-1", editionId, now = 3L)
+
+            val first = notifications.observeNotifications().first()
+            assertEquals(1, first.size)
+            assertEquals("event-ceiling:${teto.id}", first.single().eventKey)
+            assertEquals("Teto ultrapassado", first.single().title)
+            assertEquals(1, notifier.posts.size)
+
+            insertExpense("nota-2", 500)
+            events.linkExpense("nota-2", editionId, now = 4L)
+
+            assertEquals(1, notifications.observeNotifications().first().size)
+            assertEquals(1, notifier.posts.size)
+        }
+
     private suspend fun createEdition(name: String = "Viagem"): String {
         val series = events.createPersonalSeries(name, EventRecurrence.UNICA, 1L, 2L, now = 1L)
         return events
@@ -542,4 +574,21 @@ class EventRepositoryImplTest {
     private companion object {
         const val SYNC_LOCAL = "LOCAL"
     }
+}
+
+private class RecordingNotifier : SystemNotifier {
+    val posts = mutableListOf<String>()
+
+    override suspend fun post(
+        type: NotificationType,
+        notificationId: Int,
+        title: String,
+        body: String,
+        sharedExpenseId: String?,
+    ): SystemPostResult {
+        posts += title
+        return SystemPostResult.Posted(SystemNotificationChannel.DEADLINES)
+    }
+
+    override fun cancel(channel: SystemNotificationChannel) = Unit
 }

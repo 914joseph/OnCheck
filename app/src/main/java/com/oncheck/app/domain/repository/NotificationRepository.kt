@@ -92,4 +92,22 @@ interface NotificationRepository {
         dueAt: Long,
         cycleId: String,
     )
+
+    /** Lembrete da etapa pessoal. Visível ao visitante. A mesma chave não duplica. */
+    suspend fun notifyEventStageReminder(
+        seriesId: String,
+        stageId: String,
+        stageName: String,
+        seriesName: String,
+        dueAt: Long,
+        leadDays: Int,
+    ): Boolean
+
+    /** Estouro de teto. A mesma chave não grava outra linha. */
+    suspend fun notifyEventCeiling(
+        seriesId: String,
+        limitId: String,
+        title: String,
+        body: String,
+    ): Boolean
 }

@@ -13,6 +13,7 @@ enum class NotificationReferenceType {
     INVITE,
     SYNC,
     SHARED_EXPENSE,
+    EVENT,
 }
 
 data class NotificationReference(
@@ -64,5 +65,6 @@ object NotificationNavigation {
             NotificationReferenceType.INVITE,
             -> NotificationTarget.Family
             NotificationReferenceType.SYNC -> NotificationTarget.Sync
+            NotificationReferenceType.EVENT -> null
         }
 }

@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.ReminderPolicy
 import com.oncheck.app.domain.model.SystemNotificationChannel
 import com.oncheck.app.domain.repository.DeadlineReminderScheduler
+import com.oncheck.app.domain.repository.EventStageReminderScheduler
 import com.oncheck.app.domain.repository.NoDeadlineReminderScheduler
+import com.oncheck.app.domain.repository.NoEventStageReminderScheduler
 import com.oncheck.app.domain.repository.NotificationPermission
 import com.oncheck.app.domain.repository.ReminderPreferences
 import com.oncheck.app.domain.repository.SystemNotifier
@@ -42,6 +44,7 @@ class ReminderPreferencesViewModel
         private val permission: NotificationPermission,
         private val notifier: SystemNotifier,
         private val reminders: DeadlineReminderScheduler = NoDeadlineReminderScheduler,
+        private val stageReminders: EventStageReminderScheduler = NoEventStageReminderScheduler,
     ) : ViewModel() {
         private val permissionGranted = MutableStateFlow(permission.isGranted())
         private val prompt = MutableStateFlow<ReminderPrompt?>(null)
@@ -78,6 +81,7 @@ class ReminderPreferencesViewModel
             launch("Não foi possível salvar a antecedência.") {
                 preferences.setLeadDays(ReminderPolicy.normalizeLeadDays(days))
                 reminders.rescheduleAll()
+                stageReminders.rescheduleAll()
             }
         }
 
@@ -94,6 +98,7 @@ class ReminderPreferencesViewModel
                     preferences.setChannelEnabled(channel, false)
                     notifier.cancel(channel)
                     reminders.rescheduleAll()
+                    stageReminders.rescheduleAll()
                 }
                 return
             }
@@ -104,6 +109,7 @@ class ReminderPreferencesViewModel
                 launch("Não foi possível salvar o canal.") {
                     preferences.setChannelEnabled(channel, true)
                     reminders.rescheduleAll()
+                    stageReminders.rescheduleAll()
                 }
                 return
             }
@@ -129,6 +135,7 @@ class ReminderPreferencesViewModel
                 launch("Não foi possível salvar o canal.") {
                     preferences.setChannelEnabled(channel, true)
                     reminders.rescheduleAll()
+                    stageReminders.rescheduleAll()
                 }
                 return
             }

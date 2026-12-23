@@ -6,6 +6,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.oncheck.app.data.remote.RecoverySessionGuard
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.repository.DeadlineReminderScheduler
+import com.oncheck.app.domain.repository.EventStageReminderScheduler
 import com.oncheck.app.domain.repository.SessionManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,7 @@ class SyncStartup
         private val coordinator: SyncCoordinator,
         private val recoveryGuard: RecoverySessionGuard,
         private val reminders: DeadlineReminderScheduler,
+        private val stageReminders: EventStageReminderScheduler,
     ) {
         // Vive com o processo: o observer de sessão não tem tela dona.
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -31,7 +33,10 @@ class SyncStartup
                 object : DefaultLifecycleObserver {
                     override fun onStart(owner: LifecycleOwner) {
                         coordinator.onForeground()
-                        scope.launch { reminders.rescheduleAll() }
+                        scope.launch {
+                            reminders.rescheduleAll()
+                            stageReminders.rescheduleAll()
+                        }
                     }
                 },
             )
@@ -42,6 +47,7 @@ class SyncStartup
                         coordinator.onSessionAvailable()
                     }
                     reminders.rescheduleAll()
+                    stageReminders.rescheduleAll()
                 }
             }
         }
