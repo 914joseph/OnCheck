@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.EventStage
+import com.oncheck.app.domain.model.Expense
+import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.testing.FakeEventRepository
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +54,9 @@ class EventDetailViewModelTest {
             assertEquals(0L, content.plannedCents)
             assertEquals(0L, content.raisedCents)
             assertEquals(0L, content.spentCents)
+            assertTrue(content.stages.isEmpty())
             assertTrue(content.canCloseOrCancel)
+            assertTrue(content.canEditStages)
             assertFalse(content.refusesNewExpense)
         }
 
@@ -97,6 +101,7 @@ class EventDetailViewModelTest {
             assertEquals(0L, content.raisedCents)
             assertEquals(0L, content.spentCents)
             assertFalse(content.canCloseOrCancel)
+            assertFalse(content.canEditStages)
             assertTrue(content.refusesNewExpense)
         }
 
@@ -118,6 +123,7 @@ class EventDetailViewModelTest {
             assertEquals(EventEditionStatus.CANCELADO, content.status)
             assertEquals(0L, content.plannedCents)
             assertFalse(content.canCloseOrCancel)
+            assertFalse(content.canEditStages)
             assertTrue(content.refusesNewExpense)
             assertEquals(
                 series.id,
@@ -126,6 +132,62 @@ class EventDetailViewModelTest {
                     .first()
                     .single()
                     .id,
+            )
+        }
+
+    @Test
+    fun `the detail lists stages and deleting one keeps the linked expense`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val series = repository.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val edition = repository.observeEditions(series.id).first().single()
+            val stage =
+                EventStage(
+                    editionId = edition.id,
+                    name = "Buffet",
+                    plannedAmountCents = 5000L,
+                    dueAt = 15L,
+                )
+            repository.saveStage(stage)
+            repository.seedExpense(
+                Expense(
+                    id = "despesa-1",
+                    merchantName = "Buffet",
+                    amountCents = 4800L,
+                    date = 12L,
+                    category =
+                        ExpenseCategory(
+                            id = "ALIMENTACAO",
+                            label = "Alimentação",
+                            isDefault = true,
+                        ),
+                ),
+            )
+            repository.linkExpense("despesa-1", edition.id, stage.id)
+            val viewModel = detailViewModel(repository, series.id)
+            val listed = collectContent(viewModel)
+            assertEquals("Buffet", listed.stages.single().name)
+
+            viewModel.deleteStage(stage.id)
+            runCurrent()
+            val content = collectContent(viewModel)
+
+            assertTrue(content.stages.isEmpty())
+            assertEquals(
+                edition.id,
+                repository
+                    .observeLinks(edition.id)
+                    .first()
+                    .single()
+                    .editionId,
+            )
+            assertEquals(
+                null,
+                repository
+                    .observeLinks(edition.id)
+                    .first()
+                    .single()
+                    .stageId,
             )
         }
 

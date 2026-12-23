@@ -734,4 +734,21 @@
     <string name="event_cancel_title">Cancelar evento</string>
     <string name="event_cancel_message">O histórico permanece. O evento deixa de aceitar nota nova.</string>
     <string name="event_refuses_expense">Este evento não aceita nota nova.</string>
+    <string name="event_stages_title">Etapas</string>
+    <string name="event_stage_empty">Você ainda não tem uma etapa.</string>
+    <string name="event_stage_add">Adicionar etapa</string>
+    <string name="event_stage_create_title">Nova etapa</string>
+    <string name="event_stage_edit_title">Editar etapa</string>
+    <string name="event_stage_name_label">Nome</string>
+    <string name="event_stage_amount_label">Valor previsto</string>
+    <string name="event_stage_due_label">Prazo</string>
+    <string name="event_stage_status_label">Situação</string>
+    <string name="event_stage_status_planned">Planejada</string>
+    <string name="event_stage_status_with_note">Com nota</string>
+    <string name="event_stage_status_paid">Paga</string>
+    <string name="event_stage_planned">Previsto: %1$s</string>
+    <string name="event_stage_due">Prazo: %1$s</string>
+    <string name="event_stage_delete_title">Remover etapa</string>
+    <string name="event_stage_delete_message">A etapa sai do evento. A despesa ligada a ela permanece.</string>
+    <string name="event_stage_remove">Remover</string>
 </resources>

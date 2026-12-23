@@ -19,3 +19,9 @@ internal fun Long.utcMillisToLocalDate(): LocalDate =
         .ofEpochMilli(this)
         .atZone(ZoneOffset.UTC)
         .toLocalDate()
+
+internal fun Long.toLocalDate(zone: ZoneId = ZoneId.systemDefault()): LocalDate =
+    Instant
+        .ofEpochMilli(this)
+        .atZone(zone)
+        .toLocalDate()

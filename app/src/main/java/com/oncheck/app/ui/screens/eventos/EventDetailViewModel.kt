@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.EventRules
+import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,7 +37,9 @@ data class EventDetailContent(
     val plannedCents: Long,
     val raisedCents: Long,
     val spentCents: Long,
+    val stages: List<EventStage>,
     val canCloseOrCancel: Boolean,
+    val canEditStages: Boolean,
     val refusesNewExpense: Boolean,
 )
 
@@ -72,8 +75,10 @@ class EventDetailViewModel
                                     repository.observeStages(edition.id),
                                     repository.observeLinks(edition.id),
                                     repository.observeContributions(edition.id),
-                                ) { _, _, _ -> edition }
-                                    .mapLatest { current ->
+                                ) { stages, _, _ -> stages }
+                                    .mapLatest { stages ->
+                                        val current =
+                                            repository.observeEdition(edition.id).first() ?: edition
                                         val totals = repository.getTotals(current.id)
                                         val canMutate = EventRules.canAcceptExpense(current.status)
                                         UiState.Success(
@@ -88,7 +93,9 @@ class EventDetailViewModel
                                                 plannedCents = totals.plannedCents,
                                                 raisedCents = totals.raisedCents,
                                                 spentCents = totals.spentCents,
+                                                stages = stages,
                                                 canCloseOrCancel = canMutate,
+                                                canEditStages = canMutate,
                                                 refusesNewExpense = !canMutate,
                                             ),
                                         )
@@ -103,6 +110,8 @@ class EventDetailViewModel
         fun closeEdition() = mutate { editionId -> repository.closeEdition(editionId) }
 
         fun cancelEdition() = mutate { editionId -> repository.cancelEdition(editionId) }
+
+        fun deleteStage(stageId: String) = mutate { repository.deleteStage(stageId) }
 
         fun dismissError() {
             _actionError.value = null

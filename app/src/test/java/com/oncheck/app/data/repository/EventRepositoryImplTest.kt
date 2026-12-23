@@ -142,12 +142,41 @@ class EventRepositoryImplTest {
             events.deleteContribution(contribution.id, now = 13L)
             events.deleteLimit(meta.id, now = 13L)
             events.deleteStage(stage.id, now = 13L)
+            assertTrue(events.observeStages(editionId).first().isEmpty())
+            assertEquals(
+                null,
+                events
+                    .observeLinks(editionId)
+                    .first()
+                    .single()
+                    .stageId,
+            )
+            assertNotNull(database.expenseDao().findById("despesa-1"))
             events.unlinkExpense("despesa-1")
             assertTrue(events.observeContributions(editionId).first().isEmpty())
             assertEquals(2, events.observeLimits(editionId).first().size)
-            assertTrue(events.observeStages(editionId).first().isEmpty())
             assertTrue(events.observeLinks(editionId).first().isEmpty())
             assertNotNull(database.expenseDao().findById("despesa-1"))
+        }
+
+    @Test
+    fun `a closed edition refuses a new stage`() =
+        runBlocking {
+            val editionId = createEdition()
+            events.closeEdition(editionId, now = 2L)
+            assertMessage("Este evento não aceita nota nova.") {
+                runBlocking {
+                    events.saveStage(
+                        EventStage(
+                            editionId = editionId,
+                            name = "Buffet",
+                            plannedAmountCents = 5000,
+                            dueAt = 3L,
+                        ),
+                        now = 3L,
+                    )
+                }
+            }
         }
 
     @Test

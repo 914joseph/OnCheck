@@ -1,5 +1,6 @@
 package com.oncheck.app.ui.screens.eventos
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -34,6 +37,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.EventRecurrence
+import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDate
@@ -42,6 +46,8 @@ import com.oncheck.app.ui.common.formatDate
 @Composable
 fun EventDetailScreen(
     onBack: () -> Unit,
+    onAddStage: (String) -> Unit,
+    onEditStage: (String, String) -> Unit,
     viewModel: EventDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -49,6 +55,7 @@ fun EventDetailScreen(
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
     var confirmClose by rememberSaveable { mutableStateOf(false) }
     var confirmCancel by rememberSaveable { mutableStateOf(false) }
+    var stageToDelete by rememberSaveable { mutableStateOf<String?>(null) }
     val content = (uiState as? UiState.Success)?.data
 
     if (confirmClose && content != null) {
@@ -92,6 +99,30 @@ fun EventDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmCancel = false }, enabled = !isSubmitting) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+    val deletingId = stageToDelete
+    if (deletingId != null && content != null) {
+        AlertDialog(
+            onDismissRequest = { if (!isSubmitting) stageToDelete = null },
+            title = { Text(stringResource(R.string.event_stage_delete_title)) },
+            text = { Text(stringResource(R.string.event_stage_delete_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        stageToDelete = null
+                        viewModel.deleteStage(deletingId)
+                    },
+                    enabled = !isSubmitting,
+                ) {
+                    Text(stringResource(R.string.event_stage_remove))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { stageToDelete = null }, enabled = !isSubmitting) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
@@ -171,6 +202,32 @@ fun EventDetailScreen(
                     actionError?.let { message ->
                         Text(message, color = MaterialTheme.colorScheme.error)
                     }
+                    Text(
+                        stringResource(R.string.event_stages_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    if (state.data.stages.isEmpty()) {
+                        Text(stringResource(R.string.event_stage_empty))
+                    } else {
+                        state.data.stages.forEach { stage ->
+                            EventStageCard(
+                                stage = stage,
+                                canEdit = state.data.canEditStages,
+                                enabled = !isSubmitting,
+                                onEdit = { onEditStage(state.data.seriesId, stage.id) },
+                                onDelete = { stageToDelete = stage.id },
+                            )
+                        }
+                    }
+                    if (state.data.canEditStages) {
+                        Button(
+                            onClick = { onAddStage(state.data.seriesId) },
+                            enabled = !isSubmitting,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.event_stage_add))
+                        }
+                    }
                     if (state.data.canCloseOrCancel) {
                         OutlinedButton(
                             onClick = { confirmClose = true },
@@ -188,6 +245,42 @@ fun EventDetailScreen(
                         }
                     }
                 }
+        }
+    }
+}
+
+@Composable
+private fun EventStageCard(
+    stage: EventStage,
+    canEdit: Boolean,
+    enabled: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Card(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(enabled = canEdit && enabled, onClick = onEdit),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(stage.name, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(stage.status.labelRes()))
+            Text(
+                stringResource(
+                    R.string.event_stage_planned,
+                    MoneyFormatter.format(stage.plannedAmountCents),
+                ),
+            )
+            Text(stringResource(R.string.event_stage_due, formatDate(stage.dueAt)))
+            if (canEdit) {
+                TextButton(onClick = onDelete, enabled = enabled) {
+                    Text(stringResource(R.string.event_stage_remove))
+                }
+            }
         }
     }
 }

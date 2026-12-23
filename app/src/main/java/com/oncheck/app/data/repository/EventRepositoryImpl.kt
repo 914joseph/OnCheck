@@ -276,7 +276,10 @@ class EventRepositoryImpl
             val existing = requireStage(id)
             val edition = requireEdition(existing.editionId)
             EventRules.requireMutablePlan(edition.status)
-            stageDao.markDeleted(id, now)
+            database.withTransaction {
+                linkDao.clearStageId(id, now)
+                stageDao.markDeleted(id, now)
+            }
         }
 
         override suspend fun saveLimit(

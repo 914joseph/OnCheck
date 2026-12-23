@@ -163,7 +163,7 @@ fun EventCreateScreen(
 }
 
 @Composable
-private fun EventDateField(
+internal fun EventDateField(
     label: String,
     date: LocalDate?,
     enabled: Boolean,
@@ -198,7 +198,7 @@ private fun RecurrenceChip(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EventDatePickerDialog(
+internal fun EventDatePickerDialog(
     initialDate: LocalDate,
     onDismiss: () -> Unit,
     onConfirm: (LocalDate) -> Unit,

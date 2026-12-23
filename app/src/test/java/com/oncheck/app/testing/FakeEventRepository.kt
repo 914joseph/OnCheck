@@ -31,6 +31,9 @@ class FakeEventRepository : EventRepository {
     var createError: Exception? = null
     var createCalls: Int = 0
     var beforeCreate: suspend () -> Unit = {}
+    var saveStageError: Exception? = null
+    var saveStageCalls: Int = 0
+    var beforeSaveStage: suspend () -> Unit = {}
 
     fun seedExpense(expense: Expense) {
         expenses.value = expenses.value.filterNot { it.id == expense.id } + expense
@@ -225,6 +228,9 @@ class FakeEventRepository : EventRepository {
         stage: EventStage,
         now: Long,
     ) {
+        saveStageCalls += 1
+        beforeSaveStage()
+        saveStageError?.let { throw it }
         val edition = requireEdition(stage.editionId)
         EventRules.requireMutablePlan(edition.status)
         EventRules.requireNonNegative(stage.plannedAmountCents)
@@ -258,6 +264,10 @@ class FakeEventRepository : EventRepository {
         val edition = requireEdition(existing.editionId)
         EventRules.requireMutablePlan(edition.status)
         stages.value = stages.value.filterNot { it.id == id }
+        links.value =
+            links.value.map { link ->
+                if (link.stageId == id) link.copy(stageId = null) else link
+            }
     }
 
     override suspend fun saveLimit(
