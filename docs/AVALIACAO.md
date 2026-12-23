@@ -554,7 +554,7 @@ atual não é falha. O contrato está na seção 2.6 do roadmap.
 | AV-104 | No detalhe do evento, toque em **Adicionar etapa**. Informe nome, valor previsto com vírgula e prazo. Edite a etapa e mude a situação. Na revisão, inclua uma despesa nessa etapa. | A etapa aparece com o previsto em reais. A soma usa o previsto onde não há nota e o valor da nota onde há. A diferença entre previsto e nota aparece, para mais ou para menos. | ⏳ |
 | AV-105 | Na revisão, em **Incluir neste evento**, ligue a nota inteira ao evento e a uma etapa. No detalhe da despesa, confira o evento e a etapa, depois toque em **Desligar do evento**. Confira o total do mês antes e depois. | A despesa continua uma vez no total do mês, pela data dela. Desligar o evento não apaga a despesa. Apagar o evento ainda não está na tela; o repositório só desfaz o vínculo. | ⏳ |
 | AV-106 | No detalhe do evento, toque em **Definir limites**. Informe um teto abaixo do valor da nota e uma meta. Na revisão, inclua a nota no evento. Depois, em **Registrar aporte**, grave um valor e, noutro aporte, uma foto. Confira o total do mês antes e depois do aporte. | O app avisa quanto passou do teto e salva a despesa. Sem teto, não há aviso. A meta sobe com o aporte. O aporte não entra no total do mês nem na lista de despesas. | ⏳ |
-| AV-107 | Na Home, defina um limite mensal para uma categoria e lance uma despesa acima dele, também ligada a um evento. | O aviso aparece e a despesa é salva. Ela conta uma vez no limite do mês. | ⏳ |
+| AV-107 | Na Home, em **Limites do mês**, defina um limite mensal para uma categoria. Na revisão, lance uma despesa acima dele e confira o aviso. Salve, ligue a mesma nota a um evento e confira o gasto do limite. Depois registre um aporte, troque o limite e remova. | Sem limite, a revisão e a Home não avisam. Com estouro, o aviso diz quanto passou e a despesa é salva. A nota conta uma vez no limite do mês, mesmo ligada ao evento. O aporte não mexe nesse gasto. Remover tira o limite e a categoria permanece. | ⏳ |
 | AV-108 | Crie um evento mensal de uma etapa e ligue uma nota. No detalhe, toque em **Encerrar** e confira previsto, arrecadado e gasto. Depois toque em **Abrir a próxima edição**. | Encerrar congela os três números. A próxima traz a etapa com a data um mês depois e sem o recibo. A lista mostra o intervalo novo. Evento único encerrado não mostra o botão. | ⏳ |
 | AV-109 | Crie um evento pelo modelo Churrasco e apague uma etapa sugerida antes de confirmar. Sem internet, abra a lista de modelos. | As etapas que sobraram são as do evento. Os quatro modelos locais ainda aparecem. Nada é criado sem confirmar. | ⏳ |
 | AV-110 | Com duas contas na mesma família, crie um evento na aba Família e uma etapa "um paga por todos". Inclua uma despesa com foto. Encerre. | O outro membro vê o evento e a foto. Uma despesa pessoal que não foi incluída no evento não mostra a foto para a família. O encerramento mostra previsto, arrecadado e gasto, sem uma segunda conta de quem deve. | ⏳ |
@@ -629,6 +629,22 @@ o estouro de R$ 13,00 na revisão e o centro continuou com uma linha só
 (`52-centro-teto-unico.png`); o toque nessa linha tirou a bolinha e não abriu rota nova
 (`53-toque-teto-centro.png`). **Prazos**, **3 dias** e a permissão voltaram ao estado
 inicial. Não foi repetido no APK de release.
+
+Neste branch do limite mensal, o emulador API 37, em debug, abriu a Home sem limite
+(`capturas/feat-eventos-orcamento-mensal/01-home-inicial.png`) e a revisão de "NotaSemLimite"
+de R$ 12,50 não mostrou aviso mensal (`02-revisao-sem-limite.png`). **Definir limite** gravou
+Alimentação R$ 30,00; o gasto já era R$ 62,80 e a Home avisou "O limite mensal de Alimentação
+foi ultrapassado em R$ 32,80." (`04-home-limite-alimentacao.png`). A revisão de "NotaLimite"
+de R$ 12,50 em Alimentação avisou o estouro de R$ 45,30 e **Confirmar e salvar** gravou a
+despesa (`05-revisao-aviso.png` e `06-home-apos-salvar.png`). Ligar a mesma nota a Vinculo
+manteve o gasto em R$ 75,30 de R$ 30,00 (`08-nota-ligada.png` e `09-home-apos-evento.png`).
+**Registrar aporte** de R$ 20,00 subiu o arrecadado para R$ 20,00; o gasto do limite e o
+total do mês não mudaram por causa do aporte (`10-aporte.png` e `11-home-apos-aporte.png`).
+Trocar o limite para R$ 50,00 mostrou "R$ 75,30 de R$ 50,00" e o aviso de R$ 25,30
+(`13-home-limite-50.png`). **Remover** tirou o limite, manteve Alimentação e a revisão de
+"NotaSemAviso" não mostrou aviso (`15-home-sem-limite.png` e `16-revisao-sem-aviso.png`).
+O total do mês passou de R$ 261,24 para R$ 273,74 com a nota nova
+(`17-home-final.png`). Não foi repetido no APK de release.
 
 ## 6. Privacidade e dados
 
