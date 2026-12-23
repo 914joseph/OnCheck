@@ -187,6 +187,16 @@ class DashboardCalculatorTest {
     }
 
     @Test
+    fun `the month total counts each expense once by its date`() {
+        val expense = expense("ligada", LocalDate.of(2026, 12, 10), 1_250L)
+
+        val summary = DashboardCalculator.summarize(listOf(expense), YearMonth.of(2026, 12), zone)
+
+        assertEquals(1_250L, summary.totalCents)
+        assertEquals(1_250L, EventRules.monthTotalCents(listOf(expense), emptyList()))
+    }
+
+    @Test
     fun `empty month has no total and no categories`() {
         val summary = DashboardCalculator.summarize(emptyList(), YearMonth.of(2026, 12), zone)
         val totals = DashboardCalculator.categoryTotals(emptyList(), YearMonth.of(2026, 12), zone)

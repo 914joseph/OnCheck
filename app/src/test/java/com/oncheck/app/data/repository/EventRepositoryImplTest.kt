@@ -4,7 +4,10 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.oncheck.app.data.local.AppDatabase
+import com.oncheck.app.data.local.EventEditionEntity
+import com.oncheck.app.data.local.EventSeriesEntity
 import com.oncheck.app.data.local.ExpenseEntity
+import com.oncheck.app.data.local.FamilyEntity
 import com.oncheck.app.domain.model.EventContribution
 import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.EventLimitKind
@@ -127,6 +130,8 @@ class EventRepositoryImplTest {
                     .single()
                     .editionId,
             )
+            assertEquals(editionId, events.observeLinkByExpenseId("despesa-1").first()?.editionId)
+            assertEquals(stage.id, events.observeLinkByExpenseId("despesa-1").first()?.stageId)
 
             val contribution = EventContribution(editionId = editionId, amountCents = 700)
             events.saveContribution(contribution, now = 11L)
@@ -157,6 +162,7 @@ class EventRepositoryImplTest {
             assertTrue(events.observeContributions(editionId).first().isEmpty())
             assertEquals(2, events.observeLimits(editionId).first().size)
             assertTrue(events.observeLinks(editionId).first().isEmpty())
+            assertNull(events.observeLinkByExpenseId("despesa-1").first())
             assertNotNull(database.expenseDao().findById("despesa-1"))
         }
 
@@ -390,6 +396,45 @@ class EventRepositoryImplTest {
             assertTrue(events.observePersonalSeries().first().isEmpty())
             assertNull(database.eventLinkDao().findByExpenseId("despesa-1"))
             assertNotNull(database.expenseDao().findById("despesa-1"))
+        }
+
+    @Test
+    fun `leaving the family unlinks the expense and keeps it`() =
+        runBlocking {
+            database.familyDao().insert(
+                FamilyEntity(
+                    id = "familia-1",
+                    name = "Casa",
+                    photoPath = null,
+                    creatorId = "user-1",
+                ),
+            )
+            database.eventSeriesDao().insert(
+                EventSeriesEntity(
+                    id = "serie-familia",
+                    name = "Churrasco",
+                    scope = EventScope.FAMILIA,
+                    familyId = "familia-1",
+                    recurrence = EventRecurrence.UNICA,
+                ),
+            )
+            database.eventEditionDao().insert(
+                EventEditionEntity(
+                    id = "edicao-familia",
+                    seriesId = "serie-familia",
+                    startsAt = 1L,
+                    endsAt = 2L,
+                    status = EventEditionStatus.PLANEJANDO,
+                ),
+            )
+            insertExpense("despesa-1", 1250)
+            events.linkExpense("despesa-1", "edicao-familia", now = 3L)
+
+            events.unlinkFamily("familia-1")
+
+            assertNull(database.eventLinkDao().findByExpenseId("despesa-1"))
+            assertNotNull(database.expenseDao().findById("despesa-1"))
+            assertEquals("Padaria", database.expenseDao().findById("despesa-1")?.merchantName)
         }
 
     private suspend fun createEdition(name: String = "Viagem"): String {

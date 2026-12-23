@@ -33,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,6 +64,7 @@ import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.ui.common.ExpenseItemsSection
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDate
+import com.oncheck.app.ui.screens.review.ReviewEventLinkSection
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,9 +80,11 @@ fun ExpenseDetailScreen(
     val mapError by viewModel.mapError.collectAsStateWithLifecycle()
     val shareDialog by viewModel.shareDialog.collectAsStateWithLifecycle()
     val shareMenu by viewModel.shareMenu.collectAsStateWithLifecycle()
+    val eventLink by viewModel.eventLink.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     var showRevokeConfirmation by remember { mutableStateOf(false) }
+    var showUnlinkConfirmation by remember { mutableStateOf(false) }
     var showPhotoInFullScreen by rememberSaveable { mutableStateOf(false) }
     var shareActionError by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -218,6 +222,11 @@ fun ExpenseDetailScreen(
                     if (state.data.items.isNotEmpty()) {
                         ExpenseItemsSection(state.data.items)
                     }
+                    ExpenseEventLinkSection(
+                        state = eventLink,
+                        onLink = viewModel::openEventPicker,
+                        onUnlink = { showUnlinkConfirmation = true },
+                    )
                 }
             }
             (deleteState as? UiState.Error)?.let { state ->
@@ -299,6 +308,69 @@ fun ExpenseDetailScreen(
         )
     }
 
+    if (eventLink.pickerVisible) {
+        AlertDialog(
+            onDismissRequest = { if (!eventLink.isSubmitting) viewModel.dismissEventPicker() },
+            title = { Text(stringResource(R.string.expense_detail_link_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ReviewEventLinkSection(
+                        state = eventLink.picker,
+                        enabled = !eventLink.isSubmitting,
+                        onSelectEvent = viewModel::selectEvent,
+                        onSelectStage = viewModel::selectStage,
+                    )
+                    eventLink.error?.let { message ->
+                        Text(message, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = viewModel::linkToSelectedEvent,
+                    enabled = !eventLink.isSubmitting && eventLink.picker.selectedEditionId != null,
+                ) {
+                    Text(stringResource(R.string.action_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = viewModel::dismissEventPicker,
+                    enabled = !eventLink.isSubmitting,
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    if (showUnlinkConfirmation) {
+        AlertDialog(
+            onDismissRequest = { if (!eventLink.isSubmitting) showUnlinkConfirmation = false },
+            title = { Text(stringResource(R.string.expense_detail_unlink_title)) },
+            text = { Text(stringResource(R.string.expense_detail_unlink_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showUnlinkConfirmation = false
+                        viewModel.unlinkFromEvent()
+                    },
+                    enabled = !eventLink.isSubmitting,
+                ) {
+                    Text(stringResource(R.string.expense_detail_unlink_event))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showUnlinkConfirmation = false },
+                    enabled = !eventLink.isSubmitting,
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
     if (showDeleteConfirmation) {
         AlertDialog(
             onDismissRequest = {
@@ -323,6 +395,52 @@ fun ExpenseDetailScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun ExpenseEventLinkSection(
+    state: ExpenseEventLinkState,
+    onLink: () -> Unit,
+    onUnlink: () -> Unit,
+) {
+    if (state.linked) {
+        state.seriesName?.let { name ->
+            Text(
+                stringResource(R.string.expense_detail_event, name),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+        state.stageName?.let { name ->
+            Text(
+                stringResource(R.string.expense_detail_stage, name),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+        OutlinedButton(
+            onClick = onUnlink,
+            enabled = !state.isSubmitting,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.expense_detail_unlink_event))
+        }
+    } else {
+        Text(
+            stringResource(R.string.expense_detail_no_event),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        OutlinedButton(
+            onClick = onLink,
+            enabled = !state.isSubmitting,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.expense_detail_link_event))
+        }
+    }
+    if (!state.pickerVisible) {
+        state.error?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.error)
+        }
     }
 }
 
