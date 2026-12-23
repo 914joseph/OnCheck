@@ -539,7 +539,7 @@ atual não é falha. O contrato está na seção 2.6 do roadmap.
 | AV-103 | Na aba Despesas, toque em **Eventos**. Sem conta, crie um evento com nome e datas. Feche o app e abra de novo. | O evento aparece na lista. O detalhe mostra previsto, arrecadado e gasto zerados. O evento continua lá depois de reabrir. | ⏳ |
 | AV-104 | No detalhe do evento, toque em **Adicionar etapa**. Informe nome, valor previsto com vírgula e prazo. Edite a etapa e mude a situação. Na revisão, inclua uma despesa nessa etapa. | A etapa aparece com o previsto em reais. A soma usa o previsto onde não há nota e o valor da nota onde há. A diferença entre previsto e nota aparece, para mais ou para menos. | ⏳ |
 | AV-105 | Na revisão, em **Incluir neste evento**, ligue a nota inteira ao evento e a uma etapa. No detalhe da despesa, confira o evento e a etapa, depois toque em **Desligar do evento**. Confira o total do mês antes e depois. | A despesa continua uma vez no total do mês, pela data dela. Desligar o evento não apaga a despesa. Apagar o evento ainda não está na tela; o repositório só desfaz o vínculo. | ⏳ |
-| AV-106 | Defina um teto abaixo do valor da nota e uma meta. Registre um aporte com foto ou valor. | O app avisa quanto passou do teto e salva a despesa. A meta sobe com o aporte. O aporte não entra no total do mês. | ⏳ |
+| AV-106 | No detalhe do evento, toque em **Definir limites**. Informe um teto abaixo do valor da nota e uma meta. Na revisão, inclua a nota no evento. Depois, em **Registrar aporte**, grave um valor e, noutro aporte, uma foto. Confira o total do mês antes e depois do aporte. | O app avisa quanto passou do teto e salva a despesa. Sem teto, não há aviso. A meta sobe com o aporte. O aporte não entra no total do mês nem na lista de despesas. | ⏳ |
 | AV-107 | Na Home, defina um limite mensal para uma categoria e lance uma despesa acima dele, também ligada a um evento. | O aviso aparece e a despesa é salva. Ela conta uma vez no limite do mês. | ⏳ |
 | AV-108 | Crie um evento recorrente de uma etapa, encerre a edição e abra a próxima. | A edição encerrada não muda. A próxima traz a etapa com a data deslocada e sem o recibo. | ⏳ |
 | AV-109 | Crie um evento pelo modelo Churrasco e apague uma etapa sugerida antes de confirmar. Sem internet, abra a lista de modelos. | As etapas que sobraram são as do evento. Os quatro modelos locais ainda aparecem. Nada é criado sem confirmar. | ⏳ |
@@ -571,6 +571,20 @@ em nenhum evento.". Ligar Cafe a Vinculo / Buffet e depois **Desligar do evento*
 despesa; o total do mês ficou R$ 127,74 antes e depois de ligar e de desligar. Apagar o
 evento e sair da família continuam só no teste do repositório. Não foi repetido no APK de
 release.
+
+Neste branch do teto, o emulador API 37, em debug, criou o evento "TetoMeta". O detalhe mostrou
+"Sem teto." e "Sem meta.". **Definir limites** gravou teto R$ 100,00 e meta R$ 50,00 juntos.
+**Adicionar teto de categoria** gravou Alimentação R$ 30,00. Limpar o teto e salvar mostrou
+"Sem teto." e o evento continuou. Teto `0,00` apareceu como "Teto: R$ 0,00", não como sem
+teto. Sem teto, a revisão de "NotaSemTeto" de R$ 12,50 ligada ao evento não mostrou aviso. Com
+o teto em R$ 0,00, a revisão de "NotaComTeto" de R$ 8,00 avisou "O teto do evento foi
+ultrapassado em R$ 20,50." e **Confirmar e salvar** gravou a despesa. O total do mês foi de
+R$ 140,24 para R$ 148,24. O detalhe repetiu o mesmo aviso. Uma nota de Alimentação de R$ 40,00
+mostrou também "O teto de Alimentação foi ultrapassado em R$ 10,00."; essa nota não foi
+salva. **Registrar aporte** de R$ 20,00 sem foto e outro de R$ 20,00 com foto da galeria
+subiram o arrecadado para R$ 40,00; a meta continuou R$ 50,00. O total do mês ficou
+R$ 148,24 e a lista de despesas não mostrou aporte. Encerrar escondeu definir limite, teto de
+categoria e registrar aporte. Não foi repetido no APK de release.
 
 ## 6. Privacidade e dados
 
