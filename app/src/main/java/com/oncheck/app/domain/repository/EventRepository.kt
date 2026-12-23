@@ -27,6 +27,8 @@ interface EventRepository {
 
     fun observeLinks(editionId: String): Flow<List<EventLink>>
 
+    fun observeLinkByExpenseId(expenseId: String): Flow<EventLink?>
+
     fun observeContributions(editionId: String): Flow<List<EventContribution>>
 
     suspend fun getTotals(editionId: String): EventTotals

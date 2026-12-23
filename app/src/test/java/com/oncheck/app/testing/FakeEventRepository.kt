@@ -34,6 +34,9 @@ class FakeEventRepository : EventRepository {
     var saveStageError: Exception? = null
     var saveStageCalls: Int = 0
     var beforeSaveStage: suspend () -> Unit = {}
+    var linkError: Exception? = null
+    var linkCalls: Int = 0
+    var lastLinkedAmountCents: Long? = null
 
     fun seedExpense(expense: Expense) {
         expenses.value = expenses.value.filterNot { it.id == expense.id } + expense
@@ -77,6 +80,9 @@ class FakeEventRepository : EventRepository {
 
     override fun observeLinks(editionId: String): Flow<List<EventLink>> =
         links.map { rows -> rows.filter { it.editionId == editionId } }
+
+    override fun observeLinkByExpenseId(expenseId: String): Flow<EventLink?> =
+        links.map { rows -> rows.find { it.expenseId == expenseId } }
 
     override fun observeContributions(editionId: String): Flow<List<EventContribution>> =
         contributions.map { rows -> rows.filter { it.editionId == editionId } }
@@ -332,10 +338,13 @@ class FakeEventRepository : EventRepository {
         amountCents: Long?,
         now: Long,
     ): EventLink {
+        linkCalls += 1
+        linkError?.let { throw it }
         val edition = requireEdition(editionId)
         EventRules.requireAcceptsExpense(edition.status)
         val expense = expenses.value.find { it.id == expenseId }
         require(expense != null) { "Despesa não encontrada." }
+        lastLinkedAmountCents = amountCents ?: expense.amountCents
         EventRules.requireWholeExpense(expense.amountCents, amountCents ?: expense.amountCents)
         val existing = links.value.find { it.expenseId == expenseId }
         EventRules.requireSingleEdition(existing?.editionId, editionId)

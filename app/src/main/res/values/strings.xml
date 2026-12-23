@@ -549,6 +549,11 @@
     <string name="review_item_invalid_quantity">Informe uma quantidade maior que zero.</string>
     <string name="review_item_invalid_unit_price">Informe um valor unitário maior que zero.</string>
     <string name="review_confirm">Confirmar e salvar</string>
+    <string name="review_include_event">Incluir neste evento</string>
+    <string name="review_include_stage">Nesta etapa</string>
+    <string name="review_no_event">Nenhum evento</string>
+    <string name="review_no_open_event">Nenhum evento em aberto.</string>
+    <string name="review_no_stage">Nenhuma etapa</string>
     <string name="review_check_field">Confira este campo</string>
     <string name="review_local_fallback_banner">A IA não conseguiu analisar. Os campos foram lidos da foto; confira antes de salvar.</string>
     <string name="review_show_recognized_text">Ver texto reconhecido</string>

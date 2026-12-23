@@ -6,33 +6,47 @@ import androidx.lifecycle.viewModelScope
 import com.oncheck.app.data.local.ReceiptPhotoStore
 import com.oncheck.app.domain.location.ExpenseLocationController
 import com.oncheck.app.domain.location.LocationEvent
+import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseSource
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.repository.AddressSearch
+import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.LocationProvider
 import com.oncheck.app.ui.common.UiState
+import com.oncheck.app.ui.screens.eventos.OpenPersonalEvent
+import com.oncheck.app.ui.screens.eventos.observeOpenPersonalEvents
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
+
+data class ReviewEventLinkState(
+    val events: List<OpenPersonalEvent> = emptyList(),
+    val stages: List<EventStage> = emptyList(),
+    val selectedEditionId: String? = null,
+    val selectedStageId: String? = null,
+)
 
 @HiltViewModel
 class ReviewExpenseViewModel
     @Inject
     constructor(
         private val repository: ExpenseRepository,
+        private val events: EventRepository,
         private val photoStore: ReceiptPhotoStore,
         private val locationProvider: LocationProvider,
         private val addressSearch: AddressSearch,
@@ -42,6 +56,9 @@ class ReviewExpenseViewModel
 
         private val _uiState = MutableStateFlow<UiState<Boolean>>(UiState.Success(false))
         val uiState = _uiState.asStateFlow()
+
+        private val _eventLink = MutableStateFlow(ReviewEventLinkState())
+        val eventLink = _eventLink.asStateFlow()
 
         private val locationController =
             ExpenseLocationController(viewModelScope, locationProvider, addressSearch)
@@ -59,6 +76,8 @@ class ReviewExpenseViewModel
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExpenseCategory.DEFAULT_CATEGORIES)
 
         private var initializedFromReceipt = false
+        private var savedExpenseId: String? = null
+        private var stagesJob: Job? = null
 
         init {
             viewModelScope.launch {
@@ -71,6 +90,26 @@ class ReviewExpenseViewModel
                             ?: availableCategories.first()
                     if (selected != current.category) _formState.value = current.copy(category = selected)
                 }
+            }
+            viewModelScope.launch {
+                events
+                    .observeOpenPersonalEvents()
+                    .catch { emit(emptyList()) }
+                    .collect { open ->
+                        _eventLink.update { current ->
+                            val selectedStillOpen = open.any { it.editionId == current.selectedEditionId }
+                            if (selectedStillOpen) {
+                                current.copy(events = open)
+                            } else {
+                                current.copy(
+                                    events = open,
+                                    stages = emptyList(),
+                                    selectedEditionId = null,
+                                    selectedStageId = null,
+                                )
+                            }
+                        }
+                    }
             }
         }
 
@@ -119,6 +158,37 @@ class ReviewExpenseViewModel
                 _formState.value = _formState.value.withResolvedLocation(location)
             }
 
+        fun selectEvent(editionId: String?) {
+            stagesJob?.cancel()
+            _eventLink.update {
+                it.copy(
+                    selectedEditionId = editionId,
+                    selectedStageId = null,
+                    stages = emptyList(),
+                )
+            }
+            if (editionId == null) return
+            stagesJob =
+                viewModelScope.launch {
+                    events
+                        .observeStages(editionId)
+                        .catch { emit(emptyList()) }
+                        .collect { stages ->
+                            _eventLink.update { current ->
+                                val stageStillThere = stages.any { it.id == current.selectedStageId }
+                                current.copy(
+                                    stages = stages,
+                                    selectedStageId = current.selectedStageId.takeIf { stageStillThere },
+                                )
+                            }
+                        }
+                }
+        }
+
+        fun selectStage(stageId: String?) {
+            _eventLink.update { it.copy(selectedStageId = stageId) }
+        }
+
         fun saveExpense() {
             val form = _formState.value
             val validatedForm =
@@ -134,25 +204,15 @@ class ReviewExpenseViewModel
             _uiState.value = UiState.Loading
             viewModelScope.launch {
                 try {
-                    val expense =
-                        Expense(
-                            merchantName = validatedForm.merchantName,
+                    val expenseId = savedExpenseId ?: persistExpense(validatedForm, form.receiptImagePath)
+                    val editionId = _eventLink.value.selectedEditionId
+                    if (editionId != null) {
+                        events.linkExpense(
+                            expenseId = expenseId,
+                            editionId = editionId,
+                            stageId = _eventLink.value.selectedStageId,
                             amountCents = validatedForm.amountCents,
-                            date = validatedForm.date,
-                            category = validatedForm.category,
-                            notes = validatedForm.notes,
-                            source = if (initializedFromReceipt) ExpenseSource.SCANNED else ExpenseSource.MANUAL,
-                            items = validatedForm.items,
-                            location = validatedForm.location,
                         )
-                    repository.saveExpense(expense)
-                    form.receiptImagePath?.let { imagePath ->
-                        runCatching {
-                            val savedPath = photoStore.save(imagePath, expense.id)
-                            repository.updateReceiptPhoto(expense.id, savedPath)
-                        }.onFailure { exception ->
-                            Log.e(TAG, "Não foi possível guardar a foto do recibo.", exception)
-                        }
                     }
                     _uiState.value = UiState.Success(true)
                 } catch (exception: CancellationException) {
@@ -161,6 +221,34 @@ class ReviewExpenseViewModel
                     _uiState.value = UiState.Error(exception.message ?: "Não foi possível salvar a despesa.")
                 }
             }
+        }
+
+        private suspend fun persistExpense(
+            validatedForm: ExpenseFormResult.Valid,
+            receiptImagePath: String?,
+        ): String {
+            val expense =
+                Expense(
+                    merchantName = validatedForm.merchantName,
+                    amountCents = validatedForm.amountCents,
+                    date = validatedForm.date,
+                    category = validatedForm.category,
+                    notes = validatedForm.notes,
+                    source = if (initializedFromReceipt) ExpenseSource.SCANNED else ExpenseSource.MANUAL,
+                    items = validatedForm.items,
+                    location = validatedForm.location,
+                )
+            repository.saveExpense(expense)
+            savedExpenseId = expense.id
+            receiptImagePath?.let { imagePath ->
+                runCatching {
+                    val savedPath = photoStore.save(imagePath, expense.id)
+                    repository.updateReceiptPhoto(expense.id, savedPath)
+                }.onFailure { exception ->
+                    Log.e(TAG, "Não foi possível guardar a foto do recibo.", exception)
+                }
+            }
+            return expense.id
         }
 
         private companion object {

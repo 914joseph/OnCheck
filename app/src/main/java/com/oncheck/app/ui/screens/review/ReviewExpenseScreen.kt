@@ -15,13 +15,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,6 +70,7 @@ fun ReviewExpenseScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val locationState by viewModel.locationState.collectAsStateWithLifecycle()
+    val eventLink by viewModel.eventLink.collectAsStateWithLifecycle()
     var imageExpanded by rememberSaveable { mutableStateOf(false) }
     var textExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -160,6 +167,12 @@ fun ReviewExpenseScreen(
                 location = locationState,
                 onLocationEvent = viewModel::onLocationEvent,
             )
+            ReviewEventLinkSection(
+                state = eventLink,
+                enabled = uiState != UiState.Loading,
+                onSelectEvent = viewModel::selectEvent,
+                onSelectStage = viewModel::selectStage,
+            )
             when (val state = uiState) {
                 is UiState.Error -> Text(state.message, color = MaterialTheme.colorScheme.error)
                 UiState.Loading -> CircularProgressIndicator()
@@ -193,6 +206,86 @@ fun ReviewExpenseScreen(
 
     if (imageExpanded && imagePath != null) {
         ReceiptImageDialog(imagePath = imagePath, onDismiss = { imageExpanded = false })
+    }
+}
+
+@Composable
+internal fun ReviewEventLinkSection(
+    state: ReviewEventLinkState,
+    enabled: Boolean,
+    onSelectEvent: (String?) -> Unit,
+    onSelectStage: (String?) -> Unit,
+) {
+    if (state.events.isEmpty()) {
+        Text(stringResource(R.string.review_no_open_event))
+        return
+    }
+    val selectedEvent = state.events.firstOrNull { it.editionId == state.selectedEditionId }
+    ReviewChoiceField(
+        label = stringResource(R.string.review_include_event),
+        value = selectedEvent?.name ?: stringResource(R.string.review_no_event),
+        enabled = enabled,
+        options =
+            listOf(stringResource(R.string.review_no_event) to null) +
+                state.events.map { it.name to it.editionId },
+        onSelect = onSelectEvent,
+    )
+    if (state.selectedEditionId != null && state.stages.isNotEmpty()) {
+        val selectedStage = state.stages.firstOrNull { it.id == state.selectedStageId }
+        ReviewChoiceField(
+            label = stringResource(R.string.review_include_stage),
+            value = selectedStage?.name ?: stringResource(R.string.review_no_stage),
+            enabled = enabled,
+            options =
+                listOf(stringResource(R.string.review_no_stage) to null) +
+                    state.stages.map { it.name to it.id },
+            onSelect = onSelectStage,
+        )
+    }
+}
+
+@Composable
+private fun ReviewChoiceField(
+    label: String,
+    value: String,
+    enabled: Boolean,
+    options: List<Pair<String, String?>>,
+    onSelect: (String?) -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            enabled = enabled,
+            label = { Text(label) },
+            trailingIcon = {
+                Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+            },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .clickable(enabled = enabled) { expanded = true },
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            options.forEach { (text, id) ->
+                DropdownMenuItem(
+                    text = { Text(text) },
+                    onClick = {
+                        onSelect(id)
+                        expanded = false
+                    },
+                )
+            }
+        }
     }
 }
 
