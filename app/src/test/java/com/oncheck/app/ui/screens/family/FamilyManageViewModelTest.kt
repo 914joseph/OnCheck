@@ -454,6 +454,12 @@ class FamilyManageViewModelTest {
 private class FakeProfiles : ProfileRepository {
     override suspend fun load() = UserProfile(displayName = "Ana", avatarJpeg = null)
 
+    override suspend fun cachedDisplay() = null
+
+    override suspend fun peekCachedDisplay() = null
+
+    override suspend fun clearCachedDisplay() = Unit
+
     override suspend fun updateDisplayName(raw: String) = raw
 
     override suspend fun updateAvatar(jpeg: ByteArray) = Unit

@@ -657,6 +657,7 @@ class ProfileViewModelTest {
 
             profiles.loadGate = CompletableDeferred()
             profiles.current = UserProfile("Bia", null)
+            profiles.sessionUserId = "u2"
             auth.setStatus(
                 RemoteAuthStatus.Authenticated(
                     RemoteUser("u2", "c@example.test"),
@@ -671,6 +672,113 @@ class ProfileViewModelTest {
             profiles.loadGate?.complete(Unit)
             runCurrent()
             assertEquals("Bia", (viewModel.uiState.value.details as ProfileDetails.Ready).displayName)
+        }
+
+    @Test
+    fun `cached name and photo appear before the remote load finishes`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            profiles.cached = UserProfile("Ana", byteArrayOf(1, 2))
+            profiles.cacheOwner = "u1"
+            profiles.loadGate = CompletableDeferred()
+            profiles.current = UserProfile("Bia", byteArrayOf(3))
+            val viewModel = newViewModel()
+
+            val waiting = viewModel.uiState.value.details as ProfileDetails.Ready
+            assertEquals("Ana", waiting.displayName)
+            assertArrayEquals(byteArrayOf(1, 2), waiting.avatarJpeg)
+            assertEquals(1, profiles.loadCount)
+
+            profiles.loadGate?.complete(Unit)
+            runCurrent()
+            val updated = viewModel.uiState.value.details as ProfileDetails.Ready
+            assertEquals("Bia", updated.displayName)
+            assertArrayEquals(byteArrayOf(3), updated.avatarJpeg)
+        }
+
+    @Test
+    fun `offline with cache keeps the name and the photo`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            profiles.cached = UserProfile("Ana", byteArrayOf(8))
+            profiles.cacheOwner = "u1"
+            profiles.loadFailure = RemoteException(RemoteError.NETWORK)
+            val viewModel = newViewModel()
+
+            val ready = viewModel.uiState.value.details as ProfileDetails.Ready
+            assertEquals("Ana", ready.displayName)
+            assertArrayEquals(byteArrayOf(8), ready.avatarJpeg)
+        }
+
+    @Test
+    fun `while the session is still loading the cached profile is already visible`() =
+        runTest(dispatcher) {
+            auth.setStatus(RemoteAuthStatus.Initializing)
+            profiles.cached = UserProfile("Ana", byteArrayOf(6))
+            profiles.cacheOwner = "u1"
+            profiles.loadGate = CompletableDeferred()
+            profiles.current = UserProfile("Ana", byteArrayOf(6))
+            val viewModel = newViewModel()
+
+            assertEquals(Session.Loading, viewModel.uiState.value.session)
+            val cached = viewModel.uiState.value.details as ProfileDetails.Ready
+            assertEquals("Ana", cached.displayName)
+            assertArrayEquals(byteArrayOf(6), cached.avatarJpeg)
+            assertEquals(0, profiles.loadCount)
+
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            profiles.sessionUserId = "u1"
+            runCurrent()
+            assertEquals(1, profiles.loadCount)
+            profiles.loadGate?.complete(Unit)
+            runCurrent()
+            assertEquals("Ana", (viewModel.uiState.value.details as ProfileDetails.Ready).displayName)
+        }
+
+    @Test
+    fun `session loading keeps the cached profile of the same account`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            profiles.current = UserProfile("Ana", byteArrayOf(5))
+            val viewModel = newViewModel()
+            assertEquals("Ana", (viewModel.uiState.value.details as ProfileDetails.Ready).displayName)
+
+            auth.setStatus(RemoteAuthStatus.Initializing)
+            runCurrent()
+
+            assertEquals(Session.Loading, viewModel.uiState.value.session)
+            assertEquals("Ana", (viewModel.uiState.value.details as ProfileDetails.Ready).displayName)
+            assertEquals(0, profiles.clearCount)
+        }
+
+    @Test
+    fun `signing out clears the display cache`() =
+        runTest(dispatcher) {
+            auth.signInWithEmail("a@example.test", "senha-boa")
+            profiles.current = UserProfile("Ana", byteArrayOf(2))
+            val viewModel = newViewModel()
+            assertEquals("Ana", profiles.cached?.displayName)
+
+            viewModel.signOut(keepData = true)
+            runCurrent()
+
+            assertEquals(Session.Guest, viewModel.uiState.value.session)
+            assertNull(profiles.cached)
+            assertTrue(profiles.clearCount >= 1)
+        }
+
+    @Test
+    fun `a visitor does not keep the previous account cache`() =
+        runTest(dispatcher) {
+            profiles.cached = UserProfile("Ana", byteArrayOf(1))
+            profiles.cacheOwner = "u1"
+            val viewModel = newViewModel()
+            runCurrent()
+
+            assertEquals(Session.Guest, viewModel.uiState.value.session)
+            assertTrue(viewModel.uiState.value.details is ProfileDetails.Loading)
+            assertNull(profiles.cached)
+            assertEquals(0, profiles.loadCount)
         }
 
     private fun signInUnverified() {
@@ -728,18 +836,43 @@ class ProfileViewModelTest {
 
     private class FakeProfileRepository : ProfileRepository {
         var current = UserProfile(displayName = null, avatarJpeg = null)
+        var cached: UserProfile? = null
+        var cacheOwner: String? = null
+        var sessionUserId: String? = "u1"
         var loadFailure: Exception? = null
         var updateFailure: Exception? = null
         var loadGate: CompletableDeferred<Unit>? = null
         var loadCount = 0
         var nameWrites = 0
         var avatarAttempts = 0
+        var clearCount = 0
 
         override suspend fun load(): UserProfile {
             loadCount++
             loadGate?.await()
             loadFailure?.let { throw it }
-            return UserProfile(current.displayName, current.avatarJpeg?.copyOf())
+            val profile = UserProfile(current.displayName, current.avatarJpeg?.copyOf())
+            cached = profile
+            cacheOwner = sessionUserId
+            return profile
+        }
+
+        override suspend fun cachedDisplay(): UserProfile? {
+            val userId = sessionUserId ?: return null
+            val stored = cached ?: return null
+            if (cacheOwner != userId) return null
+            return UserProfile(stored.displayName, stored.avatarJpeg?.copyOf())
+        }
+
+        override suspend fun peekCachedDisplay(): UserProfile? {
+            val stored = cached ?: return null
+            return UserProfile(stored.displayName, stored.avatarJpeg?.copyOf())
+        }
+
+        override suspend fun clearCachedDisplay() {
+            clearCount++
+            cached = null
+            cacheOwner = null
         }
 
         override suspend fun updateDisplayName(raw: String): String {
@@ -747,6 +880,8 @@ class ProfileViewModelTest {
             updateFailure?.let { throw it }
             val name = raw.trim()
             current = UserProfile(name, current.avatarJpeg)
+            cached = current
+            cacheOwner = sessionUserId
             return name
         }
 
@@ -754,6 +889,8 @@ class ProfileViewModelTest {
             avatarAttempts++
             updateFailure?.let { throw it }
             current = UserProfile(current.displayName, jpeg.copyOf())
+            cached = current
+            cacheOwner = sessionUserId
         }
     }
 

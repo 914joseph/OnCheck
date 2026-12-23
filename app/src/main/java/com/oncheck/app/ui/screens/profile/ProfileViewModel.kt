@@ -109,18 +109,28 @@ class ProfileViewModel
         init {
             viewModelScope.launch {
                 authRepository.session.collect { session ->
-                    val userId = (session as? Session.Authenticated)?.userId
-                    if (userId == null) {
-                        // Sem conta não há perfil remoto. Não vira erro: a tela usa o estado da sessão.
-                        loadJob?.cancel()
-                        loadGeneration++
-                        operation.update {
-                            it.copy(ownerId = null, details = ProfileDetails.Loading, lastSyncAt = null)
+                    when (session) {
+                        // Ainda lendo a sessão: não é saída da conta e não apaga a cópia desta.
+                        Session.Loading -> showCachedDisplayWhileSessionLoads()
+                        is Session.Authenticated -> {
+                            val userId = session.userId
+                            if (userId != operation.value.ownerId) {
+                                // A sincronização anterior pode ser de outra conta; comece pelo valor desta.
+                                operation.update { it.copy(lastSyncAt = syncRepository.lastSyncAt()) }
+                                startLoad(userId)
+                            }
                         }
-                    } else if (userId != operation.value.ownerId) {
-                        // A sincronização anterior pode ser de outra conta; comece pelo valor desta.
-                        operation.update { it.copy(lastSyncAt = syncRepository.lastSyncAt()) }
-                        startLoad(userId)
+                        Session.Guest,
+                        Session.Undecided,
+                        -> {
+                            // Sem conta não há perfil remoto. Não vira erro: a tela usa o estado da sessão.
+                            loadJob?.cancel()
+                            loadGeneration++
+                            operation.update {
+                                it.copy(ownerId = null, details = ProfileDetails.Loading, lastSyncAt = null)
+                            }
+                            clearCachedDisplayQuietly()
+                        }
                     }
                 }
             }
@@ -252,6 +262,7 @@ class ProfileViewModel
                     // deslogada com dados que mandou apagar.
                     if (keepData) syncRepository.keepLocalData() else syncRepository.clearLocalData()
                     authRepository.signOut()
+                    clearCachedDisplayQuietly()
                     operation.update {
                         it.copy(
                             isSubmitting = false,
@@ -423,21 +434,39 @@ class ProfileViewModel
 
         /**
          * Troca de conta publica [ProfileDetails.Loading] antes da leitura, para a tela não
-         * manter o nome e a foto de quem saiu.
+         * manter o nome e a foto de quem saiu. Cache desta mesma conta entra em seguida, antes
+         * da nuvem.
          */
         private fun startLoad(userId: String) {
             val generation = ++loadGeneration
             loadJob?.cancel()
-            operation.update {
-                it.copy(
+            operation.update { current ->
+                val switchingAccount = current.ownerId != null && current.ownerId != userId
+                val hidePrevious = switchingAccount || current.details !is ProfileDetails.Ready
+                current.copy(
                     ownerId = userId,
-                    details = ProfileDetails.Loading,
+                    details = if (hidePrevious) ProfileDetails.Loading else current.details,
                     messageRes = null,
                     errorRes = null,
                 )
             }
             loadJob =
                 viewModelScope.launch {
+                    val cached = readCachedDisplay()
+                    operation.update { current ->
+                        if (generation != loadGeneration || current.ownerId != userId) {
+                            current
+                        } else if (cached != null) {
+                            current.copy(
+                                details = ProfileDetails.Ready(cached.displayName, cached.avatarJpeg),
+                            )
+                        } else if (current.details is ProfileDetails.Ready) {
+                            // A cópia vista em Initializing não é desta conta.
+                            current.copy(details = ProfileDetails.Loading)
+                        } else {
+                            current
+                        }
+                    }
                     try {
                         val profile = profileRepository.load()
                         operation.update { current ->
@@ -455,12 +484,57 @@ class ProfileViewModel
                         operation.update { current ->
                             if (generation != loadGeneration || current.ownerId != userId) {
                                 current
+                            } else if (current.details is ProfileDetails.Ready) {
+                                current
                             } else {
                                 current.copy(details = ProfileDetails.Failed(e.toAccountMessageRes()))
                             }
                         }
                     }
                 }
+        }
+
+        private fun showCachedDisplayWhileSessionLoads() {
+            viewModelScope.launch {
+                val cached = peekCachedDisplay() ?: return@launch
+                operation.update { current ->
+                    if (current.ownerId != null) {
+                        current
+                    } else {
+                        current.copy(
+                            details = ProfileDetails.Ready(cached.displayName, cached.avatarJpeg),
+                        )
+                    }
+                }
+            }
+        }
+
+        private suspend fun readCachedDisplay() =
+            try {
+                profileRepository.cachedDisplay()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+
+        private suspend fun peekCachedDisplay() =
+            try {
+                profileRepository.peekCachedDisplay()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+
+        private suspend fun clearCachedDisplayQuietly() {
+            try {
+                profileRepository.clearCachedDisplay()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A sessão já saiu. A próxima abertura como visitante tenta de novo.
+            }
         }
 
         private data class OperationState(

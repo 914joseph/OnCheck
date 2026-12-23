@@ -10,6 +10,18 @@ interface ProfileRepository {
      */
     suspend fun load(): UserProfile
 
+    /** Cópia local desta conta, ou `null` se ainda não houver. Não consulta a nuvem. */
+    suspend fun cachedDisplay(): UserProfile?
+
+    /**
+     * Cópia gravada no aparelho, mesmo antes de a sessão terminar de abrir.
+     * A tela só usa isto enquanto [com.oncheck.app.domain.model.Session.Loading].
+     */
+    suspend fun peekCachedDisplay(): UserProfile?
+
+    /** Apaga a cópia local. Sair, excluir a conta e virar visitante chamam isto. */
+    suspend fun clearCachedDisplay()
+
     /** Devolve o nome já normalizado. Não altera a foto. */
     suspend fun updateDisplayName(raw: String): String
 

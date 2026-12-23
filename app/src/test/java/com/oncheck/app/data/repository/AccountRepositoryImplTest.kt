@@ -5,6 +5,7 @@ import com.oncheck.app.domain.model.AuthProvider
 import com.oncheck.app.domain.model.ProfilePhoto
 import com.oncheck.app.domain.model.ReauthenticationProof
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.model.UserProfile
 import com.oncheck.app.domain.remote.RemoteCategory
 import com.oncheck.app.domain.remote.RemoteError
 import com.oncheck.app.domain.remote.RemoteException
@@ -12,6 +13,7 @@ import com.oncheck.app.domain.remote.RemoteExpense
 import com.oncheck.app.domain.repository.DeleteAccountResult
 import com.oncheck.app.domain.repository.SyncRepository
 import com.oncheck.app.testing.FakeGuestModeStore
+import com.oncheck.app.testing.FakeProfileDisplayCache
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
 import com.oncheck.app.testing.FakeRemoteDataSource
 import com.oncheck.app.testing.FakeRemoteStorageDataSource
@@ -29,6 +31,7 @@ class AccountRepositoryImplTest {
     private val storage = FakeRemoteStorageDataSource()
     private val sync = FakeSyncRepository()
     private val sessionManager = SessionManagerImpl(auth, FakeGuestModeStore(chosen = true))
+    private val profileCache = FakeProfileDisplayCache()
     private val repository =
         AccountRepositoryImpl(
             auth = auth,
@@ -36,6 +39,7 @@ class AccountRepositoryImplTest {
             storage = storage,
             syncRepository = sync,
             sessionManager = sessionManager,
+            profileDisplayCache = profileCache,
         )
 
     @Test
@@ -43,6 +47,7 @@ class AccountRepositoryImplTest {
         runTest {
             auth.signInWithEmail("a@example.test", "Senha@123")
             storage.upload(ProfilePhoto.BUCKET, "u1/a.jpg", byteArrayOf(1))
+            profileCache.write("u1", UserProfile("Ana", byteArrayOf(1)))
             seedRows("u1")
 
             assertFailsWith(RemoteError.INVALID_CREDENTIALS) {
@@ -51,6 +56,8 @@ class AccountRepositoryImplTest {
 
             assertEquals(0, remote.deleteAccountCount)
             assertEquals(0, sync.clearCount)
+            assertEquals(0, profileCache.clearCount)
+            assertEquals("Ana", profileCache.read("u1")?.displayName)
             assertTrue(storage.storedPaths.contains("avatars/u1/a.jpg"))
             assertEquals(0, auth.signOutCount)
             assertEquals("u1", (sessionManager.session.first() as Session.Authenticated).userId)
@@ -63,6 +70,7 @@ class AccountRepositoryImplTest {
             storage.upload(ProfilePhoto.BUCKET, "u1/novo.jpg", byteArrayOf(1))
             storage.upload(ProfilePhoto.BUCKET, "u1/antigo.jpg", byteArrayOf(2))
             storage.upload(ProfilePhoto.BUCKET, "u2/outro.jpg", byteArrayOf(3))
+            profileCache.write("u1", UserProfile("Ana", byteArrayOf(1)))
             seedRows("u1")
             seedRows("u2")
 
@@ -71,6 +79,8 @@ class AccountRepositoryImplTest {
             assertEquals(DeleteAccountResult.DELETED, result)
             assertEquals(1, remote.deleteAccountCount)
             assertEquals(1, sync.clearCount)
+            assertEquals(1, profileCache.clearCount)
+            assertEquals(null, profileCache.read("u1"))
             assertEquals(1, auth.signOutCount)
             assertEquals(Session.Guest, sessionManager.session.first())
 

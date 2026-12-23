@@ -141,15 +141,26 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when (val session = state.session) {
-                Session.Loading ->
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        CircularProgressIndicator()
-                        Text(stringResource(R.string.profile_loading))
+                Session.Loading -> {
+                    val cached = state.details as? ProfileDetails.Ready
+                    if (cached != null) {
+                        ProfileIdentity(
+                            details = cached,
+                            enabled = false,
+                            onEditName = {},
+                            onChangePhoto = {},
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            CircularProgressIndicator()
+                            Text(stringResource(R.string.profile_loading))
+                        }
                     }
+                }
                 // Undecided só existe antes do Bem-vindo; se aparecer aqui, a pessoa já está usando o app.
                 Session.Undecided,
                 Session.Guest,

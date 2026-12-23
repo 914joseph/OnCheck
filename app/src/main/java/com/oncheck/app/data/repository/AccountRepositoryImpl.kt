@@ -12,6 +12,7 @@ import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteStorageDataSource
 import com.oncheck.app.domain.repository.AccountRepository
 import com.oncheck.app.domain.repository.DeleteAccountResult
+import com.oncheck.app.domain.repository.ProfileDisplayCache
 import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.domain.repository.SyncRepository
 import com.oncheck.app.domain.validation.EmailValidator
@@ -34,6 +35,7 @@ class AccountRepositoryImpl
         private val storage: RemoteStorageDataSource,
         private val syncRepository: SyncRepository,
         private val sessionManager: SessionManager,
+        private val profileDisplayCache: ProfileDisplayCache,
     ) : AccountRepository {
         override suspend fun deleteAccount(proof: ReauthenticationProof): DeleteAccountResult {
             val session =
@@ -57,6 +59,13 @@ class AccountRepositoryImpl
                 var localFailed = false
                 try {
                     syncRepository.clearLocalData()
+                } catch (e: CancellationException) {
+                    localFailed = true
+                } catch (e: Exception) {
+                    localFailed = true
+                }
+                try {
+                    profileDisplayCache.clear()
                 } catch (e: CancellationException) {
                     localFailed = true
                 } catch (e: Exception) {

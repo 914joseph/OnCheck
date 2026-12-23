@@ -12,6 +12,7 @@ import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteProfile
 import com.oncheck.app.domain.remote.RemoteStorageDataSource
 import com.oncheck.app.domain.repository.GoogleAvatarFetcher
+import com.oncheck.app.domain.repository.ProfileDisplayCache
 import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.domain.validation.ProfileName
@@ -32,6 +33,7 @@ class ProfileRepositoryImpl
         private val sessionManager: SessionManager,
         private val auth: RemoteAuthDataSource,
         private val googleAvatars: GoogleAvatarFetcher,
+        private val displayCache: ProfileDisplayCache,
     ) : ProfileRepository {
         override suspend fun load(): UserProfile {
             val userId = requireUserId()
@@ -43,7 +45,20 @@ class ProfileRepositoryImpl
                 } else {
                     null
                 }
-            return UserProfile(displayName = row?.displayName, avatarJpeg = jpeg)
+            val profile = UserProfile(displayName = row?.displayName, avatarJpeg = jpeg)
+            rememberDisplay(userId, profile)
+            return profile
+        }
+
+        override suspend fun cachedDisplay(): UserProfile? {
+            val userId = sessionManager.currentUserId() ?: return null
+            return displayCache.read(userId)
+        }
+
+        override suspend fun peekCachedDisplay(): UserProfile? = displayCache.peek()
+
+        override suspend fun clearCachedDisplay() {
+            displayCache.clear()
         }
 
         override suspend fun updateDisplayName(raw: String): String {
@@ -60,6 +75,8 @@ class ProfileRepositoryImpl
             } else {
                 remote.updateProfileDisplayName(userId, name)
             }
+            val cached = displayCache.read(userId)
+            rememberDisplay(userId, UserProfile(displayName = name, avatarJpeg = cached?.avatarJpeg))
             return name
         }
 
@@ -68,6 +85,11 @@ class ProfileRepositoryImpl
             val userId = requireUserId()
             val existing = remote.fetchProfile(userId)
             storeAvatar(userId, existing, jpeg)
+            val cached = displayCache.read(userId)
+            rememberDisplay(
+                userId,
+                UserProfile(displayName = cached?.displayName ?: existing?.displayName, avatarJpeg = jpeg),
+            )
         }
 
         /**
@@ -193,6 +215,19 @@ class ProfileRepositoryImpl
                 throw e
             } catch (e: Exception) {
                 // A linha já aponta para a foto certa, ou a nova nem chegou a valer. Órfão não desfaz o perfil.
+            }
+        }
+
+        private suspend fun rememberDisplay(
+            userId: String,
+            profile: UserProfile,
+        ) {
+            try {
+                displayCache.write(userId, profile)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A leitura ou a gravação remota já valeu. Sem cópia, a próxima abertura baixa de novo.
             }
         }
 

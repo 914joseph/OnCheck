@@ -9,6 +9,7 @@ import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.remote.RemoteProfile
 import com.oncheck.app.domain.repository.GoogleAvatarFetcher
 import com.oncheck.app.testing.FakeGuestModeStore
+import com.oncheck.app.testing.FakeProfileDisplayCache
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
 import com.oncheck.app.testing.FakeRemoteDataSource
 import com.oncheck.app.testing.FakeRemoteStorageDataSource
@@ -325,6 +326,53 @@ class ProfileRepositoryImplTest {
             assertTrue(repository.storage.storedPaths.isEmpty())
         }
 
+    @Test
+    fun `load writes the display cache and a later failure keeps it`() =
+        runTest {
+            val repository = signedInRepository()
+            repository.remote.seed(RemoteProfile(userId, "Ana", "$userId/foto.jpg"))
+            repository.storage.upload(ProfilePhoto.BUCKET, "$userId/foto.jpg", byteArrayOf(4, 5))
+
+            val loaded = repository.load()
+            assertEquals("Ana", loaded.displayName)
+            assertArrayEquals(byteArrayOf(4, 5), loaded.avatarJpeg)
+            val cached = repository.cachedDisplay()
+            assertEquals("Ana", cached?.displayName)
+            assertArrayEquals(byteArrayOf(4, 5), cached?.avatarJpeg)
+
+            repository.remote.failNextWith(RemoteError.NETWORK)
+            assertRemote(RemoteError.NETWORK) { repository.load() }
+            val kept = repository.cachedDisplay()
+            assertEquals("Ana", kept?.displayName)
+            assertArrayEquals(byteArrayOf(4, 5), kept?.avatarJpeg)
+        }
+
+    @Test
+    fun `editing the name or the photo updates the display cache`() =
+        runTest {
+            val repository = signedInRepository()
+            repository.remote.seed(RemoteProfile(userId, "Ana", null))
+            repository.load()
+
+            repository.updateDisplayName("Bia")
+            assertEquals("Bia", repository.cachedDisplay()?.displayName)
+
+            repository.updateAvatar(byteArrayOf(7, 7))
+            assertEquals("Bia", repository.cachedDisplay()?.displayName)
+            assertArrayEquals(byteArrayOf(7, 7), repository.cachedDisplay()?.avatarJpeg)
+        }
+
+    @Test
+    fun `clearCachedDisplay removes the local copy`() =
+        runTest {
+            val repository = signedInRepository()
+            repository.remote.seed(RemoteProfile(userId, "Ana", null))
+            repository.load()
+            repository.clearCachedDisplay()
+
+            assertNull(repository.cachedDisplay())
+        }
+
     private fun signedInRepository(): Harness = repositoryFor(signedIn = true)
 
     private fun googleRepository(
@@ -361,12 +409,14 @@ class ProfileRepositoryImplTest {
         val remote = FakeRemoteDataSource()
         val storage = FakeRemoteStorageDataSource()
         val session = SessionManagerImpl(auth, FakeGuestModeStore(chosen = true))
+        val cache = FakeProfileDisplayCache()
         return Harness(
-            ProfileRepositoryImpl(remote, storage, session, auth, avatars),
+            ProfileRepositoryImpl(remote, storage, session, auth, avatars, cache),
             remote,
             storage,
             auth,
             avatars,
+            cache,
         )
     }
 
@@ -388,8 +438,13 @@ class ProfileRepositoryImplTest {
         val storage: FakeRemoteStorageDataSource,
         val auth: FakeRemoteAuthDataSource,
         val avatars: FakeGoogleAvatarFetcher,
+        val cache: FakeProfileDisplayCache,
     ) {
         suspend fun load() = repository.load()
+
+        suspend fun cachedDisplay() = repository.cachedDisplay()
+
+        suspend fun clearCachedDisplay() = repository.clearCachedDisplay()
 
         suspend fun updateDisplayName(raw: String) = repository.updateDisplayName(raw)
 
