@@ -295,8 +295,15 @@ No build de debug deste branch, no emulador API 37, o Perfil gravou a cópia loc
 leitura. Fechar o app e abrir de novo mostrou o nome e a foto já na tela
 (`capturas/fix-contas-cache-perfil/15-perfil-800ms.png`). Em modo avião, reabrir o Perfil manteve
 os dois, sem o erro que os esconde (`capturas/fix-contas-cache-perfil/25-aviao-perfil-depois.png`).
-A troca de conta e a saída como visitante ficaram nos testes unitários: a sessão do emulador não
-foi encerrada. AV-126 continua pendente no APK de release.
+**Sair e manter os dados** apagou `files/profile-display/` e o Perfil visitante mostrou só
+"Modo visitante", sem o nome nem a foto da conta
+(`capturas/fix-contas-cache-perfil/29-visitante-apos-sair.png`). Entrar na segunda conta Google
+do emulador abriu o Perfil com o nome e a foto dessa conta; o nome e a foto da anterior não
+apareceram (`capturas/fix-contas-cache-perfil/32-perfil-b-01.png`). A volta à conta original
+também mostrou só o nome e a foto dela no primeiro quadro do Perfil
+(`capturas/fix-contas-cache-perfil/36-perfil-a-01.png`). A exclusão da conta não foi feita no
+emulador: as duas contas Google desta sessão não são descartáveis. AV-126 continua pendente no
+APK de release.
 No build de debug deste branch, com uma conta descartável em caixa pública, AV-66 e AV-85 passaram:
 a senha atual errada, a nova igual à atual e os e-mails inválido, igual ao atual e já usado por
 outra conta foram recusados em português; a troca de senha válida mostrou "Senha alterada" e a
