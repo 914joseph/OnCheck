@@ -443,6 +443,14 @@
     <string name="expense_detail_location">Local: %1$s</string>
     <string name="expense_detail_open_map">Abrir no app de mapas</string>
     <string name="expense_detail_map_missing">Nenhum app de mapas instalado neste aparelho.</string>
+    <string name="expense_detail_no_event">Esta nota não está em nenhum evento.</string>
+    <string name="expense_detail_event">Evento: %1$s</string>
+    <string name="expense_detail_stage">Etapa: %1$s</string>
+    <string name="expense_detail_link_event">Ligar a um evento</string>
+    <string name="expense_detail_unlink_event">Desligar do evento</string>
+    <string name="expense_detail_unlink_title">Desligar do evento?</string>
+    <string name="expense_detail_unlink_message">A despesa permanece. Só o vínculo com o evento é desfeito.</string>
+    <string name="expense_detail_link_title">Ligar a um evento</string>
     <string name="expense_share">Compartilhar</string>
     <string name="expense_share_title">Compartilhar nota</string>
     <string name="expense_share_card">Compartilhar cartão</string>
@@ -549,6 +557,11 @@
     <string name="review_item_invalid_quantity">Informe uma quantidade maior que zero.</string>
     <string name="review_item_invalid_unit_price">Informe um valor unitário maior que zero.</string>
     <string name="review_confirm">Confirmar e salvar</string>
+    <string name="review_include_event">Incluir neste evento</string>
+    <string name="review_include_stage">Nesta etapa</string>
+    <string name="review_no_event">Nenhum evento</string>
+    <string name="review_no_open_event">Nenhum evento em aberto.</string>
+    <string name="review_no_stage">Nenhuma etapa</string>
     <string name="review_check_field">Confira este campo</string>
     <string name="review_local_fallback_banner">A IA não conseguiu analisar. Os campos foram lidos da foto; confira antes de salvar.</string>
     <string name="review_show_recognized_text">Ver texto reconhecido</string>

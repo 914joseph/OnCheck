@@ -1,6 +1,9 @@
 package com.oncheck.app.ui.screens.detail
 
 import androidx.lifecycle.SavedStateHandle
+import com.oncheck.app.domain.model.DashboardCalculator
+import com.oncheck.app.domain.model.EventRecurrence
+import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseFilter
@@ -10,6 +13,7 @@ import com.oncheck.app.domain.model.TrashedExpense
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.MapOpenResult
 import com.oncheck.app.domain.repository.MapOpener
+import com.oncheck.app.testing.FakeEventRepository
 import com.oncheck.app.testing.FakeExpenseImageShareStore
 import com.oncheck.app.testing.FakeExpenseShareRepository
 import com.oncheck.app.testing.FakeSessionManager
@@ -17,6 +21,7 @@ import com.oncheck.app.testing.authenticatedSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -28,9 +33,13 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpenseDetailViewModelTest {
@@ -195,14 +204,98 @@ class ExpenseDetailViewModelTest {
             assertEquals(null, viewModel.shareDialog.value.share)
         }
 
+    @Test
+    fun `detail without a link says the note is in no event`() =
+        runTest {
+            val viewModel = viewModel(null, FakeMapOpener())
+            awaitExpense(viewModel)
+
+            assertFalse(viewModel.eventLink.value.linked)
+            assertNull(viewModel.eventLink.value.seriesName)
+        }
+
+    @Test
+    fun `linking and unlinking keeps the expense and the month total`() =
+        runTest {
+            val events = FakeEventRepository()
+            val series = events.createPersonalSeries("Viagem", EventRecurrence.UNICA, 1L, 2L)
+            val editionId =
+                events
+                    .observeEditions(series.id)
+                    .first()
+                    .single()
+                    .id
+            val stage =
+                EventStage(
+                    editionId = editionId,
+                    name = "Buffet",
+                    plannedAmountCents = 5_000,
+                    dueAt = 1L,
+                )
+            events.saveStage(stage)
+            val viewModel = viewModel(null, FakeMapOpener(), events = events)
+            awaitExpense(viewModel)
+            val expense = (viewModel.uiState.value as com.oncheck.app.ui.common.UiState.Success).data
+            events.seedExpense(expense)
+            val zone = ZoneId.systemDefault()
+            val month = YearMonth.from(Instant.ofEpochMilli(expense.date).atZone(zone))
+            val before = DashboardCalculator.summarize(listOf(expense), month, zone).totalCents
+
+            viewModel.openEventPicker()
+            viewModel.selectEvent(editionId)
+            runCurrent()
+            viewModel.selectStage(stage.id)
+            viewModel.linkToSelectedEvent()
+            runCurrent()
+
+            assertTrue(viewModel.eventLink.value.linked)
+            assertEquals("Viagem", viewModel.eventLink.value.seriesName)
+            assertEquals("Buffet", viewModel.eventLink.value.stageName)
+            assertEquals(editionId, events.observeLinkByExpenseId(expense.id).first()?.editionId)
+            assertEquals(before, DashboardCalculator.summarize(listOf(expense), month, zone).totalCents)
+
+            viewModel.unlinkFromEvent()
+            runCurrent()
+
+            assertFalse(viewModel.eventLink.value.linked)
+            assertNull(events.observeLinkByExpenseId(expense.id).first())
+            assertEquals(expense.id, (viewModel.uiState.value as com.oncheck.app.ui.common.UiState.Success).data.id)
+            assertEquals(before, DashboardCalculator.summarize(listOf(expense), month, zone).totalCents)
+        }
+
+    @Test
+    fun `a closed edition does not appear in the link picker`() =
+        runTest {
+            val events = FakeEventRepository()
+            val open = events.createPersonalSeries("Viagem", EventRecurrence.UNICA, 1L, 2L)
+            val closed = events.createPersonalSeries("Formatura", EventRecurrence.UNICA, 1L, 2L)
+            events.closeEdition(
+                events
+                    .observeEditions(closed.id)
+                    .first()
+                    .single()
+                    .id,
+            )
+            val viewModel = viewModel(null, FakeMapOpener(), events = events)
+            awaitExpense(viewModel)
+
+            assertEquals(
+                listOf(open.id),
+                viewModel.eventLink.value.picker.events
+                    .map { it.seriesId },
+            )
+        }
+
     private fun TestScope.awaitExpense(viewModel: ExpenseDetailViewModel) {
         backgroundScope.launch { viewModel.uiState.collect { } }
+        backgroundScope.launch { viewModel.eventLink.collect { } }
         runCurrent()
     }
 
     private fun viewModel(
         location: ExpenseLocation?,
         opener: MapOpener,
+        events: FakeEventRepository = FakeEventRepository(),
     ): ExpenseDetailViewModel =
         viewModel(
             location,
@@ -210,6 +303,7 @@ class ExpenseDetailViewModelTest {
             FakeExpenseShareRepository(),
             FakeSessionManager(),
             FakeExpenseImageShareStore(),
+            events,
         )
 
     private fun viewModel(
@@ -218,6 +312,7 @@ class ExpenseDetailViewModelTest {
         shares: FakeExpenseShareRepository,
         session: FakeSessionManager,
         images: FakeExpenseImageShareStore = FakeExpenseImageShareStore(),
+        events: FakeEventRepository = FakeEventRepository(),
     ): ExpenseDetailViewModel {
         val expense =
             Expense(
@@ -227,9 +322,11 @@ class ExpenseDetailViewModelTest {
                 category = ExpenseCategory.ALIMENTACAO,
                 location = location,
             )
+        events.seedExpense(expense)
         return ExpenseDetailViewModel(
             savedStateHandle = SavedStateHandle(mapOf("id" to expense.id)),
             repository = FakeExpenseRepository(expense),
+            events = events,
             mapOpener = opener,
             sessionManager = session,
             shares = shares,

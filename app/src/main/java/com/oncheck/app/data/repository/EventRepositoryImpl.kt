@@ -68,6 +68,9 @@ class EventRepositoryImpl
         override fun observeLinks(editionId: String): Flow<List<EventLink>> =
             linkDao.observeByEdition(editionId).map { rows -> rows.map(EventLinkEntity::toDomain) }
 
+        override fun observeLinkByExpenseId(expenseId: String): Flow<EventLink?> =
+            linkDao.observeByExpenseId(expenseId).map { link -> link?.toDomain() }
+
         override fun observeContributions(editionId: String): Flow<List<EventContribution>> =
             contributionDao.observeByEdition(editionId).map { rows ->
                 rows.map(EventContributionEntity::toDomain)

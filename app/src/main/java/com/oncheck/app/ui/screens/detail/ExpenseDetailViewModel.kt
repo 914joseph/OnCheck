@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.ActiveExpenseShare
+import com.oncheck.app.domain.model.EventLink
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseShareCard
+import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.domain.repository.ExpenseImageShareStore
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.ExpenseShareRepository
@@ -13,14 +15,19 @@ import com.oncheck.app.domain.repository.MapOpenResult
 import com.oncheck.app.domain.repository.MapOpener
 import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.ui.common.UiState
+import com.oncheck.app.ui.screens.eventos.observeOpenPersonalEvents
+import com.oncheck.app.ui.screens.review.ReviewEventLinkState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -40,12 +47,23 @@ data class ExpenseShareMenuState(
     val error: String? = null,
 )
 
+data class ExpenseEventLinkState(
+    val linked: Boolean = false,
+    val seriesName: String? = null,
+    val stageName: String? = null,
+    val picker: ReviewEventLinkState = ReviewEventLinkState(),
+    val pickerVisible: Boolean = false,
+    val isSubmitting: Boolean = false,
+    val error: String? = null,
+)
+
 @HiltViewModel
 class ExpenseDetailViewModel
     @Inject
     constructor(
         savedStateHandle: SavedStateHandle,
         private val repository: ExpenseRepository,
+        private val events: EventRepository,
         private val mapOpener: MapOpener,
         private val sessionManager: SessionManager,
         private val shares: ExpenseShareRepository,
@@ -78,6 +96,11 @@ class ExpenseDetailViewModel
         private val _shareMenu = MutableStateFlow(ExpenseShareMenuState())
         val shareMenu = _shareMenu.asStateFlow()
 
+        private val _eventLink = MutableStateFlow(ExpenseEventLinkState())
+        val eventLink = _eventLink.asStateFlow()
+
+        private var stagesJob: Job? = null
+
         init {
             viewModelScope.launch {
                 try {
@@ -87,6 +110,26 @@ class ExpenseDetailViewModel
                 } catch (_: Exception) {
                     // A limpeza do cache não impede abrir o detalhe.
                 }
+            }
+            viewModelScope.launch {
+                events
+                    .observeLinkByExpenseId(expenseId)
+                    .catch { exception ->
+                        _eventLink.update {
+                            it.copy(error = exception.message ?: "Não foi possível carregar o evento.")
+                        }
+                        emit(null)
+                    }.collect { link -> showLink(link) }
+            }
+            viewModelScope.launch {
+                events
+                    .observeOpenPersonalEvents()
+                    .catch { emit(emptyList()) }
+                    .collect { open ->
+                        _eventLink.update { current ->
+                            current.copy(picker = current.picker.copy(events = open))
+                        }
+                    }
             }
         }
 
@@ -236,6 +279,131 @@ class ExpenseDetailViewModel
         fun dismissShare() {
             if (_shareDialog.value.loading) return
             _shareDialog.value = ExpenseShareDialogState()
+        }
+
+        fun openEventPicker() {
+            if (_eventLink.value.linked || _eventLink.value.isSubmitting) return
+            _eventLink.update {
+                it.copy(
+                    pickerVisible = true,
+                    error = null,
+                    picker = it.picker.copy(selectedEditionId = null, selectedStageId = null, stages = emptyList()),
+                )
+            }
+        }
+
+        fun dismissEventPicker() {
+            if (_eventLink.value.isSubmitting) return
+            stagesJob?.cancel()
+            _eventLink.update { it.copy(pickerVisible = false) }
+        }
+
+        fun selectEvent(editionId: String?) {
+            stagesJob?.cancel()
+            _eventLink.update {
+                it.copy(
+                    picker =
+                        it.picker.copy(
+                            selectedEditionId = editionId,
+                            selectedStageId = null,
+                            stages = emptyList(),
+                        ),
+                )
+            }
+            if (editionId == null) return
+            stagesJob =
+                viewModelScope.launch {
+                    events
+                        .observeStages(editionId)
+                        .catch { emit(emptyList()) }
+                        .collect { stages ->
+                            _eventLink.update { current ->
+                                val stageStillThere = stages.any { it.id == current.picker.selectedStageId }
+                                current.copy(
+                                    picker =
+                                        current.picker.copy(
+                                            stages = stages,
+                                            selectedStageId = current.picker.selectedStageId.takeIf { stageStillThere },
+                                        ),
+                                )
+                            }
+                        }
+                }
+        }
+
+        fun selectStage(stageId: String?) {
+            _eventLink.update { it.copy(picker = it.picker.copy(selectedStageId = stageId)) }
+        }
+
+        fun linkToSelectedEvent() {
+            val expense = (uiState.value as? UiState.Success)?.data ?: return
+            val editionId = _eventLink.value.picker.selectedEditionId ?: return
+            if (_eventLink.value.isSubmitting) return
+            viewModelScope.launch {
+                _eventLink.update { it.copy(isSubmitting = true, error = null) }
+                try {
+                    events.linkExpense(
+                        expenseId = expense.id,
+                        editionId = editionId,
+                        stageId = _eventLink.value.picker.selectedStageId,
+                        amountCents = expense.amountCents,
+                    )
+                    _eventLink.update { it.copy(isSubmitting = false, pickerVisible = false) }
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    _eventLink.update {
+                        it.copy(
+                            isSubmitting = false,
+                            error = exception.message ?: "Não foi possível ligar a despesa ao evento.",
+                        )
+                    }
+                }
+            }
+        }
+
+        fun unlinkFromEvent() {
+            if (_eventLink.value.isSubmitting) return
+            viewModelScope.launch {
+                _eventLink.update { it.copy(isSubmitting = true, error = null) }
+                try {
+                    events.unlinkExpense(expenseId)
+                    _eventLink.update { it.copy(isSubmitting = false) }
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    _eventLink.update {
+                        it.copy(
+                            isSubmitting = false,
+                            error = exception.message ?: "Não foi possível desligar a despesa do evento.",
+                        )
+                    }
+                }
+            }
+        }
+
+        private suspend fun showLink(link: EventLink?) {
+            if (link == null) {
+                _eventLink.update { it.copy(linked = false, seriesName = null, stageName = null) }
+                return
+            }
+            val edition = events.observeEdition(link.editionId).first()
+            val series = edition?.let { events.observeSeries(it.seriesId).first() }
+            val stageName =
+                link.stageId?.let { stageId ->
+                    events
+                        .observeStages(link.editionId)
+                        .first()
+                        .find { it.id == stageId }
+                        ?.name
+                }
+            _eventLink.update {
+                it.copy(
+                    linked = true,
+                    seriesName = series?.name,
+                    stageName = stageName,
+                )
+            }
         }
 
         private fun prepareImageShare(

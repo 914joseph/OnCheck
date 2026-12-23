@@ -38,6 +38,18 @@ interface EventLinkDao {
         """
         SELECT event_links.* FROM event_links
         INNER JOIN event_editions ON event_editions.id = event_links.editionId
+        WHERE event_links.expenseId = :expenseId
+          AND event_links.deletedAt IS NULL
+          AND event_editions.deletedAt IS NULL
+        LIMIT 1
+        """,
+    )
+    fun observeByExpenseId(expenseId: String): Flow<EventLinkEntity?>
+
+    @Query(
+        """
+        SELECT event_links.* FROM event_links
+        INNER JOIN event_editions ON event_editions.id = event_links.editionId
         INNER JOIN event_series ON event_series.id = event_editions.seriesId
         WHERE event_series.familyId = :familyId
         """,
