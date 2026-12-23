@@ -84,6 +84,7 @@ import kotlin.math.abs
 @Composable
 fun HomeScreen(
     onAddManually: () -> Unit,
+    onEvents: () -> Unit,
     onHistory: () -> Unit,
     onTrash: () -> Unit,
     unreadNotifications: Int,
@@ -279,6 +280,14 @@ fun HomeScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text(stringResource(R.string.home_add_manually))
+                                }
+                            }
+                            item {
+                                OutlinedButton(
+                                    onClick = onEvents,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(stringResource(R.string.home_events))
                                 }
                             }
                             item {

@@ -54,6 +54,17 @@ object ProfileRoute
 object HistoryRoute
 
 @Serializable
+object EventListRoute
+
+@Serializable
+object EventCreateRoute
+
+@Serializable
+data class EventDetailRoute(
+    val seriesId: String,
+)
+
+@Serializable
 object TrashRoute
 
 @Serializable

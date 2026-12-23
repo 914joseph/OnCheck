@@ -703,4 +703,35 @@
     <string name="theme_preview_chip_selected">Selecionado</string>
     <string name="theme_preview_chip_available">Disponível</string>
     <string name="theme_preview_error_message">Mensagem de erro de exemplo</string>
+
+    <string name="home_events">Eventos</string>
+    <string name="event_list_title">Eventos</string>
+    <string name="event_create">Criar evento</string>
+    <string name="event_empty">Você ainda não tem um evento.</string>
+    <string name="event_create_title">Novo evento</string>
+    <string name="event_detail_title">Evento</string>
+    <string name="event_name_label">Nome</string>
+    <string name="event_start_label">Começo</string>
+    <string name="event_end_label">Fim</string>
+    <string name="event_date_missing">Escolher data</string>
+    <string name="event_recurrence_label">Recorrência</string>
+    <string name="event_recurrence_once">Único</string>
+    <string name="event_recurrence_monthly">Mensal</string>
+    <string name="event_recurrence_yearly">Anual</string>
+    <string name="event_save">Salvar</string>
+    <string name="event_interval">%1$s – %2$s</string>
+    <string name="event_status_planning">Planejando</string>
+    <string name="event_status_in_progress">Em andamento</string>
+    <string name="event_status_closed">Encerrado</string>
+    <string name="event_status_cancelled">Cancelado</string>
+    <string name="event_planned">Previsto: %1$s</string>
+    <string name="event_raised">Arrecadado: %1$s</string>
+    <string name="event_spent">Gasto: %1$s</string>
+    <string name="event_close">Encerrar</string>
+    <string name="event_cancel">Cancelar</string>
+    <string name="event_close_title">Encerrar evento</string>
+    <string name="event_close_message">Os números desta edição ficam congelados. O evento deixa de aceitar nota nova.</string>
+    <string name="event_cancel_title">Cancelar evento</string>
+    <string name="event_cancel_message">O histórico permanece. O evento deixa de aceitar nota nova.</string>
+    <string name="event_refuses_expense">Este evento não aceita nota nova.</string>
 </resources>

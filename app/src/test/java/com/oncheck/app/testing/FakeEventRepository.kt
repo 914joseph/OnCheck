@@ -1,0 +1,410 @@
+package com.oncheck.app.testing
+
+import com.oncheck.app.domain.model.EventContribution
+import com.oncheck.app.domain.model.EventEdition
+import com.oncheck.app.domain.model.EventEditionStatus
+import com.oncheck.app.domain.model.EventLimit
+import com.oncheck.app.domain.model.EventLimitKind
+import com.oncheck.app.domain.model.EventLink
+import com.oncheck.app.domain.model.EventRecurrence
+import com.oncheck.app.domain.model.EventRules
+import com.oncheck.app.domain.model.EventScope
+import com.oncheck.app.domain.model.EventSeries
+import com.oncheck.app.domain.model.EventStage
+import com.oncheck.app.domain.model.EventTotals
+import com.oncheck.app.domain.model.Expense
+import com.oncheck.app.domain.repository.EventRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+
+class FakeEventRepository : EventRepository {
+    private val series = MutableStateFlow<List<EventSeries>>(emptyList())
+    private val editions = MutableStateFlow<List<EventEdition>>(emptyList())
+    private val stages = MutableStateFlow<List<EventStage>>(emptyList())
+    private val limits = MutableStateFlow<List<EventLimit>>(emptyList())
+    private val links = MutableStateFlow<List<EventLink>>(emptyList())
+    private val contributions = MutableStateFlow<List<EventContribution>>(emptyList())
+    private val expenses = MutableStateFlow<List<Expense>>(emptyList())
+
+    var readError: Exception? = null
+    var createError: Exception? = null
+    var createCalls: Int = 0
+    var beforeCreate: suspend () -> Unit = {}
+
+    fun seedExpense(expense: Expense) {
+        expenses.value = expenses.value.filterNot { it.id == expense.id } + expense
+    }
+
+    fun seedEdition(edition: EventEdition) {
+        editions.value = editions.value.filterNot { it.id == edition.id } + edition
+    }
+
+    override fun observePersonalSeries(): Flow<List<EventSeries>> =
+        series.map { rows ->
+            readError?.let { throw it }
+            rows
+                .filter { it.scope == EventScope.PESSOAL }
+                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, EventSeries::name).thenBy { it.id })
+        }
+
+    override fun observeSeries(id: String): Flow<EventSeries?> =
+        series.map { rows ->
+            readError?.let { throw it }
+            rows.find { it.id == id }
+        }
+
+    override fun observeEditions(seriesId: String): Flow<List<EventEdition>> =
+        editions.map { rows ->
+            readError?.let { throw it }
+            rows.filter { it.seriesId == seriesId }.sortedWith(compareBy({ it.startsAt }, { it.id }))
+        }
+
+    override fun observeEdition(id: String): Flow<EventEdition?> =
+        editions.map { rows ->
+            readError?.let { throw it }
+            rows.find { it.id == id }
+        }
+
+    override fun observeStages(editionId: String): Flow<List<EventStage>> =
+        stages.map { rows -> rows.filter { it.editionId == editionId } }
+
+    override fun observeLimits(editionId: String): Flow<List<EventLimit>> =
+        limits.map { rows -> rows.filter { it.editionId == editionId } }
+
+    override fun observeLinks(editionId: String): Flow<List<EventLink>> =
+        links.map { rows -> rows.filter { it.editionId == editionId } }
+
+    override fun observeContributions(editionId: String): Flow<List<EventContribution>> =
+        contributions.map { rows -> rows.filter { it.editionId == editionId } }
+
+    override suspend fun getTotals(editionId: String): EventTotals {
+        val edition = requireEdition(editionId)
+        return totalsOf(edition)
+    }
+
+    override suspend fun createPersonalSeries(
+        name: String,
+        recurrence: EventRecurrence,
+        startsAt: Long,
+        endsAt: Long,
+        now: Long,
+    ): EventSeries {
+        createCalls += 1
+        beforeCreate()
+        createError?.let { throw it }
+        EventRules.validateInterval(startsAt, endsAt)
+        val created =
+            EventSeries(
+                name = EventRules.normalizeName(name),
+                scope = EventScope.PESSOAL,
+                familyId = null,
+                recurrence = recurrence,
+            )
+        EventRules.validateScope(created.scope, created.familyId)
+        val edition =
+            EventEdition(
+                seriesId = created.id,
+                startsAt = startsAt,
+                endsAt = endsAt,
+                status = EventEditionStatus.PLANEJANDO,
+            )
+        series.value = series.value + created
+        editions.value = editions.value + edition
+        return created
+    }
+
+    override suspend fun updateSeries(
+        series: EventSeries,
+        now: Long,
+    ) {
+        requireSeries(series.id)
+        EventRules.validateScope(series.scope, series.familyId)
+        this.series.value =
+            this.series.value.map { row ->
+                if (row.id == series.id) {
+                    series.copy(name = EventRules.normalizeName(series.name))
+                } else {
+                    row
+                }
+            }
+    }
+
+    override suspend fun deleteSeries(
+        id: String,
+        now: Long,
+    ) {
+        requireSeries(id)
+        val editionIds =
+            editions.value
+                .filter { it.seriesId == id }
+                .map { it.id }
+                .toSet()
+        links.value = links.value.filterNot { it.editionId in editionIds }
+        editions.value = editions.value.filterNot { it.seriesId == id }
+        series.value = series.value.filterNot { it.id == id }
+    }
+
+    override suspend fun createEdition(
+        edition: EventEdition,
+        now: Long,
+    ): EventEdition {
+        requireSeries(edition.seriesId)
+        EventRules.validateInterval(edition.startsAt, edition.endsAt)
+        val stored = edition.copy(status = EventEditionStatus.PLANEJANDO)
+        editions.value = editions.value + stored
+        return stored
+    }
+
+    override suspend fun updateEdition(
+        edition: EventEdition,
+        now: Long,
+    ) {
+        val existing = requireEdition(edition.id)
+        EventRules.requireMutablePlan(existing.status)
+        EventRules.validateInterval(edition.startsAt, edition.endsAt)
+        editions.value =
+            editions.value.map { row ->
+                if (row.id == edition.id) {
+                    existing.copy(startsAt = edition.startsAt, endsAt = edition.endsAt)
+                } else {
+                    row
+                }
+            }
+    }
+
+    override suspend fun closeEdition(
+        id: String,
+        now: Long,
+    ): EventEdition {
+        val existing = requireEdition(id)
+        val frozen = EventRules.freeze(existing, totalsOf(existing))
+        editions.value = editions.value.map { row -> if (row.id == id) frozen else row }
+        return frozen
+    }
+
+    override suspend fun cancelEdition(
+        id: String,
+        now: Long,
+    ): EventEdition {
+        val existing = requireEdition(id)
+        val cancelled = EventRules.cancel(existing)
+        editions.value = editions.value.map { row -> if (row.id == id) cancelled else row }
+        return cancelled
+    }
+
+    override suspend fun deleteEdition(
+        id: String,
+        now: Long,
+    ) {
+        requireEdition(id)
+        links.value = links.value.filterNot { it.editionId == id }
+        editions.value = editions.value.filterNot { it.id == id }
+    }
+
+    override suspend fun openNextEdition(
+        seriesId: String,
+        now: Long,
+    ): EventEdition {
+        val currentSeries = requireSeries(seriesId)
+        val current =
+            editions.value.filter { it.seriesId == seriesId }.maxByOrNull { it.startsAt }
+                ?: throw IllegalArgumentException("Edição não encontrada.")
+        val plan =
+            EventRules.nextEditionPlan(
+                currentSeries,
+                current,
+                stages.value.filter { it.editionId == current.id },
+            )
+        editions.value = editions.value + plan.edition
+        stages.value = stages.value + plan.stages
+        return plan.edition
+    }
+
+    override suspend fun saveStage(
+        stage: EventStage,
+        now: Long,
+    ) {
+        val edition = requireEdition(stage.editionId)
+        EventRules.requireMutablePlan(edition.status)
+        EventRules.requireNonNegative(stage.plannedAmountCents)
+        stages.value = stages.value + stage.copy(name = EventRules.normalizeStageName(stage.name))
+    }
+
+    override suspend fun updateStage(
+        stage: EventStage,
+        now: Long,
+    ) {
+        val existing =
+            stages.value.find { it.id == stage.id } ?: throw IllegalArgumentException("Etapa não encontrada.")
+        val edition = requireEdition(existing.editionId)
+        EventRules.requireMutablePlan(edition.status)
+        EventRules.requireNonNegative(stage.plannedAmountCents)
+        stages.value =
+            stages.value.map { row ->
+                if (row.id == stage.id) {
+                    stage.copy(name = EventRules.normalizeStageName(stage.name), editionId = existing.editionId)
+                } else {
+                    row
+                }
+            }
+    }
+
+    override suspend fun deleteStage(
+        id: String,
+        now: Long,
+    ) {
+        val existing = stages.value.find { it.id == id } ?: throw IllegalArgumentException("Etapa não encontrada.")
+        val edition = requireEdition(existing.editionId)
+        EventRules.requireMutablePlan(edition.status)
+        stages.value = stages.value.filterNot { it.id == id }
+    }
+
+    override suspend fun saveLimit(
+        editionId: String,
+        kind: EventLimitKind,
+        amountCents: Long,
+        categoryId: String?,
+        now: Long,
+    ): EventLimit {
+        val edition = requireEdition(editionId)
+        EventRules.requireMutablePlan(edition.status)
+        EventRules.requireNonNegative(amountCents)
+        val category = categoryId?.trim()?.ifEmpty { null }
+        require(limits.value.none { it.editionId == editionId && it.kind == kind && it.categoryId == category }) {
+            "Já existe um limite deste tipo neste evento."
+        }
+        val limit =
+            EventLimit(
+                editionId = editionId,
+                kind = kind,
+                amountCents = amountCents,
+                categoryId = category,
+            )
+        limits.value = limits.value + limit
+        return limit
+    }
+
+    override suspend fun updateLimit(
+        limit: EventLimit,
+        now: Long,
+    ) {
+        val existing =
+            limits.value.find { it.id == limit.id } ?: throw IllegalArgumentException("Limite não encontrado.")
+        val edition = requireEdition(existing.editionId)
+        EventRules.requireMutablePlan(edition.status)
+        EventRules.requireNonNegative(limit.amountCents)
+        limits.value =
+            limits.value.map { row -> if (row.id == limit.id) limit.copy(editionId = existing.editionId) else row }
+    }
+
+    override suspend fun deleteLimit(
+        id: String,
+        now: Long,
+    ) {
+        val existing = limits.value.find { it.id == id } ?: throw IllegalArgumentException("Limite não encontrado.")
+        val edition = requireEdition(existing.editionId)
+        EventRules.requireMutablePlan(edition.status)
+        limits.value = limits.value.filterNot { it.id == id }
+    }
+
+    override suspend fun linkExpense(
+        expenseId: String,
+        editionId: String,
+        stageId: String?,
+        amountCents: Long?,
+        now: Long,
+    ): EventLink {
+        val edition = requireEdition(editionId)
+        EventRules.requireAcceptsExpense(edition.status)
+        val expense = expenses.value.find { it.id == expenseId }
+        require(expense != null) { "Despesa não encontrada." }
+        EventRules.requireWholeExpense(expense.amountCents, amountCents ?: expense.amountCents)
+        val existing = links.value.find { it.expenseId == expenseId }
+        EventRules.requireSingleEdition(existing?.editionId, editionId)
+        val stored = EventLink(expenseId = expenseId, editionId = editionId, stageId = stageId)
+        links.value = links.value.filterNot { it.expenseId == expenseId } + stored
+        return stored
+    }
+
+    override suspend fun unlinkExpense(expenseId: String) {
+        links.value = links.value.filterNot { it.expenseId == expenseId }
+    }
+
+    override suspend fun saveContribution(
+        contribution: EventContribution,
+        now: Long,
+    ) {
+        val edition = requireEdition(contribution.editionId)
+        EventRules.requireMutablePlan(edition.status)
+        EventRules.requireNonNegative(contribution.amountCents)
+        contributions.value = contributions.value + contribution
+    }
+
+    override suspend fun updateContribution(
+        contribution: EventContribution,
+        now: Long,
+    ) {
+        val existing =
+            contributions.value.find { it.id == contribution.id }
+                ?: throw IllegalArgumentException("Aporte não encontrado.")
+        val edition = requireEdition(existing.editionId)
+        EventRules.requireMutablePlan(edition.status)
+        EventRules.requireNonNegative(contribution.amountCents)
+        contributions.value =
+            contributions.value.map { row ->
+                if (row.id == contribution.id) contribution.copy(editionId = existing.editionId) else row
+            }
+    }
+
+    override suspend fun deleteContribution(
+        id: String,
+        now: Long,
+    ) {
+        val existing =
+            contributions.value.find { it.id == id } ?: throw IllegalArgumentException("Aporte não encontrado.")
+        val edition = requireEdition(existing.editionId)
+        EventRules.requireMutablePlan(edition.status)
+        contributions.value = contributions.value.filterNot { it.id == id }
+    }
+
+    override suspend fun unlinkFamily(familyId: String) {
+        val seriesIds =
+            series.value
+                .filter { it.familyId == familyId }
+                .map { it.id }
+                .toSet()
+        val editionIds =
+            editions.value
+                .filter { it.seriesId in seriesIds }
+                .map { it.id }
+                .toSet()
+        links.value = links.value.filterNot { it.editionId in editionIds }
+    }
+
+    private fun totalsOf(edition: EventEdition): EventTotals {
+        val linked =
+            links.value.filter { it.editionId == edition.id }.mapNotNull { link ->
+                expenses.value.find { it.id == link.expenseId }
+            }
+        return EventRules.totals(
+            edition,
+            stages.value.filter { it.editionId == edition.id },
+            contributions.value.filter { it.editionId == edition.id },
+            linked,
+        )
+    }
+
+    private fun requireSeries(id: String): EventSeries {
+        val found = series.value.find { it.id == id }
+        require(found != null) { "Evento não encontrado." }
+        return found
+    }
+
+    private fun requireEdition(id: String): EventEdition {
+        val found = editions.value.find { it.id == id }
+        require(found != null) { "Edição não encontrada." }
+        requireSeries(found.seriesId)
+        return found
+    }
+}
