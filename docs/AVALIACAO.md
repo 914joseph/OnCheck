@@ -215,7 +215,8 @@ do caso (por exemplo, `AV-12`).
 | AV-98 | Entre com Google numa conta sem nome e sem foto salvos e abra o Perfil. Feche e abra o app. Repita vinculando o Google a uma conta de e-mail ainda vazia; com nome ou foto já editados; com uma conta Google sem foto; e com uma conta só de e-mail. | A conta Google mostra o nome dela e, se houver foto, a foto no lugar do ícone. Os dois continuam depois de reabrir. Vincular preenche o que ainda estava vazio sem sair da tela. Nome ou foto já editados não mudam. Sem nome no Google, continua "Sem nome"; sem foto, continua o ícone. A conta só de e-mail não ganha nenhum dos dois. | ⏳ |
 | AV-82 | Toque em **Editar nome**, salve em branco e depois salve um nome. | O branco mostra "Informe um nome." e o nome anterior continua. O nome válido passa a aparecer no lugar de "Sem nome". | ⏳ |
 | AV-83 | Toque em **Escolher foto** (ou **Alterar foto**), ajuste o recorte e confirme. Repita em modo avião. | A foto nova aparece no círculo. Sem rede, a foto anterior permanece, a mensagem é em português e dá para tentar de novo. | ⏳ |
-| AV-84 | Abra o Perfil como visitante. Depois entre, corte a rede e abra o Perfil de novo (ou toque em **Tentar novamente** se o carregamento falhou). | O visitante vê "Modo visitante" e **Entrar ou criar conta**, sem **Tentar novamente**. Logado, a falha mostra "Não foi possível carregar o perfil" e **Tentar novamente**, e você continua na conta. Enquanto carrega, não aparece o nome da conta anterior. | ⏳ |
+| AV-84 | Abra o Perfil como visitante. Depois entre, corte a rede e abra o Perfil de novo (ou toque em **Tentar novamente** se o carregamento falhou). | O visitante vê "Modo visitante" e **Entrar ou criar conta**, sem **Tentar novamente**. Sem cópia local, a falha logada mostra "Não foi possível carregar o perfil" e **Tentar novamente**, e você continua na conta. Com nome e foto já vistos nesta conta, o modo avião mantém os dois. Enquanto carrega a primeira vez, não aparece o nome da conta anterior. | ⏳ |
+| AV-126 | Logado, abra o Perfil com nome e foto. Feche o app por completo e abra de novo. Repita em modo avião. Troque o nome, feche e abra: o valor antigo pode aparecer um instante e o novo entra em seguida. Saia e entre com outra conta. Saia e fique visitante. | Ao reabrir, nome e foto desta conta já estão na tela, sem esperar o download. Sem rede, os dois continuam. A outra conta não mostra o nome nem a foto da anterior, nem por um instante. Visitante não vê nome nem foto da conta. | ⏳ |
 | AV-85 | Logado, abra o Perfil → **Gerenciar conta** → **Alterar e-mail**. Digite a senha atual errada, depois a certa e um e-mail novo válido (de uma caixa descartável). | A senha errada mostra "E-mail ou senha incorretos." e não envia. Com a senha certa, aparece "Confirme o novo e-mail" e o link chega ao endereço novo; o Perfil continua com o e-mail antigo até você abrir o link e confirmar. Voltar antes disso não muda nada. | ✅ |
 | AV-86 | Na tela de alterar e-mail, tente um e-mail inválido, o próprio e-mail atual e um e-mail já usado por outra conta. | Os erros aparecem em português e o botão não envia; nada muda na conta nem na sessão. | ✅ |
 | AV-87 | Com uma conta descartável e uma despesa sincronizada, abra Perfil → **Gerenciar conta** → **Excluir conta**. Marque a confirmação, digite a senha atual e toque em **Excluir conta**; no diálogo, cancele uma vez e depois confirme com **Excluir definitivamente**. | Cancelar no diálogo não chama o servidor nem apaga nada. Ao confirmar, o app volta ao modo visitante e a Home não mostra as despesas da conta. No painel do Supabase, `auth.users`, `profiles`, `categories`, `expenses` e os objetos em `avatars/<uid>/` da conta sumiram; as outras contas continuam intactas. | ✅ |
@@ -290,6 +291,19 @@ a aparecer (AV-82). O Photo Picker abriu, o recorte quadrado apareceu e, ao conf
 falhou com "Não foi possível concluir. Tente de novo." sem trocar o ícone (AV-83 parcial): o bucket
 `avatars` ainda precisa da migration no projeto de avaliação. AV-84 (visitante e erro ao carregar)
 não foi repetido nesta passagem. Tudo isso continua pendente no APK de release.
+No build de debug deste branch, no emulador API 37, o Perfil gravou a cópia local depois da primeira
+leitura. Fechar o app e abrir de novo mostrou o nome e a foto já na tela
+(`capturas/fix-contas-cache-perfil/15-perfil-800ms.png`). Em modo avião, reabrir o Perfil manteve
+os dois, sem o erro que os esconde (`capturas/fix-contas-cache-perfil/25-aviao-perfil-depois.png`).
+**Sair e manter os dados** apagou `files/profile-display/` e o Perfil visitante mostrou só
+"Modo visitante", sem o nome nem a foto da conta
+(`capturas/fix-contas-cache-perfil/29-visitante-apos-sair.png`). Entrar na segunda conta Google
+do emulador abriu o Perfil com o nome e a foto dessa conta; o nome e a foto da anterior não
+apareceram (`capturas/fix-contas-cache-perfil/32-perfil-b-01.png`). A volta à conta original
+também mostrou só o nome e a foto dela no primeiro quadro do Perfil
+(`capturas/fix-contas-cache-perfil/36-perfil-a-01.png`). A exclusão da conta não foi feita no
+emulador: as duas contas Google desta sessão não são descartáveis. AV-126 continua pendente no
+APK de release.
 No build de debug deste branch, com uma conta descartável em caixa pública, AV-66 e AV-85 passaram:
 a senha atual errada, a nova igual à atual e os e-mails inválido, igual ao atual e já usado por
 outra conta foram recusados em português; a troca de senha válida mostrou "Senha alterada" e a

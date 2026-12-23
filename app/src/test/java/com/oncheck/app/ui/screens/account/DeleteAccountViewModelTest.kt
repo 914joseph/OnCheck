@@ -12,6 +12,7 @@ import com.oncheck.app.domain.repository.DeleteAccountResult
 import com.oncheck.app.domain.repository.SyncRepository
 import com.oncheck.app.testing.FakeGoogleIdTokenRequester
 import com.oncheck.app.testing.FakeGuestModeStore
+import com.oncheck.app.testing.FakeProfileDisplayCache
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
 import com.oncheck.app.testing.FakeRemoteDataSource
 import com.oncheck.app.testing.FakeRemoteStorageDataSource
@@ -45,7 +46,7 @@ class DeleteAccountViewModelTest {
     private val authRepository = AuthRepositoryImpl(auth, sessionManager)
     private val google = FakeGoogleIdTokenRequester()
     private val accountRepository =
-        AccountRepositoryImpl(auth, remote, storage, sync, sessionManager)
+        AccountRepositoryImpl(auth, remote, storage, sync, sessionManager, FakeProfileDisplayCache())
 
     @Before
     fun setUp() {

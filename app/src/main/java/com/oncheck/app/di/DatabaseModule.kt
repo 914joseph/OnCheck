@@ -25,6 +25,7 @@ import com.oncheck.app.data.local.GuestModePreferences
 import com.oncheck.app.data.local.NotificationDao
 import com.oncheck.app.data.local.PaymentDao
 import com.oncheck.app.data.local.PaymentReceiptStoreImpl
+import com.oncheck.app.data.local.ProfileDisplayCacheImpl
 import com.oncheck.app.data.local.ReminderPreferencesStore
 import com.oncheck.app.data.local.ShareDao
 import com.oncheck.app.data.local.SharedExpenseCycleDao
@@ -68,6 +69,7 @@ import com.oncheck.app.domain.repository.NotificationPermission
 import com.oncheck.app.domain.repository.NotificationRepository
 import com.oncheck.app.domain.repository.PaymentReceiptRepository
 import com.oncheck.app.domain.repository.PaymentReceiptStore
+import com.oncheck.app.domain.repository.ProfileDisplayCache
 import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.domain.repository.ReminderPreferences
 import com.oncheck.app.domain.repository.SharedExpenseRepository
@@ -160,6 +162,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindProfileRepository(implementation: ProfileRepositoryImpl): ProfileRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindProfileDisplayCache(implementation: ProfileDisplayCacheImpl): ProfileDisplayCache
 
     @Binds
     abstract fun bindAvatarEncoder(implementation: AvatarEncoderImpl): AvatarEncoder
