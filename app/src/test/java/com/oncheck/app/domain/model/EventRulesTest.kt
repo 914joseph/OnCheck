@@ -240,6 +240,10 @@ class EventRulesTest {
             localMillis(2027, 3, 10, 9, 0),
             EventRules.shiftInstant(localMillis(2026, 3, 10, 9, 0), EventRecurrence.ANUAL, zone),
         )
+        assertEquals(
+            localMillis(2025, 2, 28, 9, 0),
+            EventRules.shiftInstant(localMillis(2024, 2, 29, 9, 0), EventRecurrence.ANUAL, zone),
+        )
     }
 
     @Test

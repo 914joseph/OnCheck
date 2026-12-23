@@ -228,9 +228,9 @@ class EventRepositoryImpl
             seriesId: String,
             now: Long,
         ): EventEdition {
-            val series = requireSeries(seriesId)
             lateinit var created: EventEdition
             database.withTransaction {
+                val series = requireSeries(seriesId)
                 val editions = editionDao.findBySeries(seriesId)
                 val current =
                     editions.maxByOrNull { it.startsAt }

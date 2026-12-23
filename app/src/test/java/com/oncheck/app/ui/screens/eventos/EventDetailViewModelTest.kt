@@ -5,6 +5,7 @@ import com.oncheck.app.domain.model.EventContribution
 import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.EventLimitKind
 import com.oncheck.app.domain.model.EventRecurrence
+import com.oncheck.app.domain.model.EventRules
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
@@ -32,6 +33,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EventDetailViewModelTest {
@@ -73,6 +76,7 @@ class EventDetailViewModelTest {
             assertTrue(content.ceilingWarnings.isEmpty())
             assertTrue(content.contributions.isEmpty())
             assertTrue(content.canAddContribution)
+            assertFalse(content.canOpenNextEdition)
             assertFalse(content.refusesNewExpense)
         }
 
@@ -231,6 +235,98 @@ class EventDetailViewModelTest {
             assertFalse(content.canEditStages)
             assertFalse(content.canEditLimits)
             assertFalse(content.canAddContribution)
+            assertFalse(content.canOpenNextEdition)
+            assertTrue(content.refusesNewExpense)
+        }
+
+    @Test
+    fun `a closed monthly edition can open the next one`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val startsAt = localMillis(2026, 1, 1, 0, 0)
+            val endsAt = localMillis(2026, 1, 31, 23, 0)
+            val dueAt = localMillis(2026, 1, 10, 12, 0)
+            val series = repository.createPersonalSeries("Aluguel", EventRecurrence.MENSAL, startsAt, endsAt)
+            val edition = repository.observeEditions(series.id).first().single()
+            repository.saveStage(
+                EventStage(
+                    editionId = edition.id,
+                    name = "Aluguel",
+                    plannedAmountCents = 90000L,
+                    dueAt = dueAt,
+                ),
+            )
+            repository.seedExpense(
+                Expense(
+                    id = "despesa-1",
+                    merchantName = "Imobiliaria",
+                    amountCents = 90000L,
+                    date = dueAt,
+                    category = ExpenseCategory.ALIMENTACAO,
+                ),
+            )
+            repository.linkExpense("despesa-1", edition.id)
+            val viewModel = detailViewModel(repository, series.id)
+            collectContent(viewModel)
+
+            viewModel.closeEdition()
+            runCurrent()
+            val closed = collectContent(viewModel)
+
+            assertEquals(EventEditionStatus.ENCERRADO, closed.status)
+            assertEquals(90000L, closed.plannedCents)
+            assertEquals(0L, closed.raisedCents)
+            assertEquals(90000L, closed.spentCents)
+            assertTrue(closed.canOpenNextEdition)
+            assertFalse(closed.canCloseOrCancel)
+
+            viewModel.openNextEdition()
+            runCurrent()
+            val next = collectContent(viewModel)
+
+            assertEquals(EventEditionStatus.PLANEJANDO, next.status)
+            assertEquals(EventRules.shiftInstant(startsAt, EventRecurrence.MENSAL), next.startsAt)
+            assertEquals(EventRules.shiftInstant(endsAt, EventRecurrence.MENSAL), next.endsAt)
+            assertEquals(90000L, next.plannedCents)
+            assertEquals(0L, next.raisedCents)
+            assertEquals(0L, next.spentCents)
+            assertEquals(
+                "Aluguel",
+                next.stages
+                    .single()
+                    .stage.name,
+            )
+            assertEquals(
+                EventRules.shiftInstant(dueAt, EventRecurrence.MENSAL),
+                next.stages
+                    .single()
+                    .stage.dueAt,
+            )
+            assertEquals(null, next.stages.single().noteCents)
+            assertFalse(next.canOpenNextEdition)
+            assertTrue(next.canCloseOrCancel)
+            assertEquals(2, repository.observeEditions(series.id).first().size)
+            assertEquals(
+                EventEditionStatus.ENCERRADO,
+                repository.observeEdition(edition.id).first()?.status,
+            )
+            assertEquals(90000L, repository.getTotals(edition.id).spentCents)
+        }
+
+    @Test
+    fun `a cancelled monthly edition cannot open the next one`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val series = repository.createPersonalSeries("Aluguel", EventRecurrence.MENSAL, 10L, 20L)
+            val viewModel = detailViewModel(repository, series.id)
+            collectContent(viewModel)
+
+            viewModel.cancelEdition()
+            runCurrent()
+            val content = collectContent(viewModel)
+
+            assertEquals(EventEditionStatus.CANCELADO, content.status)
+            assertFalse(content.canOpenNextEdition)
             assertTrue(content.refusesNewExpense)
         }
 
@@ -255,6 +351,7 @@ class EventDetailViewModelTest {
             assertFalse(content.canEditStages)
             assertFalse(content.canEditLimits)
             assertFalse(content.canAddContribution)
+            assertFalse(content.canOpenNextEdition)
             assertTrue(content.refusesNewExpense)
             assertEquals(
                 series.id,
@@ -433,6 +530,19 @@ class EventDetailViewModelTest {
         repository,
         FakeCategoriesRepository(),
     )
+
+    private fun localMillis(
+        year: Int,
+        month: Int,
+        day: Int,
+        hour: Int,
+        minute: Int,
+    ): Long =
+        LocalDateTime
+            .of(year, month, day, hour, minute)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
 
     private fun TestScope.collectContent(viewModel: EventDetailViewModel): EventDetailContent {
         backgroundScope.launch { viewModel.uiState.collect {} }

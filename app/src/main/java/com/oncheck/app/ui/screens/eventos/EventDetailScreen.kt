@@ -360,6 +360,15 @@ fun EventDetailScreen(
                             Text(stringResource(R.string.event_cancel))
                         }
                     }
+                    if (state.data.canOpenNextEdition) {
+                        Button(
+                            onClick = { viewModel.openNextEdition() },
+                            enabled = !isSubmitting,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.event_open_next))
+                        }
+                    }
                 }
         }
     }
