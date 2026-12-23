@@ -27,6 +27,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
 class EventRepositoryImplTest {
@@ -307,8 +309,11 @@ class EventRepositoryImplTest {
     @Test
     fun `next monthly edition copies stages without receipts`() =
         runBlocking {
+            val startsAt = localMillis(2026, 1, 1, 0, 0)
+            val endsAt = localMillis(2026, 1, 31, 23, 0)
+            val dueAt = localMillis(2026, 1, 10, 12, 0)
             val series =
-                events.createPersonalSeries("Aluguel", EventRecurrence.MENSAL, 1L, 2L, now = 1L)
+                events.createPersonalSeries("Aluguel", EventRecurrence.MENSAL, startsAt, endsAt, now = 1L)
             val editionId =
                 events
                     .observeEditions(series.id)
@@ -321,19 +326,33 @@ class EventRepositoryImplTest {
                     editionId = editionId,
                     name = "Aluguel",
                     plannedAmountCents = 900,
-                    dueAt = 2L,
+                    dueAt = dueAt,
                 ),
                 now = 2L,
             )
             events.linkExpense("despesa-1", editionId, now = 3L)
-            events.closeEdition(editionId, now = 4L)
+            events.saveLimit(editionId, EventLimitKind.TETO, 1000, now = 3L)
+            events.saveContribution(EventContribution(editionId = editionId, amountCents = 100), now = 3L)
+            val closed = events.closeEdition(editionId, now = 4L)
+            assertEquals(900L, closed.frozenPlannedCents)
+            assertEquals(100L, closed.frozenRaisedCents)
+            assertEquals(900L, closed.frozenSpentCents)
 
             val next = events.openNextEdition(series.id, now = 5L)
             val copied = events.observeStages(next.id).first().single()
             assertEquals("Aluguel", copied.name)
             assertEquals(900L, copied.plannedAmountCents)
+            assertEquals(EventRules.shiftInstant(dueAt, EventRecurrence.MENSAL), copied.dueAt)
             assertEquals(EventStageStatus.PLANEJADA, copied.status)
+            assertEquals(EventRules.shiftInstant(startsAt, EventRecurrence.MENSAL), next.startsAt)
+            assertEquals(EventRules.shiftInstant(endsAt, EventRecurrence.MENSAL), next.endsAt)
+            assertEquals(EventEditionStatus.PLANEJANDO, next.status)
             assertTrue(events.observeLinks(next.id).first().isEmpty())
+            assertTrue(events.observeLimits(next.id).first().isEmpty())
+            assertTrue(events.observeContributions(next.id).first().isEmpty())
+            assertEquals(900L, events.getTotals(next.id).plannedCents)
+            assertEquals(0L, events.getTotals(next.id).raisedCents)
+            assertEquals(0L, events.getTotals(next.id).spentCents)
             assertEquals(
                 "despesa-1",
                 events
@@ -342,6 +361,32 @@ class EventRepositoryImplTest {
                     .single()
                     .expenseId,
             )
+            assertEquals(900L, events.getTotals(editionId).spentCents)
+            assertEquals(100L, events.getTotals(editionId).raisedCents)
+            assertEquals(1, events.observeLimits(editionId).first().size)
+            assertEquals(1, events.observeContributions(editionId).first().size)
+
+            assertMessage("Encerre a edição atual antes de abrir a próxima.") {
+                runBlocking { events.openNextEdition(series.id, now = 6L) }
+            }
+            assertEquals(2, events.observeEditions(series.id).first().size)
+        }
+
+    @Test
+    fun `unique series does not open a next edition`() =
+        runBlocking {
+            val editionId = createEdition(name = "Viagem")
+            events.closeEdition(editionId, now = 2L)
+            val seriesId =
+                events
+                    .observeEdition(editionId)
+                    .first()
+                    ?.seriesId
+            requireNotNull(seriesId)
+            assertMessage("Série única não gera outra edição.") {
+                runBlocking { events.openNextEdition(seriesId, now = 3L) }
+            }
+            assertEquals(1, events.observeEditions(seriesId).first().size)
         }
 
     @Test
@@ -472,6 +517,19 @@ class EventRepositoryImplTest {
             ),
         )
     }
+
+    private fun localMillis(
+        year: Int,
+        month: Int,
+        day: Int,
+        hour: Int,
+        minute: Int,
+    ): Long =
+        LocalDateTime
+            .of(year, month, day, hour, minute)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
 
     private fun assertMessage(
         message: String,

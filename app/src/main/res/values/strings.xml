@@ -746,6 +746,7 @@
     <string name="event_close_message">Os números desta edição ficam congelados. O evento deixa de aceitar nota nova.</string>
     <string name="event_cancel_title">Cancelar evento</string>
     <string name="event_cancel_message">O histórico permanece. O evento deixa de aceitar nota nova.</string>
+    <string name="event_open_next">Abrir a próxima edição</string>
     <string name="event_refuses_expense">Este evento não aceita nota nova.</string>
     <string name="event_stages_title">Etapas</string>
     <string name="event_stage_empty">Você ainda não tem uma etapa.</string>

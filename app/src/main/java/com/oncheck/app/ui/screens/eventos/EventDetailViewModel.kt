@@ -67,6 +67,7 @@ data class EventDetailContent(
     val canEditStages: Boolean,
     val canEditLimits: Boolean,
     val canAddContribution: Boolean,
+    val canOpenNextEdition: Boolean,
     val refusesNewExpense: Boolean,
 )
 
@@ -113,6 +114,9 @@ class EventDetailViewModel
                                     val totals = repository.getTotals(current.id)
                                     val linked = repository.getLinkedExpenses(current.id)
                                     val canMutate = EventRules.canAcceptExpense(current.status)
+                                    val canOpenNextEdition =
+                                        series.recurrence != EventRecurrence.UNICA &&
+                                            current.status == EventEditionStatus.ENCERRADO
                                     val labels = snapshot.categories.associate { it.id to it.label }
                                     UiState.Success(
                                         EventDetailContent(
@@ -183,6 +187,7 @@ class EventDetailViewModel
                                             canEditStages = canMutate,
                                             canEditLimits = canMutate,
                                             canAddContribution = canMutate,
+                                            canOpenNextEdition = canOpenNextEdition,
                                             refusesNewExpense = !canMutate,
                                         ),
                                     )
@@ -197,6 +202,8 @@ class EventDetailViewModel
         fun closeEdition() = mutate { editionId -> repository.closeEdition(editionId) }
 
         fun cancelEdition() = mutate { editionId -> repository.cancelEdition(editionId) }
+
+        fun openNextEdition() = mutate { repository.openNextEdition(seriesId) }
 
         fun deleteStage(stageId: String) = mutate { repository.deleteStage(stageId) }
 

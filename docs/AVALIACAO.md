@@ -541,7 +541,7 @@ atual não é falha. O contrato está na seção 2.6 do roadmap.
 | AV-105 | Na revisão, em **Incluir neste evento**, ligue a nota inteira ao evento e a uma etapa. No detalhe da despesa, confira o evento e a etapa, depois toque em **Desligar do evento**. Confira o total do mês antes e depois. | A despesa continua uma vez no total do mês, pela data dela. Desligar o evento não apaga a despesa. Apagar o evento ainda não está na tela; o repositório só desfaz o vínculo. | ⏳ |
 | AV-106 | No detalhe do evento, toque em **Definir limites**. Informe um teto abaixo do valor da nota e uma meta. Na revisão, inclua a nota no evento. Depois, em **Registrar aporte**, grave um valor e, noutro aporte, uma foto. Confira o total do mês antes e depois do aporte. | O app avisa quanto passou do teto e salva a despesa. Sem teto, não há aviso. A meta sobe com o aporte. O aporte não entra no total do mês nem na lista de despesas. | ⏳ |
 | AV-107 | Na Home, defina um limite mensal para uma categoria e lance uma despesa acima dele, também ligada a um evento. | O aviso aparece e a despesa é salva. Ela conta uma vez no limite do mês. | ⏳ |
-| AV-108 | Crie um evento recorrente de uma etapa, encerre a edição e abra a próxima. | A edição encerrada não muda. A próxima traz a etapa com a data deslocada e sem o recibo. | ⏳ |
+| AV-108 | Crie um evento mensal de uma etapa e ligue uma nota. No detalhe, toque em **Encerrar** e confira previsto, arrecadado e gasto. Depois toque em **Abrir a próxima edição**. | Encerrar congela os três números. A próxima traz a etapa com a data um mês depois e sem o recibo. A lista mostra o intervalo novo. Evento único encerrado não mostra o botão. | ⏳ |
 | AV-109 | Crie um evento pelo modelo Churrasco e apague uma etapa sugerida antes de confirmar. Sem internet, abra a lista de modelos. | As etapas que sobraram são as do evento. Os quatro modelos locais ainda aparecem. Nada é criado sem confirmar. | ⏳ |
 | AV-110 | Com duas contas na mesma família, crie um evento na aba Família e uma etapa "um paga por todos". Inclua uma despesa com foto. Encerre. | O outro membro vê o evento e a foto. Uma despesa pessoal que não foi incluída no evento não mostra a foto para a família. O encerramento mostra previsto, arrecadado e gasto, sem uma segunda conta de quem deve. | ⏳ |
 
@@ -585,6 +585,15 @@ salva. **Registrar aporte** de R$ 20,00 sem foto e outro de R$ 20,00 com foto da
 subiram o arrecadado para R$ 40,00; a meta continuou R$ 50,00. O total do mês ficou
 R$ 148,24 e a lista de despesas não mostrou aporte. Encerrar escondeu definir limite, teto de
 categoria e registrar aporte. Não foi repetido no APK de release.
+
+Neste branch da recorrência, o emulador API 37, em debug, criou o evento mensal "Aluguel"
+com a etapa "Aluguel" de R$ 90,00 e prazo 23/12/2026. A nota "Imobiliaria" de R$ 90,00
+entrou nessa etapa. **Encerrar** congelou previsto R$ 90,00, arrecadado R$ 0,00 e gasto
+R$ 90,00 e mostrou **Abrir a próxima edição**. A próxima edição ficou Planejando, com
+intervalo 23/01/2027 – 23/01/2027, a etapa com prazo 23/01/2027 e sem a nota; arrecadado e
+gasto voltaram a R$ 0,00. A lista passou a mostrar esse intervalo. A edição encerrada
+permaneceu com gasto R$ 90,00 e com o vínculo. "Viagem", série única encerrada, não mostrou
+o botão. Não foi repetido no APK de release.
 
 ## 6. Privacidade e dados
 
