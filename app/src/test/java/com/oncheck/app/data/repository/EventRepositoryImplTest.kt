@@ -9,6 +9,7 @@ import com.oncheck.app.domain.model.EventContribution
 import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.EventLimitKind
 import com.oncheck.app.domain.model.EventRecurrence
+import com.oncheck.app.domain.model.EventRules
 import com.oncheck.app.domain.model.EventScope
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.EventStageStatus
@@ -271,6 +272,14 @@ class EventRepositoryImplTest {
             assertEquals(250L, closed.frozenRaisedCents)
             assertEquals(700L, closed.frozenSpentCents)
             assertEquals(400L, events.getTotals(editionId).plannedCents)
+            assertEquals(
+                1100L,
+                EventRules.editionSum(
+                    events.observeStages(editionId).first(),
+                    events.observeLinks(editionId).first(),
+                    events.getLinkedExpenses(editionId),
+                ),
+            )
 
             insertExpense("despesa-2", 100)
             assertMessage("Este evento não aceita nota nova.") {

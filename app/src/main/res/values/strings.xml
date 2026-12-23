@@ -751,4 +751,9 @@
     <string name="event_stage_delete_title">Remover etapa</string>
     <string name="event_stage_delete_message">A etapa sai do evento. A despesa ligada a ela permanece.</string>
     <string name="event_stage_remove">Remover</string>
+    <string name="event_sum">Soma: %1$s</string>
+    <string name="event_difference">Diferença: %1$s</string>
+    <string name="event_difference_more">Diferença: %1$s a mais</string>
+    <string name="event_difference_less">Diferença: %1$s a menos</string>
+    <string name="event_stage_note">Nota: %1$s</string>
 </resources>

@@ -26,6 +26,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class EventStageRow(
+    val stage: EventStage,
+    val noteCents: Long?,
+    val differenceCents: Long?,
+)
+
 data class EventDetailContent(
     val seriesId: String,
     val editionId: String,
@@ -37,7 +43,9 @@ data class EventDetailContent(
     val plannedCents: Long,
     val raisedCents: Long,
     val spentCents: Long,
-    val stages: List<EventStage>,
+    val sumCents: Long,
+    val differenceCents: Long,
+    val stages: List<EventStageRow>,
     val canCloseOrCancel: Boolean,
     val canEditStages: Boolean,
     val refusesNewExpense: Boolean,
@@ -75,11 +83,12 @@ class EventDetailViewModel
                                     repository.observeStages(edition.id),
                                     repository.observeLinks(edition.id),
                                     repository.observeContributions(edition.id),
-                                ) { stages, _, _ -> stages }
-                                    .mapLatest { stages ->
+                                ) { stages, links, _ -> stages to links }
+                                    .mapLatest { (stages, links) ->
                                         val current =
                                             repository.observeEdition(edition.id).first() ?: edition
                                         val totals = repository.getTotals(current.id)
+                                        val expenses = repository.getLinkedExpenses(current.id)
                                         val canMutate = EventRules.canAcceptExpense(current.status)
                                         UiState.Success(
                                             EventDetailContent(
@@ -93,7 +102,27 @@ class EventDetailViewModel
                                                 plannedCents = totals.plannedCents,
                                                 raisedCents = totals.raisedCents,
                                                 spentCents = totals.spentCents,
-                                                stages = stages,
+                                                sumCents = EventRules.editionSum(stages, links, expenses),
+                                                differenceCents =
+                                                    EventRules.editionDifference(stages, links, expenses),
+                                                stages =
+                                                    stages.map { stage ->
+                                                        val noteCents =
+                                                            EventRules.stageNoteCents(
+                                                                stage.id,
+                                                                links,
+                                                                expenses,
+                                                            )
+                                                        EventStageRow(
+                                                            stage = stage,
+                                                            noteCents = noteCents,
+                                                            differenceCents =
+                                                                EventRules.stageDifferenceCents(
+                                                                    stage.plannedAmountCents,
+                                                                    noteCents,
+                                                                ),
+                                                        )
+                                                    },
                                                 canCloseOrCancel = canMutate,
                                                 canEditStages = canMutate,
                                                 refusesNewExpense = !canMutate,

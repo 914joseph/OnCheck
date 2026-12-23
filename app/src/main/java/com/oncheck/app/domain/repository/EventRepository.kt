@@ -9,6 +9,7 @@ import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.EventSeries
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.EventTotals
+import com.oncheck.app.domain.model.Expense
 import kotlinx.coroutines.flow.Flow
 
 interface EventRepository {
@@ -29,6 +30,8 @@ interface EventRepository {
     fun observeContributions(editionId: String): Flow<List<EventContribution>>
 
     suspend fun getTotals(editionId: String): EventTotals
+
+    suspend fun getLinkedExpenses(editionId: String): List<Expense>
 
     /** Grava a série pessoal e a primeira edição na mesma transação. Visitante não precisa de conta. */
     suspend fun createPersonalSeries(

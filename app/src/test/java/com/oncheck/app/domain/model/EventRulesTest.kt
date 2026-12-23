@@ -111,6 +111,48 @@ class EventRulesTest {
     }
 
     @Test
+    fun `edition sum uses the planned amount until a stage has a note`() {
+        val hotel = stage(planned = 100, id = "etapa-hotel")
+        val food = stage(planned = 50, id = "etapa-comida")
+        assertEquals(0L, EventRules.editionSum(emptyList(), emptyList(), emptyList()))
+        assertEquals(150L, EventRules.editionSum(listOf(hotel, food), emptyList(), emptyList()))
+        assertEquals(0L, EventRules.editionDifference(listOf(hotel, food), emptyList(), emptyList()))
+    }
+
+    @Test
+    fun `edition sum uses the note amount and the difference can be more or less`() {
+        val hotel = stage(planned = 100, id = "etapa-hotel")
+        val food = stage(planned = 50, id = "etapa-comida")
+        val cheaper = expense(70, id = "nota-hotel")
+        val links = listOf(EventLink(expenseId = cheaper.id, editionId = "edicao-1", stageId = hotel.id))
+
+        val sum = EventRules.editionSum(listOf(hotel, food), links, listOf(cheaper))
+        assertEquals(120L, sum)
+        assertTrue(sum != 150L)
+        assertEquals(-30L, EventRules.stageDifferenceCents(100, 70))
+        assertEquals(-30L, EventRules.editionDifference(listOf(hotel, food), links, listOf(cheaper)))
+
+        val dearer = expense(130, id = "nota-hotel")
+        assertEquals(30L, EventRules.stageDifferenceCents(100, 130))
+        assertEquals(
+            30L,
+            EventRules.editionDifference(
+                listOf(hotel, food),
+                links,
+                listOf(dearer),
+            ),
+        )
+    }
+
+    @Test
+    fun `a note without a stage still enters the edition sum`() {
+        val food = stage(planned = 50, id = "etapa-comida")
+        val taxi = expense(40, id = "nota-taxi")
+        val links = listOf(EventLink(expenseId = taxi.id, editionId = "edicao-1", stageId = null))
+        assertEquals(90L, EventRules.editionSum(listOf(food), links, listOf(taxi)))
+    }
+
+    @Test
     fun `month total ignores contributions and keeps each expense once`() {
         val expenses = listOf(expense(100, id = "a"), expense(50, id = "b"))
         val contributions = listOf(contribution(40))
@@ -242,7 +284,9 @@ class EventRulesTest {
         planned: Long,
         dueAt: Long = 1L,
         name: String = "Etapa",
+        id: String = "etapa-1",
     ) = EventStage(
+        id = id,
         editionId = "edicao-1",
         name = name,
         plannedAmountCents = planned,

@@ -37,7 +37,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.EventRecurrence
-import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDate
@@ -196,6 +195,13 @@ fun EventDetailScreen(
                             MoneyFormatter.format(state.data.spentCents),
                         ),
                     )
+                    Text(
+                        stringResource(
+                            R.string.event_sum,
+                            MoneyFormatter.format(state.data.sumCents),
+                        ),
+                    )
+                    Text(differenceLabel(state.data.differenceCents))
                     if (state.data.refusesNewExpense) {
                         Text(stringResource(R.string.event_refuses_expense))
                     }
@@ -209,13 +215,13 @@ fun EventDetailScreen(
                     if (state.data.stages.isEmpty()) {
                         Text(stringResource(R.string.event_stage_empty))
                     } else {
-                        state.data.stages.forEach { stage ->
+                        state.data.stages.forEach { row ->
                             EventStageCard(
-                                stage = stage,
+                                row = row,
                                 canEdit = state.data.canEditStages,
                                 enabled = !isSubmitting,
-                                onEdit = { onEditStage(state.data.seriesId, stage.id) },
-                                onDelete = { stageToDelete = stage.id },
+                                onEdit = { onEditStage(state.data.seriesId, row.stage.id) },
+                                onDelete = { stageToDelete = row.stage.id },
                             )
                         }
                     }
@@ -251,7 +257,7 @@ fun EventDetailScreen(
 
 @Composable
 private fun EventStageCard(
-    stage: EventStage,
+    row: EventStageRow,
     canEdit: Boolean,
     enabled: Boolean,
     onEdit: () -> Unit,
@@ -267,15 +273,21 @@ private fun EventStageCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(stage.name, style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(stage.status.labelRes()))
+            Text(row.stage.name, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(row.stage.status.labelRes()))
             Text(
                 stringResource(
                     R.string.event_stage_planned,
-                    MoneyFormatter.format(stage.plannedAmountCents),
+                    MoneyFormatter.format(row.stage.plannedAmountCents),
                 ),
             )
-            Text(stringResource(R.string.event_stage_due, formatDate(stage.dueAt)))
+            Text(stringResource(R.string.event_stage_due, formatDate(row.stage.dueAt)))
+            row.noteCents?.let { noteCents ->
+                Text(stringResource(R.string.event_stage_note, MoneyFormatter.format(noteCents)))
+            }
+            row.differenceCents?.let { difference ->
+                Text(differenceLabel(difference))
+            }
             if (canEdit) {
                 TextButton(onClick = onDelete, enabled = enabled) {
                     Text(stringResource(R.string.event_stage_remove))
@@ -284,6 +296,16 @@ private fun EventStageCard(
         }
     }
 }
+
+@Composable
+private fun differenceLabel(differenceCents: Long): String =
+    when {
+        differenceCents > 0L ->
+            stringResource(R.string.event_difference_more, MoneyFormatter.format(differenceCents))
+        differenceCents < 0L ->
+            stringResource(R.string.event_difference_less, MoneyFormatter.format(-differenceCents))
+        else -> stringResource(R.string.event_difference, MoneyFormatter.format(0L))
+    }
 
 private fun EventRecurrence.labelRes(): Int =
     when (this) {

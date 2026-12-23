@@ -86,6 +86,13 @@ class FakeEventRepository : EventRepository {
         return totalsOf(edition)
     }
 
+    override suspend fun getLinkedExpenses(editionId: String): List<Expense> {
+        requireEdition(editionId)
+        return links.value.filter { it.editionId == editionId }.mapNotNull { link ->
+            expenses.value.find { it.id == link.expenseId }
+        }
+    }
+
     override suspend fun createPersonalSeries(
         name: String,
         recurrence: EventRecurrence,

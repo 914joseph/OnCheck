@@ -91,6 +91,54 @@ object EventRules {
         )
     }
 
+    fun stageNoteCents(
+        stageId: String,
+        links: List<EventLink>,
+        expenses: List<Expense>,
+    ): Long? {
+        val expenseIds = links.filter { it.stageId == stageId }.map { it.expenseId }.toSet()
+        if (expenseIds.isEmpty()) return null
+        val matched = expenses.filter { it.id in expenseIds }
+        if (matched.isEmpty()) return null
+        return matched.sumOf { it.amountCents }
+    }
+
+    fun stageDifferenceCents(
+        plannedAmountCents: Long,
+        noteCents: Long?,
+    ): Long? = noteCents?.minus(plannedAmountCents)
+
+    fun editionSum(
+        stages: List<EventStage>,
+        links: List<EventLink>,
+        expenses: List<Expense>,
+    ): Long {
+        val stageIds = stages.map { it.id }.toSet()
+        val fromStages =
+            stages.sumOf { stage ->
+                stageNoteCents(stage.id, links, expenses) ?: stage.plannedAmountCents
+            }
+        val expensesById = expenses.associateBy { it.id }
+        val unstaged =
+            links
+                .filter { link -> link.stageId == null || link.stageId !in stageIds }
+                .mapNotNull { link -> expensesById[link.expenseId] }
+                .sumOf { it.amountCents }
+        return fromStages + unstaged
+    }
+
+    fun editionDifference(
+        stages: List<EventStage>,
+        links: List<EventLink>,
+        expenses: List<Expense>,
+    ): Long =
+        stages.sumOf { stage ->
+            stageDifferenceCents(
+                stage.plannedAmountCents,
+                stageNoteCents(stage.id, links, expenses),
+            ) ?: 0L
+        }
+
     fun monthTotalCents(
         expenses: List<Expense>,
         @Suppress("UNUSED_PARAMETER") contributions: List<EventContribution>,

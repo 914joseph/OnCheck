@@ -28,6 +28,7 @@ import com.oncheck.app.domain.model.EventScope
 import com.oncheck.app.domain.model.EventSeries
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.EventTotals
+import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.repository.EventRepository
 import kotlinx.coroutines.flow.Flow
@@ -75,6 +76,11 @@ class EventRepositoryImpl
         override suspend fun getTotals(editionId: String): EventTotals {
             val edition = requireEdition(editionId)
             return totalsOf(edition)
+        }
+
+        override suspend fun getLinkedExpenses(editionId: String): List<Expense> {
+            requireEdition(editionId)
+            return linkedExpensesOf(editionId)
         }
 
         override suspend fun createPersonalSeries(
@@ -445,14 +451,20 @@ class EventRepositoryImpl
         private suspend fun totalsOf(edition: EventEditionEntity): EventTotals {
             val stages = stageDao.findByEdition(edition.id).map(EventStageEntity::toDomain)
             val contributions = contributionDao.findByEdition(edition.id).map(EventContributionEntity::toDomain)
-            val expenses =
-                linkDao.findByEdition(edition.id).mapNotNull { link ->
-                    val expense = expenseDao.findById(link.expenseId) ?: return@mapNotNull null
-                    if (expense.deletedAt != null) return@mapNotNull null
-                    expense.toDomain(ExpenseCategory.fromValue(expense.categoryId))
-                }
-            return EventRules.totals(edition.toDomain(), stages, contributions, expenses)
+            return EventRules.totals(
+                edition.toDomain(),
+                stages,
+                contributions,
+                linkedExpensesOf(edition.id),
+            )
         }
+
+        private suspend fun linkedExpensesOf(editionId: String): List<Expense> =
+            linkDao.findByEdition(editionId).mapNotNull { link ->
+                val expense = expenseDao.findById(link.expenseId) ?: return@mapNotNull null
+                if (expense.deletedAt != null) return@mapNotNull null
+                expense.toDomain(ExpenseCategory.fromValue(expense.categoryId))
+            }
 
         private suspend fun ceilingOverage(editionId: String): Long {
             val spent = totalsOf(requireEdition(editionId)).spentCents
