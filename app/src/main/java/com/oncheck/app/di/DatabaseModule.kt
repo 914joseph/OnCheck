@@ -22,6 +22,7 @@ import com.oncheck.app.data.local.FamilyInviteDao
 import com.oncheck.app.data.local.FamilyMemberDao
 import com.oncheck.app.data.local.FamilyPhotoStoreImpl
 import com.oncheck.app.data.local.GuestModePreferences
+import com.oncheck.app.data.local.MonthlyCategoryLimitDao
 import com.oncheck.app.data.local.NotificationDao
 import com.oncheck.app.data.local.PaymentDao
 import com.oncheck.app.data.local.PaymentReceiptStoreImpl
@@ -42,6 +43,7 @@ import com.oncheck.app.data.repository.ExpenseRepositoryImpl
 import com.oncheck.app.data.repository.ExpenseShareRepositoryImpl
 import com.oncheck.app.data.repository.FamilyInviteRepositoryImpl
 import com.oncheck.app.data.repository.FamilyRepositoryImpl
+import com.oncheck.app.data.repository.MonthlyLimitRepositoryImpl
 import com.oncheck.app.data.repository.NotificationRepositoryImpl
 import com.oncheck.app.data.repository.PaymentReceiptRepositoryImpl
 import com.oncheck.app.data.repository.ProfileRepositoryImpl
@@ -65,6 +67,7 @@ import com.oncheck.app.domain.repository.FamilyInviteRepository
 import com.oncheck.app.domain.repository.FamilyPhotoStore
 import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.domain.repository.GuestModeStore
+import com.oncheck.app.domain.repository.MonthlyLimitRepository
 import com.oncheck.app.domain.repository.NotificationPermission
 import com.oncheck.app.domain.repository.NotificationRepository
 import com.oncheck.app.domain.repository.PaymentReceiptRepository
@@ -195,6 +198,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindEventRepository(implementation: EventRepositoryImpl): EventRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMonthlyLimitRepository(implementation: MonthlyLimitRepositoryImpl): MonthlyLimitRepository
 }
 
 @Module
@@ -221,6 +228,7 @@ object DatabaseModule {
                 AppDatabase.MIGRATION_11_12,
                 AppDatabase.MIGRATION_12_13,
                 AppDatabase.MIGRATION_13_14,
+                AppDatabase.MIGRATION_14_15,
             ).addCallback(AppDatabase.CALLBACK)
             .build()
 
@@ -281,4 +289,8 @@ object DatabaseModule {
 
     @Provides
     fun provideEventContributionDao(database: AppDatabase): EventContributionDao = database.eventContributionDao()
+
+    @Provides
+    fun provideMonthlyCategoryLimitDao(database: AppDatabase): MonthlyCategoryLimitDao =
+        database.monthlyCategoryLimitDao()
 }
