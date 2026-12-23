@@ -537,8 +537,8 @@ atual não é falha. O contrato está na seção 2.6 do roadmap.
 | ID | Passos | Resultado esperado | Estado |
 |---|---|---|---|
 | AV-103 | Na aba Despesas, toque em **Eventos**. Sem conta, crie um evento com nome e datas. Feche o app e abra de novo. | O evento aparece na lista. O detalhe mostra previsto, arrecadado e gasto zerados. O evento continua lá depois de reabrir. | ⏳ |
-| AV-104 | No detalhe do evento, toque em **Adicionar etapa**. Informe nome, valor previsto com vírgula e prazo. Edite a etapa e mude a situação. Ligue uma despesa a outra etapa, quando essa ação existir. | A etapa aparece com o previsto em reais. A soma usa o previsto onde não há nota e o valor da nota onde há. A diferença entre previsto e nota aparece, para mais ou para menos. | ⏳ |
-| AV-105 | Na revisão de um recibo, inclua a nota inteira no evento e numa etapa. No detalhe da despesa, desligue o evento. Apague o evento. | A despesa continua uma vez no total do mês, pela data dela. Desligar ou apagar o evento não apaga a despesa. | ⏳ |
+| AV-104 | No detalhe do evento, toque em **Adicionar etapa**. Informe nome, valor previsto com vírgula e prazo. Edite a etapa e mude a situação. Na revisão, inclua uma despesa nessa etapa. | A etapa aparece com o previsto em reais. A soma usa o previsto onde não há nota e o valor da nota onde há. A diferença entre previsto e nota aparece, para mais ou para menos. | ⏳ |
+| AV-105 | Na revisão, em **Incluir neste evento**, ligue a nota inteira ao evento e a uma etapa. No detalhe da despesa, confira o evento e a etapa, depois toque em **Desligar do evento**. Confira o total do mês antes e depois. | A despesa continua uma vez no total do mês, pela data dela. Desligar o evento não apaga a despesa. Apagar o evento ainda não está na tela; o repositório só desfaz o vínculo. | ⏳ |
 | AV-106 | Defina um teto abaixo do valor da nota e uma meta. Registre um aporte com foto ou valor. | O app avisa quanto passou do teto e salva a despesa. A meta sobe com o aporte. O aporte não entra no total do mês. | ⏳ |
 | AV-107 | Na Home, defina um limite mensal para uma categoria e lance uma despesa acima dele, também ligada a um evento. | O aviso aparece e a despesa é salva. Ela conta uma vez no limite do mês. | ⏳ |
 | AV-108 | Crie um evento recorrente de uma etapa, encerre a edição e abra a próxima. | A edição encerrada não muda. A próxima traz a etapa com a data deslocada e sem o recibo. | ⏳ |
@@ -560,6 +560,17 @@ apareceu como Planejada; previsto e soma ficaram R$ 50,00. Editar mudou a situa�
 Remover tirou a etapa e devolveu a soma a R$ 0,00. Encerrar escondeu **Adicionar etapa** e
 **Remover**. Ligar a nota continua em M9.8, então a troca da soma pelo valor da nota ficou nos
 testes. Não foi repetido no APK de release.
+
+Neste branch do vínculo, o emulador API 37, em debug, criou o evento "Vinculo" com a etapa
+"Buffet". Na revisão, **Incluir neste evento** listou só Offline, Vinculo e Visitante;
+Aluguel (cancelado), Etapas e Viagem (encerrados) ficaram de fora. A nota "Padaria" de
+R$ 12,50 entrou em Vinculo / Buffet. O detalhe do evento passou a Gasto R$ 12,50 e Nota
+R$ 12,50, com a diferença para o previsto. O detalhe da despesa mostrou "Evento: Vinculo" e
+"Etapa: Buffet". "Cafe" de R$ 8,00 salvou sem evento e o detalhe mostrou "Esta nota não está
+em nenhum evento.". Ligar Cafe a Vinculo / Buffet e depois **Desligar do evento** manteve a
+despesa; o total do mês ficou R$ 127,74 antes e depois de ligar e de desligar. Apagar o
+evento e sair da família continuam só no teste do repositório. Não foi repetido no APK de
+release.
 
 ## 6. Privacidade e dados
 
