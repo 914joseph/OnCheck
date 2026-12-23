@@ -305,6 +305,18 @@ class EventRepositoryImpl
             require(limitDao.findByEditionKindAndCategory(editionId, kind, category) == null) {
                 "Já existe um limite deste tipo neste evento."
             }
+            val deleted = limitDao.findByEditionKindAndCategoryIncludingDeleted(editionId, kind, category)
+            if (deleted != null && deleted.deletedAt != null) {
+                val restored =
+                    deleted.copy(
+                        amountCents = amountCents,
+                        deletedAt = null,
+                        updatedAt = now,
+                        syncStatus = SyncStatus.LOCAL,
+                    )
+                limitDao.update(restored)
+                return restored.toDomain()
+            }
             val limit =
                 EventLimit(
                     editionId = editionId,

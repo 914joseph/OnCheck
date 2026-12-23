@@ -2,14 +2,20 @@ package com.oncheck.app.ui.screens.eventos
 
 import androidx.lifecycle.SavedStateHandle
 import com.oncheck.app.domain.model.EventEditionStatus
+import com.oncheck.app.domain.model.EventLimitKind
 import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.ExpenseFilter
+import com.oncheck.app.domain.model.TrashedExpense
+import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.testing.FakeEventRepository
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -59,7 +65,53 @@ class EventDetailViewModelTest {
             assertTrue(content.stages.isEmpty())
             assertTrue(content.canCloseOrCancel)
             assertTrue(content.canEditStages)
+            assertTrue(content.canEditLimits)
+            assertEquals(null, content.ceilingCents)
+            assertEquals(null, content.goalCents)
+            assertTrue(content.categoryLimits.isEmpty())
             assertFalse(content.refusesNewExpense)
+        }
+
+    @Test
+    fun `the detail shows ceiling, goal and a category ceiling together`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val series = repository.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val edition = repository.observeEditions(series.id).first().single()
+            repository.saveLimit(edition.id, EventLimitKind.TETO, 10000)
+            repository.saveLimit(edition.id, EventLimitKind.META, 5000)
+            repository.saveLimit(edition.id, EventLimitKind.TETO, 3000, categoryId = "ALIMENTACAO")
+            val viewModel = detailViewModel(repository, series.id)
+
+            val content = collectContent(viewModel)
+
+            assertEquals(10000L, content.ceilingCents)
+            assertEquals(5000L, content.goalCents)
+            assertEquals("Alimentação", content.categoryLimits.single().categoryLabel)
+            assertEquals(
+                3000L,
+                content.categoryLimits
+                    .single()
+                    .limit.amountCents,
+            )
+        }
+
+    @Test
+    fun `removing a category ceiling keeps the event`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val series = repository.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val edition = repository.observeEditions(series.id).first().single()
+            val limit = repository.saveLimit(edition.id, EventLimitKind.TETO, 3000, categoryId = "ALIMENTACAO")
+            val viewModel = detailViewModel(repository, series.id)
+            collectContent(viewModel)
+
+            viewModel.deleteLimit(limit.id)
+            runCurrent()
+            val content = collectContent(viewModel)
+
+            assertTrue(content.categoryLimits.isEmpty())
+            assertEquals(series.id, repository.observeSeries(series.id).first()?.id)
         }
 
     @Test
@@ -104,6 +156,7 @@ class EventDetailViewModelTest {
             assertEquals(0L, content.spentCents)
             assertFalse(content.canCloseOrCancel)
             assertFalse(content.canEditStages)
+            assertFalse(content.canEditLimits)
             assertTrue(content.refusesNewExpense)
         }
 
@@ -126,6 +179,7 @@ class EventDetailViewModelTest {
             assertEquals(0L, content.plannedCents)
             assertFalse(content.canCloseOrCancel)
             assertFalse(content.canEditStages)
+            assertFalse(content.canEditLimits)
             assertTrue(content.refusesNewExpense)
             assertEquals(
                 series.id,
@@ -299,7 +353,11 @@ class EventDetailViewModelTest {
     private fun detailViewModel(
         repository: FakeEventRepository,
         seriesId: String,
-    ) = EventDetailViewModel(SavedStateHandle(mapOf("seriesId" to seriesId)), repository)
+    ) = EventDetailViewModel(
+        SavedStateHandle(mapOf("seriesId" to seriesId)),
+        repository,
+        FakeCategoriesRepository(),
+    )
 
     private fun TestScope.collectContent(viewModel: EventDetailViewModel): EventDetailContent {
         backgroundScope.launch { viewModel.uiState.collect {} }
@@ -307,5 +365,56 @@ class EventDetailViewModelTest {
         val state = viewModel.uiState.value
         assertTrue("estado=$state", state is UiState.Success)
         return (state as UiState.Success).data
+    }
+
+    private class FakeCategoriesRepository : ExpenseRepository {
+        override fun observeExpenses(): Flow<List<Expense>> = MutableStateFlow(emptyList())
+
+        override fun observeExpenses(filter: ExpenseFilter): Flow<List<Expense>> = MutableStateFlow(emptyList())
+
+        override fun observeExpense(id: String): Flow<Expense?> = MutableStateFlow(null)
+
+        override fun observeCategories(): Flow<List<ExpenseCategory>> =
+            MutableStateFlow(ExpenseCategory.DEFAULT_CATEGORIES)
+
+        override suspend fun getExpense(id: String): Expense? = null
+
+        override suspend fun saveExpense(expense: Expense) = error("não usado no teste")
+
+        override suspend fun updateExpense(expense: Expense) = error("não usado no teste")
+
+        override suspend fun deleteExpense(id: String) = error("não usado no teste")
+
+        override suspend fun deleteExpenses(ids: Collection<String>) = error("não usado no teste")
+
+        override suspend fun restoreExpense(id: String) = error("não usado no teste")
+
+        override suspend fun restoreExpenses(ids: Collection<String>) = error("não usado no teste")
+
+        override suspend fun updateReceiptPhoto(
+            id: String,
+            path: String,
+        ) = error("não usado no teste")
+
+        override fun observeTrashed(): Flow<List<TrashedExpense>> = MutableStateFlow(emptyList())
+
+        override suspend fun purgeExpenses(
+            ids: Collection<String>,
+            scheduleSync: Boolean,
+        ) = error("não usado no teste")
+
+        override suspend fun purgeExpired(
+            now: Long,
+            scheduleSync: Boolean,
+        ) = error("não usado no teste")
+
+        override suspend fun addCategory(label: String) = error("não usado no teste")
+
+        override suspend fun updateCategory(
+            id: String,
+            label: String,
+        ) = error("não usado no teste")
+
+        override suspend fun deleteCategory(id: String) = error("não usado no teste")
     }
 }

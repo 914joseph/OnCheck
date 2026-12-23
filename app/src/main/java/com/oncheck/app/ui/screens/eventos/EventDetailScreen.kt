@@ -47,6 +47,8 @@ fun EventDetailScreen(
     onBack: () -> Unit,
     onAddStage: (String) -> Unit,
     onEditStage: (String, String) -> Unit,
+    onDefineLimits: (String) -> Unit,
+    onAddCategoryLimit: (String) -> Unit,
     viewModel: EventDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -55,6 +57,7 @@ fun EventDetailScreen(
     var confirmClose by rememberSaveable { mutableStateOf(false) }
     var confirmCancel by rememberSaveable { mutableStateOf(false) }
     var stageToDelete by rememberSaveable { mutableStateOf<String?>(null) }
+    var limitToDelete by rememberSaveable { mutableStateOf<String?>(null) }
     val content = (uiState as? UiState.Success)?.data
 
     if (confirmClose && content != null) {
@@ -122,6 +125,30 @@ fun EventDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { stageToDelete = null }, enabled = !isSubmitting) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+    val deletingLimitId = limitToDelete
+    if (deletingLimitId != null && content != null) {
+        AlertDialog(
+            onDismissRequest = { if (!isSubmitting) limitToDelete = null },
+            title = { Text(stringResource(R.string.event_limit_delete_title)) },
+            text = { Text(stringResource(R.string.event_limit_delete_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        limitToDelete = null
+                        viewModel.deleteLimit(deletingLimitId)
+                    },
+                    enabled = !isSubmitting,
+                ) {
+                    Text(stringResource(R.string.event_limit_remove))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { limitToDelete = null }, enabled = !isSubmitting) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
@@ -202,6 +229,48 @@ fun EventDetailScreen(
                         ),
                     )
                     Text(differenceLabel(state.data.differenceCents))
+                    Text(
+                        stringResource(R.string.event_limits_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        state.data.ceilingCents?.let { cents ->
+                            stringResource(R.string.event_ceiling, MoneyFormatter.format(cents))
+                        } ?: stringResource(R.string.event_no_ceiling),
+                    )
+                    Text(
+                        state.data.goalCents?.let { cents ->
+                            stringResource(R.string.event_goal, MoneyFormatter.format(cents))
+                        } ?: stringResource(R.string.event_no_goal),
+                    )
+                    if (state.data.categoryLimits.isEmpty()) {
+                        Text(stringResource(R.string.event_category_limit_empty))
+                    } else {
+                        state.data.categoryLimits.forEach { row ->
+                            EventCategoryLimitCard(
+                                row = row,
+                                canEdit = state.data.canEditLimits,
+                                enabled = !isSubmitting,
+                                onDelete = { limitToDelete = row.limit.id },
+                            )
+                        }
+                    }
+                    if (state.data.canEditLimits) {
+                        Button(
+                            onClick = { onDefineLimits(state.data.seriesId) },
+                            enabled = !isSubmitting,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.event_define_limits))
+                        }
+                        OutlinedButton(
+                            onClick = { onAddCategoryLimit(state.data.seriesId) },
+                            enabled = !isSubmitting,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.event_category_limit_add))
+                        }
+                    }
                     if (state.data.refusesNewExpense) {
                         Text(stringResource(R.string.event_refuses_expense))
                     }
@@ -291,6 +360,34 @@ private fun EventStageCard(
             if (canEdit) {
                 TextButton(onClick = onDelete, enabled = enabled) {
                     Text(stringResource(R.string.event_stage_remove))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventCategoryLimitCard(
+    row: EventCategoryLimitRow,
+    canEdit: Boolean,
+    enabled: Boolean,
+    onDelete: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(row.categoryLabel, style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(
+                    R.string.event_ceiling,
+                    MoneyFormatter.format(row.limit.amountCents),
+                ),
+            )
+            if (canEdit) {
+                TextButton(onClick = onDelete, enabled = enabled) {
+                    Text(stringResource(R.string.event_limit_remove))
                 }
             }
         }

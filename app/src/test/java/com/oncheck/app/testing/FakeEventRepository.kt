@@ -37,6 +37,9 @@ class FakeEventRepository : EventRepository {
     var linkError: Exception? = null
     var linkCalls: Int = 0
     var lastLinkedAmountCents: Long? = null
+    var saveLimitError: Exception? = null
+    var saveLimitCalls: Int = 0
+    var beforeSaveLimit: suspend () -> Unit = {}
 
     fun seedExpense(expense: Expense) {
         expenses.value = expenses.value.filterNot { it.id == expense.id } + expense
@@ -290,6 +293,9 @@ class FakeEventRepository : EventRepository {
         categoryId: String?,
         now: Long,
     ): EventLimit {
+        saveLimitCalls += 1
+        beforeSaveLimit()
+        saveLimitError?.let { throw it }
         val edition = requireEdition(editionId)
         EventRules.requireMutablePlan(edition.status)
         EventRules.requireNonNegative(amountCents)

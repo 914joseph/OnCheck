@@ -769,4 +769,23 @@
     <string name="event_difference_more">Diferença: %1$s a mais</string>
     <string name="event_difference_less">Diferença: %1$s a menos</string>
     <string name="event_stage_note">Nota: %1$s</string>
+    <string name="event_limits_title">Teto e meta</string>
+    <string name="event_limits_form_title">Definir limites</string>
+    <string name="event_limits_hint">Deixe o campo vazio para ficar sem limite. Zero é um limite de verdade.</string>
+    <string name="event_define_limits">Definir limites</string>
+    <string name="event_ceiling_label">Teto do evento</string>
+    <string name="event_goal_label">Meta do evento</string>
+    <string name="event_ceiling">Teto: %1$s</string>
+    <string name="event_goal">Meta: %1$s</string>
+    <string name="event_no_ceiling">Sem teto.</string>
+    <string name="event_no_goal">Sem meta.</string>
+    <string name="event_category_limit_empty">Você ainda não tem um teto de categoria.</string>
+    <string name="event_category_limit_add">Adicionar teto de categoria</string>
+    <string name="event_category_limit_title">Teto de categoria</string>
+    <string name="event_category_label">Categoria</string>
+    <string name="event_category_missing">Escolher categoria</string>
+    <string name="event_category_ceiling_label">Teto da categoria</string>
+    <string name="event_limit_remove">Remover</string>
+    <string name="event_limit_delete_title">Remover limite</string>
+    <string name="event_limit_delete_message">O limite sai do evento. O evento permanece.</string>
 </resources>

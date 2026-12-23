@@ -362,6 +362,17 @@ class EventRepositoryImplTest {
             assertMessage("Já existe um limite deste tipo neste evento.") {
                 runBlocking { events.saveLimit(editionId, EventLimitKind.TETO, 200, now = 3L) }
             }
+            val categoryTeto =
+                events.saveLimit(editionId, EventLimitKind.TETO, 3000, categoryId = "ALIMENTACAO", now = 3L)
+            events.deleteLimit(categoryTeto.id, now = 4L)
+            val restored =
+                events.saveLimit(editionId, EventLimitKind.TETO, 3500, categoryId = "ALIMENTACAO", now = 5L)
+            assertEquals(categoryTeto.id, restored.id)
+            assertEquals(3500L, restored.amountCents)
+            assertEquals(
+                1,
+                events.observeLimits(editionId).first().count { it.categoryId == "ALIMENTACAO" },
+            )
             assertMessage("Despesa não encontrada.") {
                 runBlocking { events.linkExpense("sumida", editionId, now = 3L) }
             }

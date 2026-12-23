@@ -47,8 +47,10 @@ import com.oncheck.app.ui.screens.auth.ResetPasswordScreen
 import com.oncheck.app.ui.screens.auth.SignInScreen
 import com.oncheck.app.ui.screens.auth.SignUpScreen
 import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
+import com.oncheck.app.ui.screens.eventos.EventCategoryLimitScreen
 import com.oncheck.app.ui.screens.eventos.EventCreateScreen
 import com.oncheck.app.ui.screens.eventos.EventDetailScreen
+import com.oncheck.app.ui.screens.eventos.EventLimitsScreen
 import com.oncheck.app.ui.screens.eventos.EventListScreen
 import com.oncheck.app.ui.screens.eventos.EventStageFormScreen
 import com.oncheck.app.ui.screens.family.FamilyFormScreen
@@ -237,6 +239,22 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onEditStage = { seriesId, stageId ->
                     navController.navigate(EventStageEditRoute(seriesId, stageId))
                 },
+                onDefineLimits = { seriesId -> navController.navigate(EventLimitsRoute(seriesId)) },
+                onAddCategoryLimit = { seriesId ->
+                    navController.navigate(EventCategoryLimitRoute(seriesId))
+                },
+            )
+        }
+        composable<EventLimitsRoute> {
+            EventLimitsScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() },
+            )
+        }
+        composable<EventCategoryLimitRoute> {
+            EventCategoryLimitScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() },
             )
         }
         composable<EventStageCreateRoute> {
