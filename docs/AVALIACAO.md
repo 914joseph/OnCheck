@@ -544,6 +544,7 @@ atual não é falha. O contrato está na seção 2.6 do roadmap.
 | AV-108 | Crie um evento mensal de uma etapa e ligue uma nota. No detalhe, toque em **Encerrar** e confira previsto, arrecadado e gasto. Depois toque em **Abrir a próxima edição**. | Encerrar congela os três números. A próxima traz a etapa com a data um mês depois e sem o recibo. A lista mostra o intervalo novo. Evento único encerrado não mostra o botão. | ⏳ |
 | AV-109 | Crie um evento pelo modelo Churrasco e apague uma etapa sugerida antes de confirmar. Sem internet, abra a lista de modelos. | As etapas que sobraram são as do evento. Os quatro modelos locais ainda aparecem. Nada é criado sem confirmar. | ⏳ |
 | AV-110 | Com duas contas na mesma família, crie um evento na aba Família e uma etapa "um paga por todos". Inclua uma despesa com foto. Encerre. | O outro membro vê o evento e a foto. Uma despesa pessoal que não foi incluída no evento não mostra a foto para a família. O encerramento mostra previsto, arrecadado e gasto, sem uma segunda conta de quem deve. | ⏳ |
+| AV-125 | Em **Lembretes**, ligue **Prazos** com a antecedência salva. Crie um evento com etapa cujo prazo é hoje. Confira a notificação, o centro e o toque. Desligue **Prazos** e repita. Depois, com **Prazos** ligado, revogue a permissão e reabra o app. Defina um teto abaixo da nota, ligue a nota e, em seguida, ligue outra nota no mesmo teto. | O lembrete sai no canal Prazos. O toque na notificação abre o app. O centro mostra o aviso; o toque no centro marca como lida e não abre rota nova. Com **Prazos** desligado ou sem permissão, o sistema não mostra; o centro ainda mostra. O teto gera um aviso só; a segunda nota não cria outro. | ⏳ |
 
 AV-103 passou no emulador API 37, em build de debug deste branch. Home → **Eventos** mostrou
 "Você ainda não tem um evento.". Nome vazio mostrou "Informe o nome do evento.". Fim antes do
@@ -594,6 +595,26 @@ intervalo 23/01/2027 – 23/01/2027, a etapa com prazo 23/01/2027 e sem a nota; 
 gasto voltaram a R$ 0,00. A lista passou a mostrar esse intervalo. A edição encerrada
 permaneceu com gasto R$ 90,00 e com o vínculo. "Viagem", série única encerrada, não mostrou
 o botão. Não foi repetido no APK de release.
+
+Neste branch dos lembretes, o emulador API 37, em debug, criou o evento "Lembrete" com a
+etapa "Buffet" de R$ 50,00 e prazo 23/12/2026. Com **Prazos** ligado e antecedência **3
+dias**, a notificação de sistema saiu no canal `oncheck_deadlines`, com o título "Lembrete
+de prazo" e o texto "A etapa Buffet de Lembrete vence em 23/12/2026."
+(`capturas/feat-eventos-lembretes/16-notificacao-sistema.png`). O toque abriu o app no
+detalhe do evento (`17-toque-abre-app.png`). O centro mostrou a mesma linha; o toque tirou
+a bolinha e não abriu rota nova (`19-centro.png` e `20-toque-centro.png`). Com **Prazos**
+desligado, a notificação de sistema sumiu e a etapa "Bebida", também com prazo de hoje,
+não publicou no sistema; o centro manteve a linha de "Buffet"
+(`22-prazos-off.png` e `24-centro-prazos-off.png`). Com **Prazos** ligado de novo e a
+permissão revogada, reabrir o app gravou no centro "A etapa Bebida de Lembrete vence em
+23/12/2026." e o sistema não mostrou notificação do OnCheck
+(`34-centro-sem-permissao.png`). **Definir limites** gravou teto R$ 10,00. A nota "TetoUm"
+de R$ 15,00 avisou "O teto do evento foi ultrapassado em R$ 5,00." e o centro recebeu
+"Teto ultrapassado" uma vez (`48-centro-teto-um.png`). A nota "TetoDois" de R$ 8,00 avisou
+o estouro de R$ 13,00 na revisão e o centro continuou com uma linha só
+(`52-centro-teto-unico.png`); o toque nessa linha tirou a bolinha e não abriu rota nova
+(`53-toque-teto-centro.png`). **Prazos**, **3 dias** e a permissão voltaram ao estado
+inicial. Não foi repetido no APK de release.
 
 ## 6. Privacidade e dados
 
