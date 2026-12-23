@@ -404,6 +404,22 @@ class NotificationsViewModelTest {
             dueAt: Long,
             cycleId: String,
         ) = Unit
+
+        override suspend fun notifyEventStageReminder(
+            seriesId: String,
+            stageId: String,
+            stageName: String,
+            seriesName: String,
+            dueAt: Long,
+            leadDays: Int,
+        ): Boolean = true
+
+        override suspend fun notifyEventCeiling(
+            seriesId: String,
+            limitId: String,
+            title: String,
+            body: String,
+        ): Boolean = true
     }
 
     private class FakeSyncRepository : SyncRepository {

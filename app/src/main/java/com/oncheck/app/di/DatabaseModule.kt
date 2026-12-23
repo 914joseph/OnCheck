@@ -33,6 +33,7 @@ import com.oncheck.app.data.local.SharedExpenseRecorderDao
 import com.oncheck.app.data.notification.AndroidNotificationPermission
 import com.oncheck.app.data.notification.AndroidSystemNotifier
 import com.oncheck.app.data.notification.WorkManagerDeadlineReminderScheduler
+import com.oncheck.app.data.notification.WorkManagerEventStageReminderScheduler
 import com.oncheck.app.data.repository.AccountRepositoryImpl
 import com.oncheck.app.data.repository.AuthRepositoryImpl
 import com.oncheck.app.data.repository.EventRepositoryImpl
@@ -55,6 +56,7 @@ import com.oncheck.app.domain.repository.AvatarEncoder
 import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.DeadlineReminderScheduler
 import com.oncheck.app.domain.repository.EventRepository
+import com.oncheck.app.domain.repository.EventStageReminderScheduler
 import com.oncheck.app.domain.repository.ExpenseImageShareStore
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.ExpenseShareRepository
@@ -136,6 +138,12 @@ abstract class RepositoryModule {
     abstract fun bindDeadlineReminderScheduler(
         implementation: WorkManagerDeadlineReminderScheduler,
     ): DeadlineReminderScheduler
+
+    @Binds
+    @Singleton
+    abstract fun bindEventStageReminderScheduler(
+        implementation: WorkManagerEventStageReminderScheduler,
+    ): EventStageReminderScheduler
 
     @Binds
     @Singleton

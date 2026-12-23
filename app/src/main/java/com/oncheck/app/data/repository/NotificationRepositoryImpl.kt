@@ -270,6 +270,46 @@ class NotificationRepositoryImpl
             )
         }
 
+        override suspend fun notifyEventStageReminder(
+            seriesId: String,
+            stageId: String,
+            stageName: String,
+            seriesName: String,
+            dueAt: Long,
+            leadDays: Int,
+        ): Boolean {
+            require(seriesId.isNotBlank()) { "Evento não encontrado." }
+            require(stageId.isNotBlank()) { "Etapa não encontrada." }
+            require(stageName.isNotBlank()) { "Informe o nome da etapa." }
+            require(seriesName.isNotBlank()) { "Informe o nome do evento." }
+            require(dueAt > 0L) { "Informe um prazo válido." }
+            val lead = leadDays.coerceAtLeast(1)
+            return insertEvent(
+                seriesId = seriesId,
+                title = EVENT_STAGE_REMINDER_TITLE,
+                body = "A etapa ${stageName.trim()} de ${seriesName.trim()} vence em ${formatDue(dueAt)}.",
+                eventKey = "event-stage-reminder:$stageId:$dueAt:$lead",
+            )
+        }
+
+        override suspend fun notifyEventCeiling(
+            seriesId: String,
+            limitId: String,
+            title: String,
+            body: String,
+        ): Boolean {
+            require(seriesId.isNotBlank()) { "Evento não encontrado." }
+            require(limitId.isNotBlank()) { "Limite não encontrado." }
+            require(title.isNotBlank()) { "Informe o título da notificação." }
+            require(body.isNotBlank()) { "Informe o texto da notificação." }
+            return insertEvent(
+                seriesId = seriesId,
+                title = title.trim(),
+                body = body.trim(),
+                eventKey = "event-ceiling:$limitId",
+            )
+        }
+
         private fun requireShareNotice(
             audienceUserId: String,
             sharedExpenseId: String,
@@ -283,6 +323,26 @@ class NotificationRepositoryImpl
             require(shareCents >= 0) { "O valor não pode ser negativo." }
             require(dueAt > 0L) { "Informe um prazo válido." }
         }
+
+        private suspend fun insertEvent(
+            seriesId: String,
+            title: String,
+            body: String,
+            eventKey: String,
+        ): Boolean =
+            notificationDao.insert(
+                NotificationEntity(
+                    id = UUID.randomUUID().toString(),
+                    type = NotificationType.DEADLINE,
+                    title = title,
+                    body = body,
+                    readAt = null,
+                    createdAt = System.currentTimeMillis(),
+                    referenceType = NotificationReferenceType.EVENT,
+                    referenceId = seriesId,
+                    eventKey = eventKey,
+                ),
+            ) != -1L
 
         private suspend fun insertShared(
             audienceUserId: String,
@@ -338,6 +398,7 @@ class NotificationRepositoryImpl
             const val SHARE_PAID_TITLE = "Pagamento na família"
             const val SHARE_REMINDER_TITLE = "Lembrete de prazo"
             const val SHARE_OVERDUE_TITLE = "Prazo encerrado"
+            const val EVENT_STAGE_REMINDER_TITLE = "Lembrete de prazo"
             val DUE_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
         }
     }

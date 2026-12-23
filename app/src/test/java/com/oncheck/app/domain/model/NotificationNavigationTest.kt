@@ -53,6 +53,14 @@ class NotificationNavigationTest {
         assertEquals(NotificationTarget.Sync, NotificationNavigation.target(notification))
     }
 
+    @Test
+    fun `event notification has no route`() {
+        val notification =
+            notification(NotificationReference(NotificationReferenceType.EVENT, "series-1"))
+
+        assertNull(NotificationNavigation.target(notification))
+    }
+
     private fun notification(reference: NotificationReference) =
         AppNotification(
             id = "notification",
