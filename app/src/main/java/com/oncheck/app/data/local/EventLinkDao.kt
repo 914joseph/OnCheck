@@ -50,6 +50,15 @@ interface EventLinkDao {
     @Update
     suspend fun update(link: EventLinkEntity)
 
+    @Query(
+        "UPDATE event_links SET stageId = NULL, updatedAt = :at, syncStatus = 'LOCAL' " +
+            "WHERE stageId = :stageId",
+    )
+    suspend fun clearStageId(
+        stageId: String,
+        at: Long,
+    )
+
     @Query("DELETE FROM event_links WHERE expenseId = :expenseId")
     suspend fun deleteByExpenseId(expenseId: String)
 

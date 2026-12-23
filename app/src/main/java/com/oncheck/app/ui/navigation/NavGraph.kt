@@ -50,6 +50,7 @@ import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
 import com.oncheck.app.ui.screens.eventos.EventCreateScreen
 import com.oncheck.app.ui.screens.eventos.EventDetailScreen
 import com.oncheck.app.ui.screens.eventos.EventListScreen
+import com.oncheck.app.ui.screens.eventos.EventStageFormScreen
 import com.oncheck.app.ui.screens.family.FamilyFormScreen
 import com.oncheck.app.ui.screens.family.FamilyInvitePromptHost
 import com.oncheck.app.ui.screens.family.FamilyInviteViewModel
@@ -230,7 +231,25 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
             )
         }
         composable<EventDetailRoute> {
-            EventDetailScreen(onBack = { navController.popBackStack() })
+            EventDetailScreen(
+                onBack = { navController.popBackStack() },
+                onAddStage = { seriesId -> navController.navigate(EventStageCreateRoute(seriesId)) },
+                onEditStage = { seriesId, stageId ->
+                    navController.navigate(EventStageEditRoute(seriesId, stageId))
+                },
+            )
+        }
+        composable<EventStageCreateRoute> {
+            EventStageFormScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() },
+            )
+        }
+        composable<EventStageEditRoute> {
+            EventStageFormScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() },
+            )
         }
         composable<HistoryRoute> {
             HistoryScreen(

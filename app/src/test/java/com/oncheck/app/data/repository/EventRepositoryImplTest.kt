@@ -9,6 +9,7 @@ import com.oncheck.app.domain.model.EventContribution
 import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.EventLimitKind
 import com.oncheck.app.domain.model.EventRecurrence
+import com.oncheck.app.domain.model.EventRules
 import com.oncheck.app.domain.model.EventScope
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.EventStageStatus
@@ -142,12 +143,41 @@ class EventRepositoryImplTest {
             events.deleteContribution(contribution.id, now = 13L)
             events.deleteLimit(meta.id, now = 13L)
             events.deleteStage(stage.id, now = 13L)
+            assertTrue(events.observeStages(editionId).first().isEmpty())
+            assertEquals(
+                null,
+                events
+                    .observeLinks(editionId)
+                    .first()
+                    .single()
+                    .stageId,
+            )
+            assertNotNull(database.expenseDao().findById("despesa-1"))
             events.unlinkExpense("despesa-1")
             assertTrue(events.observeContributions(editionId).first().isEmpty())
             assertEquals(2, events.observeLimits(editionId).first().size)
-            assertTrue(events.observeStages(editionId).first().isEmpty())
             assertTrue(events.observeLinks(editionId).first().isEmpty())
             assertNotNull(database.expenseDao().findById("despesa-1"))
+        }
+
+    @Test
+    fun `a closed edition refuses a new stage`() =
+        runBlocking {
+            val editionId = createEdition()
+            events.closeEdition(editionId, now = 2L)
+            assertMessage("Este evento não aceita nota nova.") {
+                runBlocking {
+                    events.saveStage(
+                        EventStage(
+                            editionId = editionId,
+                            name = "Buffet",
+                            plannedAmountCents = 5000,
+                            dueAt = 3L,
+                        ),
+                        now = 3L,
+                    )
+                }
+            }
         }
 
     @Test
@@ -242,6 +272,14 @@ class EventRepositoryImplTest {
             assertEquals(250L, closed.frozenRaisedCents)
             assertEquals(700L, closed.frozenSpentCents)
             assertEquals(400L, events.getTotals(editionId).plannedCents)
+            assertEquals(
+                1100L,
+                EventRules.editionSum(
+                    events.observeStages(editionId).first(),
+                    events.observeLinks(editionId).first(),
+                    events.getLinkedExpenses(editionId),
+                ),
+            )
 
             insertExpense("despesa-2", 100)
             assertMessage("Este evento não aceita nota nova.") {

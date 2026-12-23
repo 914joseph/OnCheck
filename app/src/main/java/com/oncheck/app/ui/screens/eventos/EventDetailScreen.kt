@@ -1,5 +1,6 @@
 package com.oncheck.app.ui.screens.eventos
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,6 +45,8 @@ import com.oncheck.app.ui.common.formatDate
 @Composable
 fun EventDetailScreen(
     onBack: () -> Unit,
+    onAddStage: (String) -> Unit,
+    onEditStage: (String, String) -> Unit,
     viewModel: EventDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -49,6 +54,7 @@ fun EventDetailScreen(
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
     var confirmClose by rememberSaveable { mutableStateOf(false) }
     var confirmCancel by rememberSaveable { mutableStateOf(false) }
+    var stageToDelete by rememberSaveable { mutableStateOf<String?>(null) }
     val content = (uiState as? UiState.Success)?.data
 
     if (confirmClose && content != null) {
@@ -92,6 +98,30 @@ fun EventDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmCancel = false }, enabled = !isSubmitting) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+    val deletingId = stageToDelete
+    if (deletingId != null && content != null) {
+        AlertDialog(
+            onDismissRequest = { if (!isSubmitting) stageToDelete = null },
+            title = { Text(stringResource(R.string.event_stage_delete_title)) },
+            text = { Text(stringResource(R.string.event_stage_delete_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        stageToDelete = null
+                        viewModel.deleteStage(deletingId)
+                    },
+                    enabled = !isSubmitting,
+                ) {
+                    Text(stringResource(R.string.event_stage_remove))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { stageToDelete = null }, enabled = !isSubmitting) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
@@ -165,11 +195,44 @@ fun EventDetailScreen(
                             MoneyFormatter.format(state.data.spentCents),
                         ),
                     )
+                    Text(
+                        stringResource(
+                            R.string.event_sum,
+                            MoneyFormatter.format(state.data.sumCents),
+                        ),
+                    )
+                    Text(differenceLabel(state.data.differenceCents))
                     if (state.data.refusesNewExpense) {
                         Text(stringResource(R.string.event_refuses_expense))
                     }
                     actionError?.let { message ->
                         Text(message, color = MaterialTheme.colorScheme.error)
+                    }
+                    Text(
+                        stringResource(R.string.event_stages_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    if (state.data.stages.isEmpty()) {
+                        Text(stringResource(R.string.event_stage_empty))
+                    } else {
+                        state.data.stages.forEach { row ->
+                            EventStageCard(
+                                row = row,
+                                canEdit = state.data.canEditStages,
+                                enabled = !isSubmitting,
+                                onEdit = { onEditStage(state.data.seriesId, row.stage.id) },
+                                onDelete = { stageToDelete = row.stage.id },
+                            )
+                        }
+                    }
+                    if (state.data.canEditStages) {
+                        Button(
+                            onClick = { onAddStage(state.data.seriesId) },
+                            enabled = !isSubmitting,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.event_stage_add))
+                        }
                     }
                     if (state.data.canCloseOrCancel) {
                         OutlinedButton(
@@ -191,6 +254,58 @@ fun EventDetailScreen(
         }
     }
 }
+
+@Composable
+private fun EventStageCard(
+    row: EventStageRow,
+    canEdit: Boolean,
+    enabled: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Card(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(enabled = canEdit && enabled, onClick = onEdit),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(row.stage.name, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(row.stage.status.labelRes()))
+            Text(
+                stringResource(
+                    R.string.event_stage_planned,
+                    MoneyFormatter.format(row.stage.plannedAmountCents),
+                ),
+            )
+            Text(stringResource(R.string.event_stage_due, formatDate(row.stage.dueAt)))
+            row.noteCents?.let { noteCents ->
+                Text(stringResource(R.string.event_stage_note, MoneyFormatter.format(noteCents)))
+            }
+            row.differenceCents?.let { difference ->
+                Text(differenceLabel(difference))
+            }
+            if (canEdit) {
+                TextButton(onClick = onDelete, enabled = enabled) {
+                    Text(stringResource(R.string.event_stage_remove))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun differenceLabel(differenceCents: Long): String =
+    when {
+        differenceCents > 0L ->
+            stringResource(R.string.event_difference_more, MoneyFormatter.format(differenceCents))
+        differenceCents < 0L ->
+            stringResource(R.string.event_difference_less, MoneyFormatter.format(-differenceCents))
+        else -> stringResource(R.string.event_difference, MoneyFormatter.format(0L))
+    }
 
 private fun EventRecurrence.labelRes(): Int =
     when (this) {

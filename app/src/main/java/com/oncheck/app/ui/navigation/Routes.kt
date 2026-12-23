@@ -65,6 +65,17 @@ data class EventDetailRoute(
 )
 
 @Serializable
+data class EventStageCreateRoute(
+    val seriesId: String,
+)
+
+@Serializable
+data class EventStageEditRoute(
+    val seriesId: String,
+    val stageId: String,
+)
+
+@Serializable
 object TrashRoute
 
 @Serializable
