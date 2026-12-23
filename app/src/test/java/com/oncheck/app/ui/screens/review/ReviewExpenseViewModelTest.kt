@@ -12,11 +12,13 @@ import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseItem
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.model.GeoPoint
+import com.oncheck.app.domain.model.MonthlyCategoryLimit
 import com.oncheck.app.domain.model.TrashedExpense
 import com.oncheck.app.domain.repository.AddressSearch
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.LocationProvider
 import com.oncheck.app.testing.FakeEventRepository
+import com.oncheck.app.testing.FakeMonthlyLimitRepository
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -145,6 +147,48 @@ class ReviewExpenseViewModelTest {
 
             assertEquals(1, expenses.saved.size)
             assertEquals(editionId, events.observeLinkByExpenseId(expenses.saved.single().id).first()?.editionId)
+            assertTrue((viewModel.uiState.value as UiState.Success).data)
+        }
+
+    @Test
+    fun `without a monthly limit the review shows no monthly warning`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            fillForm(viewModel)
+            runCurrent()
+
+            assertTrue(viewModel.monthlyLimitWarnings.value.isEmpty())
+        }
+
+    @Test
+    fun `the review warns how much the note would pass the monthly limit and still saves`() =
+        runTest(dispatcher) {
+            val expenses = FakeExpenseRepository()
+            val limits =
+                FakeMonthlyLimitRepository(
+                    initial = listOf(MonthlyCategoryLimit(categoryId = "ALIMENTACAO", amountCents = 1_000)),
+                )
+            val viewModel = viewModel(expenses, limits = limits)
+            viewModel.updateForm(
+                viewModel.formState.value.copy(
+                    merchantName = "Padaria",
+                    amount = "12,50",
+                    category = ExpenseCategory.ALIMENTACAO,
+                ),
+            )
+            runCurrent()
+
+            assertEquals(
+                250L,
+                viewModel.monthlyLimitWarnings.value
+                    .single()
+                    .overageCents,
+            )
+
+            viewModel.saveExpense()
+            runCurrent()
+
+            assertEquals(1, expenses.saved.size)
             assertTrue((viewModel.uiState.value as UiState.Success).data)
         }
 
@@ -332,11 +376,13 @@ class ReviewExpenseViewModelTest {
     private fun viewModel(
         expenses: FakeExpenseRepository = FakeExpenseRepository(),
         events: FakeEventRepository = FakeEventRepository(),
+        limits: FakeMonthlyLimitRepository = FakeMonthlyLimitRepository(),
     ): ReviewExpenseViewModel {
         val context = ApplicationProvider.getApplicationContext<Context>()
         return ReviewExpenseViewModel(
             repository = expenses,
             events = events,
+            monthlyLimits = limits,
             photoStore = ReceiptPhotoStore(context),
             locationProvider = IdleLocationProvider,
             addressSearch = IdleAddressSearch,

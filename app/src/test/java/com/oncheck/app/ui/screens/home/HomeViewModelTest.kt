@@ -3,17 +3,21 @@ package com.oncheck.app.ui.screens.home
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseFilter
+import com.oncheck.app.domain.model.MonthlyCategoryLimit
 import com.oncheck.app.domain.model.SyncSnapshot
 import com.oncheck.app.domain.model.TrashedExpense
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.SyncRepository
+import com.oncheck.app.testing.FakeMonthlyLimitRepository
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -43,7 +47,7 @@ class HomeViewModelTest {
     fun `toggle selection enters the mode and ends it when the last id is removed`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a"), expense("b")))
-            val viewModel = HomeViewModel(repository, IdleSyncRepository)
+            val viewModel = homeViewModel(repository)
             runCurrent()
 
             assertTrue(viewModel.selectedExpenseIds.value.isEmpty())
@@ -69,7 +73,7 @@ class HomeViewModelTest {
     fun `select all marks every visible expense`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a"), expense("b")))
-            val viewModel = HomeViewModel(repository, IdleSyncRepository)
+            val viewModel = homeViewModel(repository)
             runCurrent()
 
             viewModel.toggleSelection("a")
@@ -82,7 +86,7 @@ class HomeViewModelTest {
     fun `selection is cleared on filter change and drops ids missing from the list`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a")))
-            val viewModel = HomeViewModel(repository, IdleSyncRepository)
+            val viewModel = homeViewModel(repository)
             runCurrent()
 
             viewModel.toggleSelection("a")
@@ -100,7 +104,7 @@ class HomeViewModelTest {
     fun `deleteSelectedExpenses deletes only visible ids and clears the mode on success`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a"), expense("b")))
-            val viewModel = HomeViewModel(repository, IdleSyncRepository)
+            val viewModel = homeViewModel(repository)
             runCurrent()
 
             viewModel.toggleSelection("a")
@@ -122,7 +126,7 @@ class HomeViewModelTest {
     fun `deleteSelectedExpenses with no visible id is a no-op that clears the selection`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a")))
-            val viewModel = HomeViewModel(repository, IdleSyncRepository)
+            val viewModel = homeViewModel(repository)
             runCurrent()
 
             viewModel.toggleSelection("missing")
@@ -142,7 +146,7 @@ class HomeViewModelTest {
                     initialExpenses = listOf(expense("a")),
                     deleteError = IllegalStateException("Banco indisponível"),
                 )
-            val viewModel = HomeViewModel(repository, IdleSyncRepository)
+            val viewModel = homeViewModel(repository)
             runCurrent()
 
             viewModel.toggleSelection("a")
@@ -158,7 +162,7 @@ class HomeViewModelTest {
     fun `undo restores the whole deleted batch`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a"), expense("b")))
-            val viewModel = HomeViewModel(repository, IdleSyncRepository)
+            val viewModel = homeViewModel(repository)
             runCurrent()
 
             viewModel.toggleSelection("a")
@@ -183,7 +187,7 @@ class HomeViewModelTest {
                     initialExpenses = listOf(expense("a")),
                     restoreError = IllegalStateException("Não foi possível restaurar as despesas."),
                 )
-            val viewModel = HomeViewModel(repository, IdleSyncRepository)
+            val viewModel = homeViewModel(repository)
             runCurrent()
 
             viewModel.restoreDeletedExpenses(listOf("a"))
@@ -199,7 +203,7 @@ class HomeViewModelTest {
     fun `pull to refresh asks for a manual sync only when signed in`() =
         runTest(dispatcher) {
             val sync = RecordingSyncRepository()
-            val viewModel = HomeViewModel(FakeExpenseRepository(), sync)
+            val viewModel = homeViewModel(FakeExpenseRepository(), sync)
             runCurrent()
 
             viewModel.refresh()
@@ -211,6 +215,131 @@ class HomeViewModelTest {
             runCurrent()
             assertEquals(1, sync.calls)
         }
+
+    @Test
+    fun `without a monthly limit the home shows no warning`() =
+        runTest(dispatcher) {
+            val expenses =
+                FakeExpenseRepository(
+                    initialExpenses = listOf(expense("a").copy(amountCents = 15_000)),
+                )
+            val viewModel = homeViewModel(expenses)
+            collectHome(viewModel)
+            runCurrent()
+
+            val content = (viewModel.uiState.value as UiState.Success).data
+            assertTrue(content.monthlyLimits.isEmpty())
+            assertTrue(content.monthlyLimitWarnings.isEmpty())
+        }
+
+    @Test
+    fun `saving a monthly limit shows the spent amount and warns without blocking`() =
+        runTest(dispatcher) {
+            val expenses =
+                FakeExpenseRepository(
+                    initialExpenses = listOf(expense("a").copy(amountCents = 15_000)),
+                )
+            val limits = FakeMonthlyLimitRepository()
+            val viewModel = homeViewModel(expenses, limits = limits)
+            collectHome(viewModel)
+            runCurrent()
+
+            viewModel.saveMonthlyLimit("ALIMENTACAO", "100,00", existingId = null)
+            runCurrent()
+
+            val content = (viewModel.uiState.value as UiState.Success).data
+            assertEquals(10_000L, content.monthlyLimits.single().amountCents)
+            assertEquals(15_000L, content.monthlyLimits.single().spentCents)
+            assertEquals(5_000L, content.monthlyLimitWarnings.single().overageCents)
+            assertEquals(UiState.Success(Unit), viewModel.monthlyLimitMutationState.value)
+        }
+
+    @Test
+    fun `the same expense counts once in the monthly limit`() =
+        runTest(dispatcher) {
+            val note = expense("nota").copy(amountCents = 5_000)
+            val expenses = FakeExpenseRepository(initialExpenses = listOf(note, note))
+            val limits =
+                FakeMonthlyLimitRepository(
+                    initial = listOf(MonthlyCategoryLimit(categoryId = "ALIMENTACAO", amountCents = 4_000)),
+                )
+            val viewModel = homeViewModel(expenses, limits = limits)
+            collectHome(viewModel)
+            runCurrent()
+
+            val content = (viewModel.uiState.value as UiState.Success).data
+            assertEquals(5_000L, content.monthlyLimits.single().spentCents)
+            assertEquals(1_000L, content.monthlyLimitWarnings.single().overageCents)
+        }
+
+    @Test
+    fun `blank amount removes the monthly limit and keeps the category`() =
+        runTest(dispatcher) {
+            val limits =
+                FakeMonthlyLimitRepository(
+                    initial =
+                        listOf(
+                            MonthlyCategoryLimit(
+                                id = "limite",
+                                categoryId = "ALIMENTACAO",
+                                amountCents = 3_000,
+                            ),
+                        ),
+                )
+            val viewModel = homeViewModel(FakeExpenseRepository(), limits = limits)
+            collectHome(viewModel)
+            runCurrent()
+
+            viewModel.saveMonthlyLimit("ALIMENTACAO", "", existingId = "limite")
+            runCurrent()
+
+            val content = (viewModel.uiState.value as UiState.Success).data
+            assertTrue(content.monthlyLimits.isEmpty())
+            assertEquals(
+                ExpenseCategory.ALIMENTACAO.id,
+                viewModel.categories.value
+                    .first { it.id == "ALIMENTACAO" }
+                    .id,
+            )
+        }
+
+    @Test
+    fun `invalid monthly limit amount explains the problem`() =
+        runTest(dispatcher) {
+            val viewModel = homeViewModel(FakeExpenseRepository())
+            runCurrent()
+
+            viewModel.saveMonthlyLimit("ALIMENTACAO", "abc", existingId = null)
+            runCurrent()
+
+            val state = viewModel.monthlyLimitMutationState.value as UiState.Error
+            assertEquals("Informe o valor do limite.", state.message)
+        }
+
+    @Test
+    fun `a double tap saves one monthly limit`() =
+        runTest(dispatcher) {
+            val limits = FakeMonthlyLimitRepository()
+            val viewModel = homeViewModel(FakeExpenseRepository(), limits = limits)
+            runCurrent()
+
+            viewModel.saveMonthlyLimit("ALIMENTACAO", "30,00", existingId = null)
+            viewModel.saveMonthlyLimit("ALIMENTACAO", "30,00", existingId = null)
+            runCurrent()
+
+            assertEquals(1, limits.saveCalls)
+        }
+
+    private fun TestScope.collectHome(viewModel: HomeViewModel) {
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        backgroundScope.launch { viewModel.categories.collect {} }
+    }
+
+    private fun homeViewModel(
+        repository: FakeExpenseRepository,
+        sync: SyncRepository = IdleSyncRepository,
+        limits: FakeMonthlyLimitRepository = FakeMonthlyLimitRepository(),
+    ) = HomeViewModel(repository, sync, limits)
 
     private fun expense(id: String) =
         Expense(

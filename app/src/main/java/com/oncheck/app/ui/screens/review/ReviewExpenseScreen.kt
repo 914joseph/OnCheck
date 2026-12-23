@@ -72,6 +72,7 @@ fun ReviewExpenseScreen(
     val locationState by viewModel.locationState.collectAsStateWithLifecycle()
     val eventLink by viewModel.eventLink.collectAsStateWithLifecycle()
     val ceilingWarnings by viewModel.ceilingWarnings.collectAsStateWithLifecycle()
+    val monthlyLimitWarnings by viewModel.monthlyLimitWarnings.collectAsStateWithLifecycle()
     var imageExpanded by rememberSaveable { mutableStateOf(false) }
     var textExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -186,6 +187,19 @@ fun ReviewExpenseScreen(
                         stringResource(R.string.event_category_ceiling_exceeded, label, amount)
                     }
                 Text(message, color = MaterialTheme.colorScheme.error)
+            }
+            monthlyLimitWarnings.forEach { warning ->
+                val label =
+                    categories.firstOrNull { it.id == warning.categoryId }?.label
+                        ?: warning.categoryId
+                Text(
+                    stringResource(
+                        R.string.home_monthly_limit_exceeded,
+                        label,
+                        MoneyFormatter.format(warning.overageCents),
+                    ),
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
             when (val state = uiState) {
                 is UiState.Error -> Text(state.message, color = MaterialTheme.colorScheme.error)

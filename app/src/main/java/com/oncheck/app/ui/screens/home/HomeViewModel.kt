@@ -4,11 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.CategoryTotal
 import com.oncheck.app.domain.model.DashboardCalculator
+import com.oncheck.app.domain.model.EventRules
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.model.MonthSummary
+import com.oncheck.app.domain.model.MonthlyCategoryLimit
+import com.oncheck.app.domain.model.MonthlyLimitRules
+import com.oncheck.app.domain.model.MonthlyLimitWarning
 import com.oncheck.app.domain.model.SyncSnapshot
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.domain.repository.MonthlyLimitRepository
 import com.oncheck.app.domain.repository.SyncRepository
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,9 +32,19 @@ import kotlinx.coroutines.launch
 import java.time.YearMonth
 import javax.inject.Inject
 
+data class MonthlyLimitRow(
+    val id: String,
+    val category: ExpenseCategory,
+    val amountCents: Long,
+    val spentCents: Long,
+    val overageCents: Long,
+)
+
 data class HomeContent(
     val summary: MonthSummary,
     val categoryTotals: List<CategoryTotal>,
+    val monthlyLimits: List<MonthlyLimitRow>,
+    val monthlyLimitWarnings: List<MonthlyLimitWarning>,
     val canGoNextMonth: Boolean,
     val hasMonthExpenses: Boolean,
     val expenses: List<Expense>,
@@ -40,6 +56,7 @@ class HomeViewModel
     constructor(
         private val repository: ExpenseRepository,
         private val syncRepository: SyncRepository,
+        private val monthlyLimits: MonthlyLimitRepository,
     ) : ViewModel() {
         private val selectedCategoryId = MutableStateFlow<String?>(null)
         val selectedCategoryIdState = selectedCategoryId.asStateFlow()
@@ -48,6 +65,9 @@ class HomeViewModel
 
         private val _categoryMutationState = MutableStateFlow<UiState<Unit>?>(null)
         val categoryMutationState = _categoryMutationState.asStateFlow()
+
+        private val _monthlyLimitMutationState = MutableStateFlow<UiState<Unit>?>(null)
+        val monthlyLimitMutationState = _monthlyLimitMutationState.asStateFlow()
 
         private val _undoDeleteState = MutableStateFlow<UiState<Unit>?>(null)
         val undoDeleteState = _undoDeleteState.asStateFlow()
@@ -78,11 +98,42 @@ class HomeViewModel
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
         val uiState =
-            combine(repository.observeExpenses(), selectedCategoryId, selectedMonth) { expenses, categoryId, month ->
+            combine(
+                repository.observeExpenses(),
+                selectedCategoryId,
+                selectedMonth,
+                monthlyLimits.observeLimits(),
+                categories,
+            ) { expenses, categoryId, month, limits, availableCategories ->
                 val monthExpenses = DashboardCalculator.expensesInMonth(expenses, month)
+                val categoriesById = availableCategories.associateBy(ExpenseCategory::id)
+                val rows =
+                    limits.map { limit ->
+                        val spent =
+                            MonthlyLimitRules.spentCents(
+                                expenses = expenses,
+                                month = month,
+                                categoryId = limit.categoryId,
+                            )
+                        MonthlyLimitRow(
+                            id = limit.id,
+                            category =
+                                categoriesById[limit.categoryId]
+                                    ?: ExpenseCategory(
+                                        id = limit.categoryId,
+                                        label = limit.categoryId,
+                                        isDefault = false,
+                                    ),
+                            amountCents = limit.amountCents,
+                            spentCents = spent,
+                            overageCents = EventRules.ceilingOverage(spent, limit.amountCents),
+                        )
+                    }
                 HomeContent(
                     summary = DashboardCalculator.summarize(expenses, month),
                     categoryTotals = DashboardCalculator.categoryTotals(expenses, month),
+                    monthlyLimits = rows,
+                    monthlyLimitWarnings = MonthlyLimitRules.warnings(limits, expenses, month),
                     canGoNextMonth = month < YearMonth.now(),
                     hasMonthExpenses = monthExpenses.isNotEmpty(),
                     expenses = monthExpenses.filter { categoryId == null || it.category.id == categoryId },
@@ -231,6 +282,50 @@ class HomeViewModel
             _categoryMutationState.value = null
         }
 
+        fun saveMonthlyLimit(
+            categoryId: String,
+            amount: String,
+            existingId: String?,
+        ) {
+            if (_monthlyLimitMutationState.value == UiState.Loading) return
+            _monthlyLimitMutationState.value = UiState.Loading
+            viewModelScope.launch {
+                try {
+                    persistMonthlyLimit(categoryId, amount, existingId)
+                    _monthlyLimitMutationState.value = UiState.Success(Unit)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    _monthlyLimitMutationState.value =
+                        UiState.Error(
+                            exception.message ?: "Não foi possível salvar o limite mensal.",
+                        )
+                }
+            }
+        }
+
+        fun deleteMonthlyLimit(id: String) {
+            if (_monthlyLimitMutationState.value == UiState.Loading) return
+            _monthlyLimitMutationState.value = UiState.Loading
+            viewModelScope.launch {
+                try {
+                    monthlyLimits.delete(id)
+                    _monthlyLimitMutationState.value = UiState.Success(Unit)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    _monthlyLimitMutationState.value =
+                        UiState.Error(
+                            exception.message ?: "Não foi possível remover o limite mensal.",
+                        )
+                }
+            }
+        }
+
+        fun consumeMonthlyLimitMutationState() {
+            _monthlyLimitMutationState.value = null
+        }
+
         fun undoDelete(id: String) {
             if (_undoDeleteState.value == UiState.Loading) return
             viewModelScope.launch {
@@ -251,6 +346,35 @@ class HomeViewModel
 
         fun consumeUndoDeleteState() {
             _undoDeleteState.value = null
+        }
+
+        private suspend fun persistMonthlyLimit(
+            categoryId: String,
+            amount: String,
+            existingId: String?,
+        ) {
+            if (amount.isBlank()) {
+                if (existingId != null) {
+                    monthlyLimits.delete(existingId)
+                    return
+                }
+                throw IllegalArgumentException("Informe o valor do limite.")
+            }
+            val amountCents =
+                MoneyFormatter.parseToCents(amount)
+                    ?: throw IllegalArgumentException("Informe o valor do limite.")
+            EventRules.requireNonNegative(amountCents)
+            if (existingId == null) {
+                monthlyLimits.save(categoryId, amountCents)
+            } else {
+                monthlyLimits.update(
+                    MonthlyCategoryLimit(
+                        id = existingId,
+                        categoryId = categoryId,
+                        amountCents = amountCents,
+                    ),
+                )
+            }
         }
 
         private fun runCategoryMutation(action: suspend () -> Unit) {
