@@ -537,7 +537,7 @@ atual não é falha. O contrato está na seção 2.6 do roadmap.
 | ID | Passos | Resultado esperado | Estado |
 |---|---|---|---|
 | AV-103 | Na aba Despesas, toque em **Eventos**. Sem conta, crie um evento com nome e datas. Feche o app e abra de novo. | O evento aparece na lista. O detalhe mostra previsto, arrecadado e gasto zerados. O evento continua lá depois de reabrir. | ⏳ |
-| AV-104 | Adicione uma etapa com valor previsto e prazo. Ligue uma despesa a outra etapa. | A soma usa o previsto onde não há nota e o valor da nota onde há. A diferença entre previsto e nota aparece. | ⏳ |
+| AV-104 | No detalhe do evento, toque em **Adicionar etapa**. Informe nome, valor previsto com vírgula e prazo. Edite a etapa e mude a situação. Ligue uma despesa a outra etapa, quando essa ação existir. | A etapa aparece com o previsto em reais. A soma usa o previsto onde não há nota e o valor da nota onde há. A diferença entre previsto e nota aparece, para mais ou para menos. | ⏳ |
 | AV-105 | Na revisão de um recibo, inclua a nota inteira no evento e numa etapa. No detalhe da despesa, desligue o evento. Apague o evento. | A despesa continua uma vez no total do mês, pela data dela. Desligar ou apagar o evento não apaga a despesa. | ⏳ |
 | AV-106 | Defina um teto abaixo do valor da nota e uma meta. Registre um aporte com foto ou valor. | O app avisa quanto passou do teto e salva a despesa. A meta sobe com o aporte. O aporte não entra no total do mês. | ⏳ |
 | AV-107 | Na Home, defina um limite mensal para uma categoria e lance uma despesa acima dele, também ligada a um evento. | O aviso aparece e a despesa é salva. Ela conta uma vez no limite do mês. | ⏳ |
@@ -553,6 +553,13 @@ Planejando e os três valores em R$ 0,00. Encerrar deixou Encerrado e o aviso de
 gravou. Fechar e abrir o app manteve os eventos. Depois de **Sair e manter os dados**, o
 visitante abriu **Eventos** sem pedir conta, criou "Visitante" e o detalhe mostrou os três
 zeros. Reabrir o app manteve a lista no modo visitante. Não foi repetido no APK de release.
+
+Neste branch, o detalhe de "Etapas" mostrou "Você ainda não tem uma etapa." e soma R$ 0,00.
+Nome vazio mostrou "Informe o nome da etapa.". "Buffet" com R$ 50,00 e prazo 22/12/2026
+apareceu como Planejada; previsto e soma ficaram R$ 50,00. Editar mudou a situação para Paga.
+Remover tirou a etapa e devolveu a soma a R$ 0,00. Encerrar escondeu **Adicionar etapa** e
+**Remover**. Ligar a nota continua em M9.8, então a troca da soma pelo valor da nota ficou nos
+testes. Não foi repetido no APK de release.
 
 ## 6. Privacidade e dados
 
