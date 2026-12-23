@@ -70,6 +70,38 @@ object EventRules {
 
     fun canSaveDespiteCeiling(): Boolean = true
 
+    fun ceilingWarnings(
+        limits: List<EventLimit>,
+        linkedExpenses: List<Expense>,
+        pendingExpense: Expense? = null,
+    ): List<EventCeilingWarning> {
+        val expenses =
+            if (pendingExpense == null) {
+                linkedExpenses
+            } else {
+                linkedExpenses.filterNot { it.id == pendingExpense.id } + pendingExpense
+            }
+        val warnings = mutableListOf<EventCeilingWarning>()
+        val eventCeiling = limits.firstOrNull { it.kind == EventLimitKind.TETO && it.categoryId == null }
+        if (eventCeiling != null) {
+            val overage = ceilingOverage(expenses.sumOf { it.amountCents }, eventCeiling.amountCents)
+            if (overage > 0L) warnings += EventCeilingWarning(categoryId = null, overageCents = overage)
+        }
+        limits
+            .filter { it.kind == EventLimitKind.TETO && it.categoryId != null }
+            .forEach { limit ->
+                val spent =
+                    expenses
+                        .filter { it.category.id == limit.categoryId }
+                        .sumOf { it.amountCents }
+                val overage = ceilingOverage(spent, limit.amountCents)
+                if (overage > 0L) {
+                    warnings += EventCeilingWarning(categoryId = limit.categoryId, overageCents = overage)
+                }
+            }
+        return warnings
+    }
+
     fun totals(
         edition: EventEdition,
         stages: List<EventStage>,

@@ -3,6 +3,8 @@ package com.oncheck.app.ui.screens.eventos
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.oncheck.app.domain.model.EventCeilingWarning
+import com.oncheck.app.domain.model.EventContribution
 import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.EventLimit
 import com.oncheck.app.domain.model.EventLimitKind
@@ -59,9 +61,12 @@ data class EventDetailContent(
     val ceilingCents: Long?,
     val goalCents: Long?,
     val categoryLimits: List<EventCategoryLimitRow>,
+    val ceilingWarnings: List<EventCeilingWarning>,
+    val contributions: List<EventContribution>,
     val canCloseOrCancel: Boolean,
     val canEditStages: Boolean,
     val canEditLimits: Boolean,
+    val canAddContribution: Boolean,
     val refusesNewExpense: Boolean,
 )
 
@@ -97,10 +102,11 @@ class EventDetailViewModel
                                 combine(
                                     repository.observeStages(edition.id),
                                     repository.observeLinks(edition.id),
+                                    repository.observeContributions(edition.id),
                                     repository.observeLimits(edition.id),
                                     expenses.observeCategories(),
-                                ) { stages, links, limits, categories ->
-                                    DetailSnapshot(stages, links, limits, categories)
+                                ) { stages, links, contributions, limits, categories ->
+                                    DetailSnapshot(stages, links, contributions, limits, categories)
                                 }.mapLatest { snapshot ->
                                     val current =
                                         repository.observeEdition(edition.id).first() ?: edition
@@ -170,9 +176,13 @@ class EventDetailViewModel
                                                                         ).label,
                                                         )
                                                     },
+                                            ceilingWarnings =
+                                                EventRules.ceilingWarnings(snapshot.limits, linked),
+                                            contributions = snapshot.contributions,
                                             canCloseOrCancel = canMutate,
                                             canEditStages = canMutate,
                                             canEditLimits = canMutate,
+                                            canAddContribution = canMutate,
                                             refusesNewExpense = !canMutate,
                                         ),
                                     )
@@ -225,6 +235,7 @@ class EventDetailViewModel
 private data class DetailSnapshot(
     val stages: List<EventStage>,
     val links: List<EventLink>,
+    val contributions: List<EventContribution>,
     val limits: List<EventLimit>,
     val categories: List<ExpenseCategory>,
 )

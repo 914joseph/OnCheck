@@ -3,6 +3,7 @@ package com.oncheck.app.ui.screens.review
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.oncheck.app.data.local.ReceiptPhotoStore
+import com.oncheck.app.domain.model.EventLimitKind
 import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.Expense
@@ -101,6 +102,50 @@ class ReviewExpenseViewModelTest {
                 viewModel.eventLink.value.stages
                     .map { it.name },
             )
+        }
+
+    @Test
+    fun `without a ceiling the review shows no warning`() =
+        runTest(dispatcher) {
+            val events = FakeEventRepository()
+            val series = events.createPersonalSeries("Viagem", EventRecurrence.UNICA, 1L, 2L)
+            val viewModel = viewModel(events = events)
+            fillForm(viewModel)
+            runCurrent()
+            viewModel.selectEvent(editionId(events, series.id))
+            runCurrent()
+
+            assertTrue(viewModel.ceilingWarnings.value.isEmpty())
+        }
+
+    @Test
+    fun `the review warns how much the note would pass the ceiling and still saves`() =
+        runTest(dispatcher) {
+            val expenses = FakeExpenseRepository()
+            val events = FakeEventRepository()
+            expenses.onSaved = events::seedExpense
+            val series = events.createPersonalSeries("Viagem", EventRecurrence.UNICA, 1L, 2L)
+            val editionId = editionId(events, series.id)
+            events.saveLimit(editionId, EventLimitKind.TETO, 1000)
+            val viewModel = viewModel(expenses, events)
+            fillForm(viewModel)
+            runCurrent()
+            viewModel.selectEvent(editionId)
+            runCurrent()
+
+            assertEquals(
+                250L,
+                viewModel.ceilingWarnings.value
+                    .single()
+                    .overageCents,
+            )
+
+            viewModel.saveExpense()
+            runCurrent()
+
+            assertEquals(1, expenses.saved.size)
+            assertEquals(editionId, events.observeLinkByExpenseId(expenses.saved.single().id).first()?.editionId)
+            assertTrue((viewModel.uiState.value as UiState.Success).data)
         }
 
     @Test

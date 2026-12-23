@@ -48,6 +48,7 @@ import com.oncheck.app.ui.screens.auth.SignInScreen
 import com.oncheck.app.ui.screens.auth.SignUpScreen
 import com.oncheck.app.ui.screens.detail.ExpenseDetailScreen
 import com.oncheck.app.ui.screens.eventos.EventCategoryLimitScreen
+import com.oncheck.app.ui.screens.eventos.EventContributionScreen
 import com.oncheck.app.ui.screens.eventos.EventCreateScreen
 import com.oncheck.app.ui.screens.eventos.EventDetailScreen
 import com.oncheck.app.ui.screens.eventos.EventLimitsScreen
@@ -243,6 +244,15 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onAddCategoryLimit = { seriesId ->
                     navController.navigate(EventCategoryLimitRoute(seriesId))
                 },
+                onAddContribution = { seriesId ->
+                    navController.navigate(EventContributionRoute(seriesId))
+                },
+            )
+        }
+        composable<EventContributionRoute> {
+            EventContributionScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = { navController.popBackStack() },
             )
         }
         composable<EventLimitsRoute> {

@@ -40,6 +40,9 @@ class FakeEventRepository : EventRepository {
     var saveLimitError: Exception? = null
     var saveLimitCalls: Int = 0
     var beforeSaveLimit: suspend () -> Unit = {}
+    var saveContributionError: Exception? = null
+    var saveContributionCalls: Int = 0
+    var beforeSaveContribution: suspend () -> Unit = {}
 
     fun seedExpense(expense: Expense) {
         expenses.value = expenses.value.filterNot { it.id == expense.id } + expense
@@ -367,6 +370,9 @@ class FakeEventRepository : EventRepository {
         contribution: EventContribution,
         now: Long,
     ) {
+        saveContributionCalls += 1
+        beforeSaveContribution()
+        saveContributionError?.let { throw it }
         val edition = requireEdition(contribution.editionId)
         EventRules.requireMutablePlan(edition.status)
         EventRules.requireNonNegative(contribution.amountCents)

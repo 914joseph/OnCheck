@@ -86,6 +86,11 @@ data class EventCategoryLimitRoute(
 )
 
 @Serializable
+data class EventContributionRoute(
+    val seriesId: String,
+)
+
+@Serializable
 object TrashRoute
 
 @Serializable

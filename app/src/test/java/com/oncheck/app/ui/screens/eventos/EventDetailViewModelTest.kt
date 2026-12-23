@@ -1,6 +1,7 @@
 package com.oncheck.app.ui.screens.eventos
 
 import androidx.lifecycle.SavedStateHandle
+import com.oncheck.app.domain.model.EventContribution
 import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.EventLimitKind
 import com.oncheck.app.domain.model.EventRecurrence
@@ -69,6 +70,9 @@ class EventDetailViewModelTest {
             assertEquals(null, content.ceilingCents)
             assertEquals(null, content.goalCents)
             assertTrue(content.categoryLimits.isEmpty())
+            assertTrue(content.ceilingWarnings.isEmpty())
+            assertTrue(content.contributions.isEmpty())
+            assertTrue(content.canAddContribution)
             assertFalse(content.refusesNewExpense)
         }
 
@@ -115,6 +119,75 @@ class EventDetailViewModelTest {
         }
 
     @Test
+    fun `without a ceiling the detail shows no warning`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val series = repository.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val edition = repository.observeEditions(series.id).first().single()
+            repository.seedExpense(
+                Expense(
+                    id = "despesa-1",
+                    merchantName = "Padaria",
+                    amountCents = 15000L,
+                    date = 12L,
+                    category = ExpenseCategory.ALIMENTACAO,
+                ),
+            )
+            repository.linkExpense("despesa-1", edition.id)
+            val viewModel = detailViewModel(repository, series.id)
+
+            val content = collectContent(viewModel)
+
+            assertTrue(content.ceilingWarnings.isEmpty())
+        }
+
+    @Test
+    fun `going over the ceiling shows how much passed`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val series = repository.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val edition = repository.observeEditions(series.id).first().single()
+            repository.saveLimit(edition.id, EventLimitKind.TETO, 10000)
+            repository.seedExpense(
+                Expense(
+                    id = "despesa-1",
+                    merchantName = "Padaria",
+                    amountCents = 15000L,
+                    date = 12L,
+                    category = ExpenseCategory.ALIMENTACAO,
+                ),
+            )
+            repository.linkExpense("despesa-1", edition.id)
+            val viewModel = detailViewModel(repository, series.id)
+
+            val content = collectContent(viewModel)
+
+            assertEquals(1, content.ceilingWarnings.size)
+            assertEquals(null, content.ceilingWarnings.single().categoryId)
+            assertEquals(5000L, content.ceilingWarnings.single().overageCents)
+        }
+
+    @Test
+    fun `a contribution appears on the detail and raises the collected amount`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val series = repository.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val edition = repository.observeEditions(series.id).first().single()
+            repository.saveContribution(
+                EventContribution(
+                    editionId = edition.id,
+                    amountCents = 2000L,
+                ),
+            )
+            val viewModel = detailViewModel(repository, series.id)
+
+            val content = collectContent(viewModel)
+
+            assertEquals(2000L, content.raisedCents)
+            assertEquals(2000L, content.contributions.single().amountCents)
+        }
+
+    @Test
     fun `an in progress edition shows that status`() =
         runTest(dispatcher) {
             val repository = FakeEventRepository()
@@ -157,6 +230,7 @@ class EventDetailViewModelTest {
             assertFalse(content.canCloseOrCancel)
             assertFalse(content.canEditStages)
             assertFalse(content.canEditLimits)
+            assertFalse(content.canAddContribution)
             assertTrue(content.refusesNewExpense)
         }
 
@@ -180,6 +254,7 @@ class EventDetailViewModelTest {
             assertFalse(content.canCloseOrCancel)
             assertFalse(content.canEditStages)
             assertFalse(content.canEditLimits)
+            assertFalse(content.canAddContribution)
             assertTrue(content.refusesNewExpense)
             assertEquals(
                 series.id,

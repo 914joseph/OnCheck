@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,15 +32,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.oncheck.app.R
+import com.oncheck.app.domain.model.EventContribution
 import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDate
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,6 +54,7 @@ fun EventDetailScreen(
     onEditStage: (String, String) -> Unit,
     onDefineLimits: (String) -> Unit,
     onAddCategoryLimit: (String) -> Unit,
+    onAddContribution: (String) -> Unit,
     viewModel: EventDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -271,6 +277,41 @@ fun EventDetailScreen(
                             Text(stringResource(R.string.event_category_limit_add))
                         }
                     }
+                    state.data.ceilingWarnings.forEach { warning ->
+                        val amount = MoneyFormatter.format(warning.overageCents)
+                        val message =
+                            if (warning.categoryId == null) {
+                                stringResource(R.string.event_ceiling_exceeded, amount)
+                            } else {
+                                val label =
+                                    state.data.categoryLimits
+                                        .firstOrNull { it.limit.categoryId == warning.categoryId }
+                                        ?.categoryLabel
+                                        ?: warning.categoryId
+                                stringResource(R.string.event_category_ceiling_exceeded, label, amount)
+                            }
+                        Text(message, color = MaterialTheme.colorScheme.error)
+                    }
+                    Text(
+                        stringResource(R.string.event_contributions_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    if (state.data.contributions.isEmpty()) {
+                        Text(stringResource(R.string.event_contribution_empty))
+                    } else {
+                        state.data.contributions.forEach { contribution ->
+                            EventContributionCard(contribution)
+                        }
+                    }
+                    if (state.data.canAddContribution) {
+                        Button(
+                            onClick = { onAddContribution(state.data.seriesId) },
+                            enabled = !isSubmitting,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.event_contribution_add))
+                        }
+                    }
                     if (state.data.refusesNewExpense) {
                         Text(stringResource(R.string.event_refuses_expense))
                     }
@@ -361,6 +402,31 @@ private fun EventStageCard(
                 TextButton(onClick = onDelete, enabled = enabled) {
                     Text(stringResource(R.string.event_stage_remove))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventContributionCard(contribution: EventContribution) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                stringResource(
+                    R.string.event_contribution_amount,
+                    MoneyFormatter.format(contribution.amountCents),
+                ),
+            )
+            contribution.photoPath?.let { photoPath ->
+                AsyncImage(
+                    model = File(photoPath),
+                    contentDescription = stringResource(R.string.event_contribution_photo_description),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(96.dp),
+                )
             }
         }
     }
