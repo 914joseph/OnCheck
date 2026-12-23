@@ -71,6 +71,7 @@ fun ReviewExpenseScreen(
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val locationState by viewModel.locationState.collectAsStateWithLifecycle()
     val eventLink by viewModel.eventLink.collectAsStateWithLifecycle()
+    val ceilingWarnings by viewModel.ceilingWarnings.collectAsStateWithLifecycle()
     var imageExpanded by rememberSaveable { mutableStateOf(false) }
     var textExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -173,6 +174,19 @@ fun ReviewExpenseScreen(
                 onSelectEvent = viewModel::selectEvent,
                 onSelectStage = viewModel::selectStage,
             )
+            ceilingWarnings.forEach { warning ->
+                val amount = MoneyFormatter.format(warning.overageCents)
+                val message =
+                    if (warning.categoryId == null) {
+                        stringResource(R.string.event_ceiling_exceeded, amount)
+                    } else {
+                        val label =
+                            categories.firstOrNull { it.id == warning.categoryId }?.label
+                                ?: warning.categoryId
+                        stringResource(R.string.event_category_ceiling_exceeded, label, amount)
+                    }
+                Text(message, color = MaterialTheme.colorScheme.error)
+            }
             when (val state = uiState) {
                 is UiState.Error -> Text(state.message, color = MaterialTheme.colorScheme.error)
                 UiState.Loading -> CircularProgressIndicator()

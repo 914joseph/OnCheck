@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.oncheck.app.data.local.ReceiptPhotoStore
 import com.oncheck.app.domain.location.ExpenseLocationController
 import com.oncheck.app.domain.location.LocationEvent
+import com.oncheck.app.domain.model.EventCeilingWarning
+import com.oncheck.app.domain.model.EventRules
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
@@ -60,6 +62,9 @@ class ReviewExpenseViewModel
         private val _eventLink = MutableStateFlow(ReviewEventLinkState())
         val eventLink = _eventLink.asStateFlow()
 
+        private val _ceilingWarnings = MutableStateFlow<List<EventCeilingWarning>>(emptyList())
+        val ceilingWarnings = _ceilingWarnings.asStateFlow()
+
         private val locationController =
             ExpenseLocationController(viewModelScope, locationProvider, addressSearch)
         val locationState = locationController.state
@@ -109,6 +114,7 @@ class ReviewExpenseViewModel
                                 )
                             }
                         }
+                        refreshCeilingWarnings()
                     }
             }
         }
@@ -138,6 +144,7 @@ class ReviewExpenseViewModel
                             receiptImagePath = receipt.imagePath,
                             items = receipt.items,
                         )
+                    refreshCeilingWarnings()
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: Exception) {
@@ -151,6 +158,7 @@ class ReviewExpenseViewModel
 
         fun updateForm(form: ExpenseFormState) {
             _formState.value = form
+            refreshCeilingWarnings()
         }
 
         fun onLocationEvent(event: LocationEvent) =
@@ -167,7 +175,10 @@ class ReviewExpenseViewModel
                     stages = emptyList(),
                 )
             }
-            if (editionId == null) return
+            if (editionId == null) {
+                _ceilingWarnings.value = emptyList()
+                return
+            }
             stagesJob =
                 viewModelScope.launch {
                     events
@@ -181,12 +192,51 @@ class ReviewExpenseViewModel
                                     selectedStageId = current.selectedStageId.takeIf { stageStillThere },
                                 )
                             }
+                            refreshCeilingWarnings()
                         }
                 }
         }
 
         fun selectStage(stageId: String?) {
             _eventLink.update { it.copy(selectedStageId = stageId) }
+        }
+
+        private fun refreshCeilingWarnings() {
+            val editionId = _eventLink.value.selectedEditionId
+            if (editionId == null) {
+                _ceilingWarnings.value = emptyList()
+                return
+            }
+            viewModelScope.launch {
+                try {
+                    val form = _formState.value
+                    val limits = events.observeLimits(editionId).first()
+                    val linked = events.getLinkedExpenses(editionId)
+                    val amountCents = MoneyFormatter.parseToCents(form.amount)
+                    val pending =
+                        amountCents?.let { cents ->
+                            Expense(
+                                id = savedExpenseId ?: PENDING_EXPENSE_ID,
+                                merchantName = form.merchantName.ifBlank { PENDING_EXPENSE_ID },
+                                amountCents = cents,
+                                date = 0L,
+                                category = form.category,
+                            )
+                        }
+                    val alreadyLinked =
+                        savedExpenseId != null && linked.any { expense -> expense.id == savedExpenseId }
+                    _ceilingWarnings.value =
+                        EventRules.ceilingWarnings(
+                            limits,
+                            linked,
+                            pendingExpense = pending.takeUnless { alreadyLinked },
+                        )
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    _ceilingWarnings.value = emptyList()
+                }
+            }
         }
 
         fun saveExpense() {
@@ -253,5 +303,6 @@ class ReviewExpenseViewModel
 
         private companion object {
             const val TAG = "ReviewExpenseViewModel"
+            const val PENDING_EXPENSE_ID = "pending"
         }
     }

@@ -84,6 +84,66 @@ class EventRulesTest {
     }
 
     @Test
+    fun `ceiling warnings stay empty without a ceiling and report how much passed`() {
+        val food = expense(40, id = "comida")
+        val transport =
+            expense(10, id = "taxi").copy(
+                category = ExpenseCategory(id = "TRANSPORTE", label = "Transporte", isDefault = true),
+            )
+        assertTrue(EventRules.ceilingWarnings(emptyList(), listOf(expense(150))).isEmpty())
+        assertTrue(
+            EventRules.ceilingWarnings(listOf(limit(EventLimitKind.TETO, 100)), listOf(expense(80))).isEmpty(),
+        )
+        assertEquals(
+            listOf(EventCeilingWarning(categoryId = null, overageCents = 50)),
+            EventRules.ceilingWarnings(listOf(limit(EventLimitKind.TETO, 100)), listOf(expense(150))),
+        )
+        assertTrue(
+            EventRules.ceilingWarnings(listOf(limit(EventLimitKind.TETO, 100)), listOf(expense(100))).isEmpty(),
+        )
+        assertEquals(
+            listOf(EventCeilingWarning(categoryId = null, overageCents = 1)),
+            EventRules.ceilingWarnings(listOf(limit(EventLimitKind.TETO, 0)), listOf(expense(1))),
+        )
+        assertEquals(
+            listOf(EventCeilingWarning(categoryId = "ALIMENTACAO", overageCents = 10)),
+            EventRules.ceilingWarnings(
+                listOf(
+                    limit(EventLimitKind.TETO, 30, categoryId = "ALIMENTACAO"),
+                    limit(EventLimitKind.TETO, 30, categoryId = "TRANSPORTE"),
+                ),
+                listOf(food, transport),
+            ),
+        )
+        assertEquals(
+            listOf(EventCeilingWarning(categoryId = null, overageCents = 30)),
+            EventRules.ceilingWarnings(
+                listOf(limit(EventLimitKind.TETO, 100)),
+                listOf(expense(80)),
+                pendingExpense = expense(50, id = "nova"),
+            ),
+        )
+        assertEquals(
+            2,
+            EventRules
+                .ceilingWarnings(
+                    listOf(
+                        limit(EventLimitKind.TETO, 100),
+                        limit(EventLimitKind.TETO, 30, categoryId = "ALIMENTACAO"),
+                    ),
+                    listOf(expense(150)),
+                ).size,
+        )
+        assertTrue(
+            EventRules
+                .ceilingWarnings(
+                    listOf(limit(EventLimitKind.META, 10)),
+                    listOf(expense(150)),
+                ).isEmpty(),
+        )
+    }
+
+    @Test
     fun `totals use planned raised and spent unless the edition is frozen`() {
         val open = edition(EventEditionStatus.EM_ANDAMENTO)
         val stages =
@@ -298,6 +358,17 @@ class EventRulesTest {
             editionId = "edicao-1",
             amountCents = amountCents,
         )
+
+    private fun limit(
+        kind: EventLimitKind,
+        amountCents: Long,
+        categoryId: String? = null,
+    ) = EventLimit(
+        editionId = "edicao-1",
+        kind = kind,
+        amountCents = amountCents,
+        categoryId = categoryId,
+    )
 
     private fun expense(
         amountCents: Long,

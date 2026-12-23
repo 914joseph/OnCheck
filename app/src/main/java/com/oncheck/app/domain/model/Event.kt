@@ -68,6 +68,11 @@ data class EventTotals(
     val spentCents: Long,
 )
 
+data class EventCeilingWarning(
+    val categoryId: String?,
+    val overageCents: Long,
+)
+
 data class EventEditionPlan(
     val edition: EventEdition,
     val stages: List<EventStage>,

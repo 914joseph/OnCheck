@@ -51,6 +51,21 @@ interface EventLimitDao {
         categoryId: String?,
     ): EventLimitEntity?
 
+    @Query(
+        """
+        SELECT * FROM event_limits
+        WHERE editionId = :editionId
+          AND kind = :kind
+          AND ((:categoryId IS NULL AND categoryId IS NULL) OR categoryId = :categoryId)
+        LIMIT 1
+        """,
+    )
+    suspend fun findByEditionKindAndCategoryIncludingDeleted(
+        editionId: String,
+        kind: EventLimitKind,
+        categoryId: String?,
+    ): EventLimitEntity?
+
     @Insert
     suspend fun insert(limit: EventLimitEntity)
 

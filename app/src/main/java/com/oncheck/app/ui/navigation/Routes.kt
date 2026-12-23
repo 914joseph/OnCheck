@@ -76,6 +76,21 @@ data class EventStageEditRoute(
 )
 
 @Serializable
+data class EventLimitsRoute(
+    val seriesId: String,
+)
+
+@Serializable
+data class EventCategoryLimitRoute(
+    val seriesId: String,
+)
+
+@Serializable
+data class EventContributionRoute(
+    val seriesId: String,
+)
+
+@Serializable
 object TrashRoute
 
 @Serializable

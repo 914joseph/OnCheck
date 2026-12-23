@@ -3,11 +3,18 @@ package com.oncheck.app.ui.screens.eventos
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.oncheck.app.domain.model.EventCeilingWarning
+import com.oncheck.app.domain.model.EventContribution
 import com.oncheck.app.domain.model.EventEditionStatus
+import com.oncheck.app.domain.model.EventLimit
+import com.oncheck.app.domain.model.EventLimitKind
+import com.oncheck.app.domain.model.EventLink
 import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.EventRules
 import com.oncheck.app.domain.model.EventStage
+import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.repository.EventRepository
+import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -32,6 +39,11 @@ data class EventStageRow(
     val differenceCents: Long?,
 )
 
+data class EventCategoryLimitRow(
+    val limit: EventLimit,
+    val categoryLabel: String,
+)
+
 data class EventDetailContent(
     val seriesId: String,
     val editionId: String,
@@ -46,8 +58,15 @@ data class EventDetailContent(
     val sumCents: Long,
     val differenceCents: Long,
     val stages: List<EventStageRow>,
+    val ceilingCents: Long?,
+    val goalCents: Long?,
+    val categoryLimits: List<EventCategoryLimitRow>,
+    val ceilingWarnings: List<EventCeilingWarning>,
+    val contributions: List<EventContribution>,
     val canCloseOrCancel: Boolean,
     val canEditStages: Boolean,
+    val canEditLimits: Boolean,
+    val canAddContribution: Boolean,
     val refusesNewExpense: Boolean,
 )
 
@@ -58,6 +77,7 @@ class EventDetailViewModel
     constructor(
         savedStateHandle: SavedStateHandle,
         private val repository: EventRepository,
+        private val expenses: ExpenseRepository,
     ) : ViewModel() {
         private val seriesId: String = requireNotNull(savedStateHandle["seriesId"])
 
@@ -83,52 +103,90 @@ class EventDetailViewModel
                                     repository.observeStages(edition.id),
                                     repository.observeLinks(edition.id),
                                     repository.observeContributions(edition.id),
-                                ) { stages, links, _ -> stages to links }
-                                    .mapLatest { (stages, links) ->
-                                        val current =
-                                            repository.observeEdition(edition.id).first() ?: edition
-                                        val totals = repository.getTotals(current.id)
-                                        val expenses = repository.getLinkedExpenses(current.id)
-                                        val canMutate = EventRules.canAcceptExpense(current.status)
-                                        UiState.Success(
-                                            EventDetailContent(
-                                                seriesId = series.id,
-                                                editionId = current.id,
-                                                name = series.name,
-                                                startsAt = current.startsAt,
-                                                endsAt = current.endsAt,
-                                                recurrence = series.recurrence,
-                                                status = current.status,
-                                                plannedCents = totals.plannedCents,
-                                                raisedCents = totals.raisedCents,
-                                                spentCents = totals.spentCents,
-                                                sumCents = EventRules.editionSum(stages, links, expenses),
-                                                differenceCents =
-                                                    EventRules.editionDifference(stages, links, expenses),
-                                                stages =
-                                                    stages.map { stage ->
-                                                        val noteCents =
-                                                            EventRules.stageNoteCents(
-                                                                stage.id,
-                                                                links,
-                                                                expenses,
-                                                            )
-                                                        EventStageRow(
-                                                            stage = stage,
-                                                            noteCents = noteCents,
-                                                            differenceCents =
-                                                                EventRules.stageDifferenceCents(
-                                                                    stage.plannedAmountCents,
-                                                                    noteCents,
-                                                                ),
+                                    repository.observeLimits(edition.id),
+                                    expenses.observeCategories(),
+                                ) { stages, links, contributions, limits, categories ->
+                                    DetailSnapshot(stages, links, contributions, limits, categories)
+                                }.mapLatest { snapshot ->
+                                    val current =
+                                        repository.observeEdition(edition.id).first() ?: edition
+                                    val totals = repository.getTotals(current.id)
+                                    val linked = repository.getLinkedExpenses(current.id)
+                                    val canMutate = EventRules.canAcceptExpense(current.status)
+                                    val labels = snapshot.categories.associate { it.id to it.label }
+                                    UiState.Success(
+                                        EventDetailContent(
+                                            seriesId = series.id,
+                                            editionId = current.id,
+                                            name = series.name,
+                                            startsAt = current.startsAt,
+                                            endsAt = current.endsAt,
+                                            recurrence = series.recurrence,
+                                            status = current.status,
+                                            plannedCents = totals.plannedCents,
+                                            raisedCents = totals.raisedCents,
+                                            spentCents = totals.spentCents,
+                                            sumCents =
+                                                EventRules.editionSum(
+                                                    snapshot.stages,
+                                                    snapshot.links,
+                                                    linked,
+                                                ),
+                                            differenceCents =
+                                                EventRules.editionDifference(
+                                                    snapshot.stages,
+                                                    snapshot.links,
+                                                    linked,
+                                                ),
+                                            stages =
+                                                snapshot.stages.map { stage ->
+                                                    val noteCents =
+                                                        EventRules.stageNoteCents(
+                                                            stage.id,
+                                                            snapshot.links,
+                                                            linked,
+                                                        )
+                                                    EventStageRow(
+                                                        stage = stage,
+                                                        noteCents = noteCents,
+                                                        differenceCents =
+                                                            EventRules.stageDifferenceCents(
+                                                                stage.plannedAmountCents,
+                                                                noteCents,
+                                                            ),
+                                                    )
+                                                },
+                                            ceilingCents =
+                                                snapshot.limits.eventLimit(EventLimitKind.TETO)?.amountCents,
+                                            goalCents =
+                                                snapshot.limits.eventLimit(EventLimitKind.META)?.amountCents,
+                                            categoryLimits =
+                                                snapshot.limits
+                                                    .filter {
+                                                        it.kind == EventLimitKind.TETO &&
+                                                            it.categoryId != null
+                                                    }.map { limit ->
+                                                        EventCategoryLimitRow(
+                                                            limit = limit,
+                                                            categoryLabel =
+                                                                labels[limit.categoryId]
+                                                                    ?: ExpenseCategory
+                                                                        .fromValue(
+                                                                            limit.categoryId.orEmpty(),
+                                                                        ).label,
                                                         )
                                                     },
-                                                canCloseOrCancel = canMutate,
-                                                canEditStages = canMutate,
-                                                refusesNewExpense = !canMutate,
-                                            ),
-                                        )
-                                    }
+                                            ceilingWarnings =
+                                                EventRules.ceilingWarnings(snapshot.limits, linked),
+                                            contributions = snapshot.contributions,
+                                            canCloseOrCancel = canMutate,
+                                            canEditStages = canMutate,
+                                            canEditLimits = canMutate,
+                                            canAddContribution = canMutate,
+                                            refusesNewExpense = !canMutate,
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
@@ -141,6 +199,8 @@ class EventDetailViewModel
         fun cancelEdition() = mutate { editionId -> repository.cancelEdition(editionId) }
 
         fun deleteStage(stageId: String) = mutate { repository.deleteStage(stageId) }
+
+        fun deleteLimit(limitId: String) = mutate { repository.deleteLimit(limitId) }
 
         fun dismissError() {
             _actionError.value = null
@@ -171,3 +231,11 @@ class EventDetailViewModel
             const val ACTION_ERROR = "Não foi possível atualizar o evento."
         }
     }
+
+private data class DetailSnapshot(
+    val stages: List<EventStage>,
+    val links: List<EventLink>,
+    val contributions: List<EventContribution>,
+    val limits: List<EventLimit>,
+    val categories: List<ExpenseCategory>,
+)
