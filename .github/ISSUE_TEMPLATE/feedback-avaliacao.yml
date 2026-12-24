@@ -1,0 +1,40 @@
+name: Feedback da avaliação
+description: Relato de teste do APK de avaliação, sem dado pessoal
+title: "Avaliação: "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Não cole recibo real, e-mail, senha, token ou captura com dado pessoal.
+        Falha de segurança vai pelo canal privado em `SECURITY.md`, não por esta issue.
+  - type: input
+    id: caso
+    attributes:
+      label: Caso de teste
+      description: ID em docs/AVALIACAO.md, por exemplo AV-12.
+      placeholder: AV-12
+    validations:
+      required: false
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do app
+      description: Configurações > Sobre, ou a tag da release.
+      placeholder: 0.3.0
+    validations:
+      required: true
+  - type: input
+    id: aparelho
+    attributes:
+      label: Aparelho e Android
+      placeholder: Pixel 8, Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passos
+      description: O que você fez, o que aconteceu e o que era esperado.
+    validations:
+      required: true

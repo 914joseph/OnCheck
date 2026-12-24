@@ -1,0 +1,28 @@
+name: Bug
+description: Falha no app, sem dado pessoal e sem detalhe de exploração
+title: "Bug: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Não cole recibo real, e-mail, senha, token ou chave.
+        Vulnerabilidade vai pelo canal privado em `SECURITY.md`.
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do app
+      placeholder: 0.3.0
+    validations:
+      required: true
+  - type: textarea
+    id: descricao
+    attributes:
+      label: O que aconteceu
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que era esperado
+    validations:
+      required: true

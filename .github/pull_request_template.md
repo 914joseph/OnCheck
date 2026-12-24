@@ -50,4 +50,5 @@ $ ./gradlew :app:assembleDebug
 - [ ] Textos novos estão em `strings.xml`; nenhuma regra de negócio dentro de composable
 - [ ] Mudança em entidade Room veio com versão, migration, schema e teste
 - [ ] Sem segredo, `local.properties`, `.idea/`, binário ou `TODO` novo
+- [ ] Impacto na avaliação e caso em `docs/AVALIACAO.md` descritos, ou "não se aplica"
 - [ ] `AGENTS.md`, spec e README atualizados quando necessário
