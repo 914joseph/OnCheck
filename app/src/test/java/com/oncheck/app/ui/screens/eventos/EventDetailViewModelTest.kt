@@ -51,6 +51,18 @@ class EventDetailViewModelTest {
     }
 
     @Test
+    fun `uiState starts loading before the detail arrives`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val series = repository.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val viewModel = detailViewModel(repository, series.id)
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            val content = collectContent(viewModel)
+            assertEquals("Viagem", content.name)
+        }
+
+    @Test
     fun `a new event shows zero planned, raised and spent`() =
         runTest(dispatcher) {
             val repository = FakeEventRepository()

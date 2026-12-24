@@ -35,6 +35,17 @@ class EventListViewModelTest {
     }
 
     @Test
+    fun `uiState starts loading before the list arrives`() =
+        runTest(dispatcher) {
+            val viewModel = EventListViewModel(FakeEventRepository())
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            runCurrent()
+            assertTrue(viewModel.uiState.value is UiState.Success)
+        }
+
+    @Test
     fun `an empty list is success, not an error`() =
         runTest(dispatcher) {
             val viewModel = EventListViewModel(FakeEventRepository())

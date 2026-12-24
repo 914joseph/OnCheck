@@ -89,6 +89,7 @@ class ResetPasswordViewModelTest {
             auth.latencyMs = 1_000
 
             viewModel.submit("NovaSenha@1", "NovaSenha@1")
+            assertTrue(viewModel.uiState.value.isSubmitting)
             viewModel.submit("NovaSenha@1", "NovaSenha@1")
             runCurrent()
             advanceTimeBy(1_001)

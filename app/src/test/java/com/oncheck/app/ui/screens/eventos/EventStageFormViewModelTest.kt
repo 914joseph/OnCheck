@@ -39,6 +39,26 @@ class EventStageFormViewModelTest {
     }
 
     @Test
+    fun `loading starts true then finishes and a read failure fills the message`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val series = repository.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val viewModel = createViewModel(repository, series.id)
+
+            assertTrue(viewModel.state.value.isLoading)
+            runCurrent()
+            assertFalse(viewModel.state.value.isLoading)
+
+            val failing = FakeEventRepository()
+            failing.readError = IOException("Não foi possível carregar a etapa.")
+            val failedSeries = failing.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val failed = createViewModel(failing, failedSeries.id)
+            runCurrent()
+            assertFalse(failed.state.value.isLoading)
+            assertEquals("Não foi possível carregar a etapa.", failed.state.value.errorMessage)
+        }
+
+    @Test
     fun `an empty name does not create a stage`() =
         runTest(dispatcher) {
             val repository = FakeEventRepository()

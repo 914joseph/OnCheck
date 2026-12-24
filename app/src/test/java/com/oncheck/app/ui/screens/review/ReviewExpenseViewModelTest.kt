@@ -316,6 +316,7 @@ class ReviewExpenseViewModelTest {
             viewModel.saveExpense()
             runCurrent()
             started.await()
+            assertEquals(UiState.Loading, viewModel.uiState.value)
             viewModel.saveExpense()
             runCurrent()
             release.complete(Unit)

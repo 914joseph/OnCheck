@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -40,6 +41,30 @@ class ReminderPreferencesViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun `uiState starts loading then shows reminders and a read failure becomes an error`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            runCurrent()
+            assertEquals(ReminderPolicy.DEFAULT_LEAD_DAYS, viewModel.content().leadDays)
+
+            val failing =
+                ReminderPreferencesViewModel(
+                    FailingReminderPreferences(),
+                    FakeNotificationPermission(false),
+                    FakeSystemNotifier(),
+                )
+            backgroundScope.launch { failing.uiState.collect {} }
+            runCurrent()
+            assertEquals(
+                "Não foi possível carregar os lembretes.",
+                (failing.uiState.value as UiState.Error).message,
+            )
+        }
 
     @Test
     fun `defaults are one day with channels off`() =
@@ -242,6 +267,19 @@ private class FakeReminderPreferences(
         if (enabled) channels += channel else channels -= channel
         state.value = state.value.copy(enabledChannels = channels)
     }
+}
+
+private class FailingReminderPreferences : ReminderPreferences {
+    override fun observe(): Flow<ReminderSettings> = flow { throw IllegalStateException() }
+
+    override suspend fun current(): ReminderSettings = ReminderSettings()
+
+    override suspend fun setLeadDays(days: Int) = Unit
+
+    override suspend fun setChannelEnabled(
+        channel: SystemNotificationChannel,
+        enabled: Boolean,
+    ) = Unit
 }
 
 private class FakeNotificationPermission(

@@ -18,6 +18,7 @@ import com.oncheck.app.testing.FakeExpenseImageShareStore
 import com.oncheck.app.testing.FakeExpenseShareRepository
 import com.oncheck.app.testing.FakeSessionManager
 import com.oncheck.app.testing.authenticatedSession
+import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -54,6 +55,42 @@ class ExpenseDetailViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun `uiState starts loading then shows the expense or an error when it is gone`() =
+        runTest {
+            val opener = FakeMapOpener()
+            val viewModel = viewModel(null, opener)
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            awaitExpense(viewModel)
+            val loaded = viewModel.uiState.value as UiState.Success
+            assertEquals("Padaria", loaded.data.merchantName)
+
+            val missing =
+                ExpenseDetailViewModel(
+                    savedStateHandle = SavedStateHandle(mapOf("id" to "missing")),
+                    repository =
+                        FakeExpenseRepository(
+                            Expense(
+                                id = "other",
+                                merchantName = "Padaria",
+                                amountCents = 1_234,
+                                date = 0L,
+                                category = ExpenseCategory.ALIMENTACAO,
+                            ),
+                        ),
+                    events = FakeEventRepository(),
+                    mapOpener = opener,
+                    sessionManager = FakeSessionManager(),
+                    shares = FakeExpenseShareRepository(),
+                    imageShareStore = FakeExpenseImageShareStore(),
+                )
+            backgroundScope.launch { missing.uiState.collect { } }
+            runCurrent()
+            val error = missing.uiState.value as UiState.Error
+            assertEquals("A despesa não existe mais.", error.message)
+        }
 
     @Test
     fun `open map uses the expense location`() =

@@ -47,6 +47,17 @@ class NotificationsViewModelTest {
     }
 
     @Test
+    fun `uiState starts loading before the list arrives`() =
+        runTest(dispatcher) {
+            val viewModel = NotificationsViewModel(FakeNotificationRepository(), FakeSyncRepository())
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            backgroundScope.launch { viewModel.uiState.collect { } }
+            runCurrent()
+            assertTrue(viewModel.uiState.value is UiState.Success)
+        }
+
+    @Test
     fun `filter shows only the selected type and keeps hasAny`() =
         runTest(dispatcher) {
             val repository =

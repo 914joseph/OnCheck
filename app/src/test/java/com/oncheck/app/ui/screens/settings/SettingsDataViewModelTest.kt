@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -44,6 +45,32 @@ class SettingsDataViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun `uiState starts loading then shows the data and a read failure becomes an error`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel(expenses = listOf(expense("a", "Padaria", 1_000)))
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            collect(viewModel)
+            assertEquals(listOf("Padaria"), viewModel.content().expenses.map { it.merchantName })
+
+            val failing =
+                SettingsDataViewModel(
+                    FakeSettingsExpenseRepository(
+                        emptyList(),
+                        observeError = IllegalStateException("Não foi possível carregar os dados."),
+                    ),
+                    FakeSettingsCsvWriter(),
+                    FakeSettingsSyncRepository(),
+                )
+            backgroundScope.launch { failing.uiState.collect {} }
+            runCurrent()
+            assertEquals(
+                "Não foi possível carregar os dados.",
+                (failing.uiState.value as UiState.Error).message,
+            )
+        }
 
     @Test
     fun `exportCsv writes every live expense newest first`() =
@@ -220,10 +247,15 @@ private class FakeSettingsCsvWriter(
 
 private class FakeSettingsExpenseRepository(
     initial: List<Expense>,
+    private val observeError: Exception? = null,
 ) : ExpenseRepository {
     private val expenses = MutableStateFlow(initial)
 
-    override fun observeExpenses(): Flow<List<Expense>> = expenses
+    override fun observeExpenses(): Flow<List<Expense>> =
+        flow {
+            observeError?.let { throw it }
+            expenses.collect { emit(it) }
+        }
 
     override fun observeExpenses(filter: ExpenseFilter): Flow<List<Expense>> = expenses
 

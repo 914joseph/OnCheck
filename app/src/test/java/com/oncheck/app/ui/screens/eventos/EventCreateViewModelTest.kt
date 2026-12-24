@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -171,11 +172,13 @@ class EventCreateViewModelTest {
             viewModel.save()
             runCurrent()
             started.await()
+            assertTrue(viewModel.state.value.isSubmitting)
             viewModel.save()
             runCurrent()
             release.complete(Unit)
             runCurrent()
 
+            assertFalse(viewModel.state.value.isSubmitting)
             assertEquals(1, repository.createCalls)
             assertEquals(1, repository.observePersonalSeries().first().size)
         }

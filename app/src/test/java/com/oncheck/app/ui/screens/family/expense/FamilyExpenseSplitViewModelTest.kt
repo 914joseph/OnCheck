@@ -44,6 +44,29 @@ class FamilyExpenseSplitViewModelTest {
     }
 
     @Test
+    fun `uiState starts loading then shows the split and a missing expense is an error`() =
+        runTest(dispatcher) {
+            val env = environment(amountCents = 3_000, extraMembers = 1)
+            val viewModel = env.viewModel()
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            runCurrent()
+            val content = (viewModel.uiState.value as UiState.Success).data
+            assertEquals("Conta", content.title)
+
+            val missing =
+                FamilyExpenseSplitViewModel(
+                    SavedStateHandle(mapOf("expenseId" to "missing")),
+                    FakeSessionManager(authenticatedSession("user-1")),
+                    env.families,
+                    env.expenses,
+                    FakeProfiles(),
+                )
+            runCurrent()
+            assertEquals("Despesa não encontrada.", (missing.uiState.value as UiState.Error).message)
+        }
+
+    @Test
     fun `equal split of 100 among three members keeps the leftover cent`() =
         runTest(dispatcher) {
             val env = environment(amountCents = 100, extraMembers = 2)
