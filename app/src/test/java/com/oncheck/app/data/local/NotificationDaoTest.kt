@@ -108,6 +108,29 @@ class NotificationDaoTest {
         }
 
     @Test
+    fun `visible queries keep a null audience and hide another account`() =
+        runBlocking {
+            dao.insert(entity("public", createdAt = 100, eventKey = "public"))
+            dao.insert(entity("mine", createdAt = 200, eventKey = "mine").copy(audienceUserId = "user-1"))
+            dao.insert(entity("other", createdAt = 300, eventKey = "other").copy(audienceUserId = "user-2"))
+            dao.insert(
+                entity("read-other", createdAt = 400, eventKey = "read-other")
+                    .copy(audienceUserId = "user-2", readAt = 50),
+            )
+
+            assertEquals(listOf("mine", "public"), dao.observeVisible("user-1").first().map { it.id })
+            assertEquals(2, dao.observeUnreadCountVisible("user-1").first())
+
+            dao.markAllReadVisible("user-1", 900)
+            assertEquals(900L, dao.findById("public")?.readAt)
+            assertEquals(900L, dao.findById("mine")?.readAt)
+            assertNull(dao.findById("other")?.readAt)
+
+            dao.clearVisible("user-1")
+            assertEquals(listOf("read-other", "other"), dao.observeAll().first().map { it.id })
+        }
+
+    @Test
     fun `deleteByEventKey removes only the matching event`() =
         runBlocking {
             dao.insert(entity("a", createdAt = 100, eventKey = "event-a"))

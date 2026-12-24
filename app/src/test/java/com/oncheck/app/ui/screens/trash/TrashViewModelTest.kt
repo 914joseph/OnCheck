@@ -10,6 +10,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -35,6 +38,31 @@ class TrashViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun `uiState starts loading then lists the trash and a read failure becomes an error`() =
+        runTest(dispatcher) {
+            val viewModel = TrashViewModel(FakeExpenseRepository(listOf(trashed("a"))))
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            backgroundScope.launch { viewModel.uiState.collect { } }
+            runCurrent()
+            assertEquals(listOf("a"), (viewModel.uiState.value as UiState.Success).data.map { it.expense.id })
+
+            val failing =
+                TrashViewModel(
+                    FakeExpenseRepository(
+                        emptyList(),
+                        observeError = IllegalStateException("Não foi possível carregar a lixeira."),
+                    ),
+                )
+            backgroundScope.launch { failing.uiState.collect { } }
+            runCurrent()
+            assertEquals(
+                "Não foi possível carregar a lixeira.",
+                (failing.uiState.value as UiState.Error).message,
+            )
+        }
 
     @Test
     fun `opening the trash purges expired rows and lists what is still there`() =
@@ -111,12 +139,17 @@ class TrashViewModelTest {
     private class FakeExpenseRepository(
         initial: List<TrashedExpense>,
         private val purgeError: Exception? = null,
+        private val observeError: Exception? = null,
     ) : ExpenseRepository {
         val purged = mutableListOf<List<String>>()
         var expiredCalls = 0
         private val trashed = MutableStateFlow(initial)
 
-        override fun observeTrashed(): Flow<List<TrashedExpense>> = trashed
+        override fun observeTrashed(): Flow<List<TrashedExpense>> =
+            flow {
+                observeError?.let { throw it }
+                emitAll(trashed)
+            }
 
         override suspend fun purgeExpenses(
             ids: Collection<String>,

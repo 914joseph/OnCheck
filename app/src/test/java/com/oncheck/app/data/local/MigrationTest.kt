@@ -42,20 +42,23 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(2, listOf(AppDatabase.MIGRATION_1_2))
-
-        connection.prepare("SELECT COUNT(*) FROM categories").use { statement ->
-            assertTrue(statement.step())
-            assertEquals(6, statement.getInt(0))
-        }
-        connection.prepare("SELECT * FROM expenses").use { statement ->
-            assertTrue(statement.step())
-            val columns = statement.getColumnNames()
-            assertEquals(1L, statement.getLong(columns.indexOf("id")))
-            assertEquals("Padaria", statement.getText(columns.indexOf("merchantName")))
-            assertEquals(45.9, statement.getDouble(columns.indexOf("amount")), 0.0)
-            assertEquals(1700000000000L, statement.getLong(columns.indexOf("date")))
-            assertEquals("LAZER", statement.getText(columns.indexOf("category")))
-            assertTrue(statement.isNull(columns.indexOf("notes")))
+        try {
+            connection.prepare("SELECT COUNT(*) FROM categories").use { statement ->
+                assertTrue(statement.step())
+                assertEquals(6, statement.getInt(0))
+            }
+            connection.prepare("SELECT * FROM expenses").use { statement ->
+                assertTrue(statement.step())
+                val columns = statement.getColumnNames()
+                assertEquals(1L, statement.getLong(columns.indexOf("id")))
+                assertEquals("Padaria", statement.getText(columns.indexOf("merchantName")))
+                assertEquals(45.9, statement.getDouble(columns.indexOf("amount")), 0.0)
+                assertEquals(1700000000000L, statement.getLong(columns.indexOf("date")))
+                assertEquals("LAZER", statement.getText(columns.indexOf("category")))
+                assertTrue(statement.isNull(columns.indexOf("notes")))
+            }
+        } finally {
+            connection.close()
         }
     }
 
@@ -73,38 +76,41 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(3, listOf(AppDatabase.MIGRATION_2_3))
-
-        val expenses =
-            readExpenses(
-                connection,
-                "id",
-                "merchantName",
-                "amountCents",
-                "date",
-                "category",
-                "notes",
+        try {
+            val expenses =
+                readExpenses(
+                    connection,
+                    "id",
+                    "merchantName",
+                    "amountCents",
+                    "date",
+                    "category",
+                    "notes",
+                )
+            assertEquals(2, expenses.size)
+            assertEquals(
+                listOf(
+                    mapOf(
+                        "merchantName" to "Padaria",
+                        "amountCents" to 4590L,
+                        "date" to 1700000000000L,
+                        "category" to "LAZER",
+                        "notes" to null,
+                    ),
+                    mapOf(
+                        "merchantName" to "Farmácia",
+                        "amountCents" to 12000L,
+                        "date" to 1700000000001L,
+                        "category" to "SAUDE",
+                        "notes" to "Remédio",
+                    ),
+                ),
+                expenses.map { it - "id" },
             )
-        assertEquals(2, expenses.size)
-        assertEquals(
-            listOf(
-                mapOf(
-                    "merchantName" to "Padaria",
-                    "amountCents" to 4590L,
-                    "date" to 1700000000000L,
-                    "category" to "LAZER",
-                    "notes" to null,
-                ),
-                mapOf(
-                    "merchantName" to "Farmácia",
-                    "amountCents" to 12000L,
-                    "date" to 1700000000001L,
-                    "category" to "SAUDE",
-                    "notes" to "Remédio",
-                ),
-            ),
-            expenses.map { it - "id" },
-        )
-        expenses.forEach { expense -> assertTrue(UUID_PATTERN.matches(expense.getValue("id") as String)) }
+            expenses.forEach { expense -> assertTrue(UUID_PATTERN.matches(expense.getValue("id") as String)) }
+        } finally {
+            connection.close()
+        }
     }
 
     @Test
@@ -120,30 +126,33 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(4, listOf(AppDatabase.MIGRATION_3_4))
-
-        assertEquals(
-            mapOf(
-                "id" to EXPENSE_ID,
-                "merchantName" to "Mercado do Bairro",
-                "amountCents" to 4590L,
-                "date" to 1700000000000L,
-                "category" to "ALIMENTACAO",
-                "notes" to null,
-                "ownerId" to null,
-                "createdAt" to 1700000000000L,
-                "updatedAt" to 1700000000000L,
-                "deletedAt" to null,
-                "syncStatus" to "LOCAL",
-            ),
-            readExpenses(connection, *EXPENSE_COLUMNS).single(),
-        )
-        connection
-            .prepare(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'index_expenses_ownerId_updatedAt'",
-            ).use { statement ->
-                assertTrue(statement.step())
-                assertEquals(1, statement.getInt(0))
-            }
+        try {
+            assertEquals(
+                mapOf(
+                    "id" to EXPENSE_ID,
+                    "merchantName" to "Mercado do Bairro",
+                    "amountCents" to 4590L,
+                    "date" to 1700000000000L,
+                    "category" to "ALIMENTACAO",
+                    "notes" to null,
+                    "ownerId" to null,
+                    "createdAt" to 1700000000000L,
+                    "updatedAt" to 1700000000000L,
+                    "deletedAt" to null,
+                    "syncStatus" to "LOCAL",
+                ),
+                readExpenses(connection, *EXPENSE_COLUMNS).single(),
+            )
+            connection
+                .prepare(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'index_expenses_ownerId_updatedAt'",
+                ).use { statement ->
+                    assertTrue(statement.step())
+                    assertEquals(1, statement.getInt(0))
+                }
+        } finally {
+            connection.close()
+        }
     }
 
     @Test
@@ -159,16 +168,19 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(5, listOf(AppDatabase.MIGRATION_4_5))
-
-        assertEquals(
-            mapOf(
-                "id" to EXPENSE_ID,
-                "merchantName" to "Mercado do Bairro",
-                "receiptPhotoPath" to null,
-                "source" to "MANUAL",
-            ),
-            readExpenses(connection, "id", "merchantName", "receiptPhotoPath", "source").single(),
-        )
+        try {
+            assertEquals(
+                mapOf(
+                    "id" to EXPENSE_ID,
+                    "merchantName" to "Mercado do Bairro",
+                    "receiptPhotoPath" to null,
+                    "source" to "MANUAL",
+                ),
+                readExpenses(connection, "id", "merchantName", "receiptPhotoPath", "source").single(),
+            )
+        } finally {
+            connection.close()
+        }
     }
 
     @Test
@@ -184,14 +196,17 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(6, listOf(AppDatabase.MIGRATION_5_6))
-
-        assertEquals(
-            mapOf("id" to EXPENSE_ID, "merchantName" to "Mercado do Bairro"),
-            readExpenses(connection, "id", "merchantName").single(),
-        )
-        connection.prepare("SELECT COUNT(*) FROM expense_items").use { statement ->
-            assertTrue(statement.step())
-            assertEquals(0, statement.getInt(0))
+        try {
+            assertEquals(
+                mapOf("id" to EXPENSE_ID, "merchantName" to "Mercado do Bairro"),
+                readExpenses(connection, "id", "merchantName").single(),
+            )
+            connection.prepare("SELECT COUNT(*) FROM expense_items").use { statement ->
+                assertTrue(statement.step())
+                assertEquals(0, statement.getInt(0))
+            }
+        } finally {
+            connection.close()
         }
     }
 
@@ -208,26 +223,29 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(7, listOf(AppDatabase.MIGRATION_6_7))
-
-        assertEquals(
-            mapOf(
-                "id" to EXPENSE_ID,
-                "merchantName" to "Mercado do Bairro",
-                "amountCents" to 4590L,
-                "locationAddress" to null,
-                "locationLatitude" to null,
-                "locationLongitude" to null,
-            ),
-            readExpenses(
-                connection,
-                "id",
-                "merchantName",
-                "amountCents",
-                "locationAddress",
-                "locationLatitude",
-                "locationLongitude",
-            ).single(),
-        )
+        try {
+            assertEquals(
+                mapOf(
+                    "id" to EXPENSE_ID,
+                    "merchantName" to "Mercado do Bairro",
+                    "amountCents" to 4590L,
+                    "locationAddress" to null,
+                    "locationLatitude" to null,
+                    "locationLongitude" to null,
+                ),
+                readExpenses(
+                    connection,
+                    "id",
+                    "merchantName",
+                    "amountCents",
+                    "locationAddress",
+                    "locationLatitude",
+                    "locationLongitude",
+                ).single(),
+            )
+        } finally {
+            connection.close()
+        }
     }
 
     @Test
@@ -243,16 +261,19 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(8, listOf(AppDatabase.MIGRATION_7_8))
-
-        assertEquals(
-            mapOf(
-                "id" to EXPENSE_ID,
-                "merchantName" to "Mercado do Bairro",
-                "deletedAt" to 42L,
-                "purgedAt" to null,
-            ),
-            readExpenses(connection, "id", "merchantName", "deletedAt", "purgedAt").single(),
-        )
+        try {
+            assertEquals(
+                mapOf(
+                    "id" to EXPENSE_ID,
+                    "merchantName" to "Mercado do Bairro",
+                    "deletedAt" to 42L,
+                    "purgedAt" to null,
+                ),
+                readExpenses(connection, "id", "merchantName", "deletedAt", "purgedAt").single(),
+            )
+        } finally {
+            connection.close()
+        }
     }
 
     @Test
@@ -268,14 +289,17 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(9, listOf(AppDatabase.MIGRATION_8_9))
-
-        assertEquals(
-            mapOf("id" to EXPENSE_ID, "merchantName" to "Mercado do Bairro", "amountCents" to 4590L),
-            readExpenses(connection, "id", "merchantName", "amountCents").single(),
-        )
-        connection.prepare("SELECT COUNT(*) FROM notifications").use { statement ->
-            assertTrue(statement.step())
-            assertEquals(0, statement.getInt(0))
+        try {
+            assertEquals(
+                mapOf("id" to EXPENSE_ID, "merchantName" to "Mercado do Bairro", "amountCents" to 4590L),
+                readExpenses(connection, "id", "merchantName", "amountCents").single(),
+            )
+            connection.prepare("SELECT COUNT(*) FROM notifications").use { statement ->
+                assertTrue(statement.step())
+                assertEquals(0, statement.getInt(0))
+            }
+        } finally {
+            connection.close()
         }
     }
 
@@ -292,23 +316,26 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(10, listOf(AppDatabase.MIGRATION_9_10))
-
-        assertEquals(
-            mapOf("id" to EXPENSE_ID, "merchantName" to "Mercado do Bairro", "amountCents" to 4590L),
-            readExpenses(connection, "id", "merchantName", "amountCents").single(),
-        )
-        connection
-            .prepare("INSERT INTO families (id, name, creatorId) VALUES ('$FAMILY_ID', 'Casa', 'user-1')")
-            .use { it.step() }
-        connection.prepare("SELECT name, creatorId, syncStatus FROM families").use { statement ->
-            assertTrue(statement.step())
-            assertEquals("Casa", statement.getText(0))
-            assertEquals("user-1", statement.getText(1))
-            assertEquals("LOCAL", statement.getText(2))
-        }
-        connection.prepare("SELECT COUNT(*) FROM family_members").use { statement ->
-            assertTrue(statement.step())
-            assertEquals(0, statement.getInt(0))
+        try {
+            assertEquals(
+                mapOf("id" to EXPENSE_ID, "merchantName" to "Mercado do Bairro", "amountCents" to 4590L),
+                readExpenses(connection, "id", "merchantName", "amountCents").single(),
+            )
+            connection
+                .prepare("INSERT INTO families (id, name, creatorId) VALUES ('$FAMILY_ID', 'Casa', 'user-1')")
+                .use { it.step() }
+            connection.prepare("SELECT name, creatorId, syncStatus FROM families").use { statement ->
+                assertTrue(statement.step())
+                assertEquals("Casa", statement.getText(0))
+                assertEquals("user-1", statement.getText(1))
+                assertEquals("LOCAL", statement.getText(2))
+            }
+            connection.prepare("SELECT COUNT(*) FROM family_members").use { statement ->
+                assertTrue(statement.step())
+                assertEquals(0, statement.getInt(0))
+            }
+        } finally {
+            connection.close()
         }
     }
 
@@ -335,20 +362,23 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(11, listOf(AppDatabase.MIGRATION_10_11))
-
-        connection.prepare("SELECT name FROM families").use { statement ->
-            assertTrue(statement.step())
-            assertEquals("Casa", statement.getText(0))
-        }
-        connection.prepare("SELECT inviterName, code FROM family_invites").use { statement ->
-            assertTrue(statement.step())
-            assertEquals("", statement.getText(0))
-            assertEquals("Casa12ab", statement.getText(1))
-        }
-        connection.prepare("SELECT audienceUserId, title FROM notifications").use { statement ->
-            assertTrue(statement.step())
-            assertTrue(statement.isNull(0))
-            assertEquals("Prazo", statement.getText(1))
+        try {
+            connection.prepare("SELECT name FROM families").use { statement ->
+                assertTrue(statement.step())
+                assertEquals("Casa", statement.getText(0))
+            }
+            connection.prepare("SELECT inviterName, code FROM family_invites").use { statement ->
+                assertTrue(statement.step())
+                assertEquals("", statement.getText(0))
+                assertEquals("Casa12ab", statement.getText(1))
+            }
+            connection.prepare("SELECT audienceUserId, title FROM notifications").use { statement ->
+                assertTrue(statement.step())
+                assertTrue(statement.isNull(0))
+                assertEquals("Prazo", statement.getText(1))
+            }
+        } finally {
+            connection.close()
         }
     }
 
@@ -373,15 +403,18 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(12, listOf(AppDatabase.MIGRATION_11_12))
-
-        connection.prepare("SELECT title, recurrenceStatus FROM shared_expenses").use { statement ->
-            assertTrue(statement.step())
-            assertEquals("Aluguel", statement.getText(0))
-            assertEquals("ACTIVE", statement.getText(1))
-        }
-        connection.prepare("SELECT COUNT(*) FROM shared_expense_recorders").use { statement ->
-            assertTrue(statement.step())
-            assertEquals(0, statement.getInt(0))
+        try {
+            connection.prepare("SELECT title, recurrenceStatus FROM shared_expenses").use { statement ->
+                assertTrue(statement.step())
+                assertEquals("Aluguel", statement.getText(0))
+                assertEquals("ACTIVE", statement.getText(1))
+            }
+            connection.prepare("SELECT COUNT(*) FROM shared_expense_recorders").use { statement ->
+                assertTrue(statement.step())
+                assertEquals(0, statement.getInt(0))
+            }
+        } finally {
+            connection.close()
         }
     }
 
@@ -398,14 +431,17 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(13, listOf(AppDatabase.MIGRATION_12_13))
-
-        connection.prepare("SELECT merchantName FROM expenses WHERE id = '$EXPENSE_ID'").use { statement ->
-            assertTrue(statement.step())
-            assertEquals("Padaria", statement.getText(0))
-        }
-        connection.prepare("SELECT COUNT(*) FROM expense_share_links").use { statement ->
-            assertTrue(statement.step())
-            assertEquals(0, statement.getInt(0))
+        try {
+            connection.prepare("SELECT merchantName FROM expenses WHERE id = '$EXPENSE_ID'").use { statement ->
+                assertTrue(statement.step())
+                assertEquals("Padaria", statement.getText(0))
+            }
+            connection.prepare("SELECT COUNT(*) FROM expense_share_links").use { statement ->
+                assertTrue(statement.step())
+                assertEquals(0, statement.getInt(0))
+            }
+        } finally {
+            connection.close()
         }
     }
 
@@ -422,23 +458,26 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(14, listOf(AppDatabase.MIGRATION_13_14))
-
-        connection.prepare("SELECT merchantName FROM expenses WHERE id = '$EXPENSE_ID'").use { statement ->
-            assertTrue(statement.step())
-            assertEquals("Padaria", statement.getText(0))
-        }
-        listOf(
-            "event_series",
-            "event_editions",
-            "event_stages",
-            "event_limits",
-            "event_links",
-            "event_contributions",
-        ).forEach { table ->
-            connection.prepare("SELECT COUNT(*) FROM $table").use { statement ->
+        try {
+            connection.prepare("SELECT merchantName FROM expenses WHERE id = '$EXPENSE_ID'").use { statement ->
                 assertTrue(statement.step())
-                assertEquals(0, statement.getInt(0))
+                assertEquals("Padaria", statement.getText(0))
             }
+            listOf(
+                "event_series",
+                "event_editions",
+                "event_stages",
+                "event_limits",
+                "event_links",
+                "event_contributions",
+            ).forEach { table ->
+                connection.prepare("SELECT COUNT(*) FROM $table").use { statement ->
+                    assertTrue(statement.step())
+                    assertEquals(0, statement.getInt(0))
+                }
+            }
+        } finally {
+            connection.close()
         }
     }
 
@@ -455,14 +494,64 @@ class MigrationTest {
         }
 
         val connection = helper.runMigrationsAndValidate(15, listOf(AppDatabase.MIGRATION_14_15))
-
-        connection.prepare("SELECT merchantName FROM expenses WHERE id = '$EXPENSE_ID'").use { statement ->
-            assertTrue(statement.step())
-            assertEquals("Padaria", statement.getText(0))
+        try {
+            connection.prepare("SELECT merchantName FROM expenses WHERE id = '$EXPENSE_ID'").use { statement ->
+                assertTrue(statement.step())
+                assertEquals("Padaria", statement.getText(0))
+            }
+            connection.prepare("SELECT COUNT(*) FROM monthly_category_limits").use { statement ->
+                assertTrue(statement.step())
+                assertEquals(0, statement.getInt(0))
+            }
+        } finally {
+            connection.close()
         }
-        connection.prepare("SELECT COUNT(*) FROM monthly_category_limits").use { statement ->
-            assertTrue(statement.step())
-            assertEquals(0, statement.getInt(0))
+    }
+
+    @Test
+    fun `migrate 1 para 15 preserva a despesa e chega na versao atual`() {
+        helper.createDatabase(1).use { connection ->
+            connection
+                .prepare(
+                    """
+                    INSERT INTO expenses (id, merchantName, amount, date, category, notes)
+                    VALUES (1, 'Padaria', 45.9, 1700000000000, 'LAZER', NULL)
+                    """.trimIndent(),
+                ).use { it.step() }
+        }
+
+        val connection =
+            helper.runMigrationsAndValidate(
+                15,
+                listOf(
+                    AppDatabase.MIGRATION_1_2,
+                    AppDatabase.MIGRATION_2_3,
+                    AppDatabase.MIGRATION_3_4,
+                    AppDatabase.MIGRATION_4_5,
+                    AppDatabase.MIGRATION_5_6,
+                    AppDatabase.MIGRATION_6_7,
+                    AppDatabase.MIGRATION_7_8,
+                    AppDatabase.MIGRATION_8_9,
+                    AppDatabase.MIGRATION_9_10,
+                    AppDatabase.MIGRATION_10_11,
+                    AppDatabase.MIGRATION_11_12,
+                    AppDatabase.MIGRATION_12_13,
+                    AppDatabase.MIGRATION_13_14,
+                    AppDatabase.MIGRATION_14_15,
+                ),
+            )
+        try {
+            connection.prepare("SELECT merchantName, amountCents FROM expenses").use { statement ->
+                assertTrue(statement.step())
+                assertEquals("Padaria", statement.getText(0))
+                assertEquals(4590L, statement.getLong(1))
+            }
+            connection.prepare("SELECT COUNT(*) FROM monthly_category_limits").use { statement ->
+                assertTrue(statement.step())
+                assertEquals(0, statement.getInt(0))
+            }
+        } finally {
+            connection.close()
         }
     }
 

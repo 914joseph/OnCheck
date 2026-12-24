@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -50,6 +51,26 @@ class EventContributionViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun `loading starts true then finishes and a read failure fills the message`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val series = repository.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val viewModel = contributionViewModel(repository, series.id)
+
+            assertTrue(viewModel.state.value.isLoading)
+            runCurrent()
+            assertFalse(viewModel.state.value.isLoading)
+
+            val failing = FakeEventRepository()
+            failing.readError = java.io.IOException("Não foi possível carregar o aporte.")
+            val failedSeries = failing.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val failed = contributionViewModel(failing, failedSeries.id)
+            runCurrent()
+            assertFalse(failed.state.value.isLoading)
+            assertEquals("Não foi possível carregar o aporte.", failed.state.value.errorMessage)
+        }
 
     @Test
     fun `a value without a photo raises the collected amount`() =

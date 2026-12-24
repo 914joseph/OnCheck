@@ -52,6 +52,42 @@ class HistoryViewModelTest {
     }
 
     @Test
+    fun `uiState starts loading then shows history and a read failure becomes an error`() =
+        runTest(dispatcher) {
+            val expense =
+                Expense(
+                    id = "1",
+                    merchantName = "Padaria",
+                    amountCents = 1_250,
+                    date = 1_000,
+                    category = ExpenseCategory.ALIMENTACAO,
+                )
+            val viewModel = HistoryViewModel(FakeExpenseRepository(initialExpenses = listOf(expense)), FakeCsvWriter())
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            backgroundScope.launch { viewModel.uiState.collect { } }
+            runCurrent()
+
+            val success = viewModel.uiState.value as UiState.Success
+            assertEquals(
+                listOf("Padaria"),
+                success.data.mapNotNull { (it as? ExpenseHistoryItem.ExpenseItem)?.expense?.merchantName },
+            )
+
+            val failing =
+                HistoryViewModel(
+                    FakeExpenseRepository(
+                        observeError = IllegalStateException("Não foi possível carregar o histórico."),
+                    ),
+                    FakeCsvWriter(),
+                )
+            backgroundScope.launch { failing.uiState.collect { } }
+            runCurrent()
+            val error = failing.uiState.value as UiState.Error
+            assertEquals("Não foi possível carregar o histórico.", error.message)
+        }
+
+    @Test
     fun `search waits for debounce and only queries the last term`() =
         runTest(dispatcher) {
             val repository = FakeExpenseRepository()
@@ -333,6 +369,7 @@ class HistoryViewModelTest {
     private class FakeExpenseRepository(
         initialExpenses: List<Expense> = emptyList(),
         initialCategories: List<ExpenseCategory> = ExpenseCategory.DEFAULT_CATEGORIES,
+        private val observeError: Exception? = null,
     ) : ExpenseRepository {
         val filters = mutableListOf<ExpenseFilter>()
         var cancellations = 0
@@ -347,6 +384,7 @@ class HistoryViewModelTest {
 
         override fun observeExpenses(filter: ExpenseFilter): Flow<List<Expense>> =
             flow {
+                observeError?.let { throw it }
                 filters += filter
                 emitAll(expenses)
             }.onCompletion { cause ->

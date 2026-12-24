@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -35,6 +36,25 @@ class AppearanceViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun `uiState starts loading then shows appearance and a read failure becomes an error`() =
+        runTest(dispatcher) {
+            val viewModel = AppearanceViewModel(FakeAppearancePreferences())
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            runCurrent()
+            assertEquals(ThemeMode.SYSTEM, viewModel.content().themeMode)
+
+            val failing = AppearanceViewModel(FailingAppearancePreferences())
+            backgroundScope.launch { failing.uiState.collect {} }
+            runCurrent()
+            assertEquals(
+                "Não foi possível carregar a aparência.",
+                (failing.uiState.value as UiState.Error).message,
+            )
+        }
 
     @Test
     fun `default theme is system`() =
@@ -120,4 +140,14 @@ private class FakeAppearancePreferences(
     override suspend fun setDynamicColor(enabled: Boolean) {
         state.value = state.value.copy(dynamicColor = enabled)
     }
+}
+
+private class FailingAppearancePreferences : AppearancePreferences {
+    override fun observe(): Flow<AppearanceSettings> = flow { throw IllegalStateException() }
+
+    override suspend fun current(): AppearanceSettings = AppearanceSettings()
+
+    override suspend fun setThemeMode(mode: ThemeMode) = Unit
+
+    override suspend fun setDynamicColor(enabled: Boolean) = Unit
 }

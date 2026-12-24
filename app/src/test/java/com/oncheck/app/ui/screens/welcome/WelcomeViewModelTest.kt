@@ -4,10 +4,11 @@ import com.oncheck.app.R
 import com.oncheck.app.data.remote.SessionManagerImpl
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.repository.GuestModeStore
-import com.oncheck.app.testing.FakeGuestModeStore
 import com.oncheck.app.testing.FakeRemoteAuthDataSource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -42,11 +43,25 @@ class WelcomeViewModelTest {
     @Test
     fun `continuing as guest stores the choice and releases the screen`() =
         runTest(dispatcher) {
-            val sessionManager = SessionManagerImpl(auth, FakeGuestModeStore())
+            val gate = CompletableDeferred<Unit>()
+            val chosen = MutableStateFlow(false)
+            val store =
+                object : GuestModeStore {
+                    override val chosen = chosen
+
+                    override suspend fun markChosen() {
+                        gate.await()
+                        chosen.value = true
+                    }
+                }
+            val sessionManager = SessionManagerImpl(auth, store)
             val viewModel = WelcomeViewModel(sessionManager)
             assertFalse(viewModel.uiState.value.guestReady)
 
             viewModel.continueAsGuest()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.isWorking)
+            gate.complete(Unit)
             runCurrent()
 
             val state = viewModel.uiState.value

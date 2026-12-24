@@ -46,6 +46,17 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `uiState starts loading before the settings arrive`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            runCurrent()
+            assertTrue(viewModel.uiState.value is UiState.Success)
+        }
+
+    @Test
     fun `guest sees visitor account and local-only data`() =
         runTest(dispatcher) {
             val viewModel = viewModel(session = FakeSessionManager(Session.Guest))

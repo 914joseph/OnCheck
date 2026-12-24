@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -38,6 +39,26 @@ class EventCategoryLimitViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun `loading starts true then finishes and a read failure fills the message`() =
+        runTest(dispatcher) {
+            val events = FakeEventRepository()
+            val series = events.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val viewModel = categoryViewModel(events, series.id)
+
+            assertTrue(viewModel.state.value.isLoading)
+            runCurrent()
+            assertFalse(viewModel.state.value.isLoading)
+
+            val failing = FakeEventRepository()
+            failing.readError = java.io.IOException("Não foi possível carregar as categorias.")
+            val failedSeries = failing.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val failed = categoryViewModel(failing, failedSeries.id)
+            runCurrent()
+            assertFalse(failed.state.value.isLoading)
+            assertEquals("Não foi possível carregar as categorias.", failed.state.value.errorMessage)
+        }
 
     @Test
     fun `a category ceiling is stored with the category id`() =

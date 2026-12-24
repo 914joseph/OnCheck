@@ -45,6 +45,7 @@ class NotificationBellViewModelTest {
         runTest(dispatcher) {
             val repository = FakeNotificationRepository()
             val viewModel = NotificationBellViewModel(repository)
+            assertEquals(0, viewModel.unreadCount.value)
             backgroundScope.launch { viewModel.unreadCount.collect { } }
             runCurrent()
 

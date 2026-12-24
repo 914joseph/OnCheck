@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -36,6 +37,33 @@ class FamilyFormViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun `editing starts loading then fills the name and a missing family shows an error`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val family = repository.createFamily("Casa", "user-1")
+            val editing =
+                formViewModel(
+                    repository,
+                    userId = "user-1",
+                    handle = SavedStateHandle(mapOf("familyId" to family.id)),
+                )
+
+            assertTrue(editing.state.value.isLoading)
+            runCurrent()
+            assertFalse(editing.state.value.isLoading)
+            assertEquals("Casa", editing.state.value.name)
+
+            val missing =
+                formViewModel(
+                    repository,
+                    userId = "user-1",
+                    handle = SavedStateHandle(mapOf("familyId" to "missing")),
+                )
+            runCurrent()
+            assertEquals("Família não encontrada.", missing.state.value.errorMessage)
+        }
 
     @Test
     fun `an empty name does not create a family`() =

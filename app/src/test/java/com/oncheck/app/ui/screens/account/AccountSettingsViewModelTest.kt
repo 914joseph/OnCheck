@@ -35,6 +35,17 @@ class AccountSettingsViewModelTest {
     }
 
     @Test
+    fun `uiState starts with the loading session`() =
+        runTest(dispatcher) {
+            val viewModel =
+                AccountSettingsViewModel(
+                    AuthRepositoryImpl(auth, SessionManagerImpl(auth, FakeGuestModeStore(chosen = true))),
+                )
+
+            assertEquals(Session.Loading, viewModel.uiState.value.session)
+        }
+
+    @Test
     fun `an authenticated session shows the account e-mail`() =
         runTest(dispatcher) {
             auth.signInWithEmail("a@example.test", "senha-boa")

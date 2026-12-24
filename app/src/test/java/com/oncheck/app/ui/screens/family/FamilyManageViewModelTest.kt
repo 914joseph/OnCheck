@@ -54,6 +54,25 @@ class FamilyManageViewModelTest {
     }
 
     @Test
+    fun `uiState stays loading while the session is loading`() =
+        runTest(dispatcher) {
+            val viewModel =
+                FamilyManageViewModel(
+                    SavedStateHandle(mapOf("familyId" to "missing")),
+                    FakeSessionManager(Session.Loading),
+                    FakeFamilyRepository(),
+                    FakeFamilyInviteRepository(),
+                    FakeProfiles(),
+                    FakeSharedExpenseRepository(),
+                )
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            runCurrent()
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+        }
+
+    @Test
     fun `the owner promotes a member to admin and demotes them back`() =
         runTest(dispatcher) {
             val repository = FakeFamilyRepository()

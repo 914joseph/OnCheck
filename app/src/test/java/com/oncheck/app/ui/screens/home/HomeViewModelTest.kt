@@ -14,6 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -42,6 +44,26 @@ class HomeViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun `uiState starts loading then shows the month and a read failure becomes an error`() =
+        runTest(dispatcher) {
+            val repository = FakeExpenseRepository(initialExpenses = listOf(expense("a")))
+            val viewModel = homeViewModel(repository)
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            collectHome(viewModel)
+            runCurrent()
+
+            val content = (viewModel.uiState.value as UiState.Success).data
+            assertEquals(listOf("a"), content.expenses.map { it.id })
+
+            val failing = homeViewModel(FakeExpenseRepository(observeError = IllegalStateException("falhou")))
+            collectHome(failing)
+            runCurrent()
+            val error = failing.uiState.value as UiState.Error
+            assertEquals("falhou", error.message)
+        }
 
     @Test
     fun `toggle selection enters the mode and ends it when the last id is removed`() =
@@ -354,6 +376,7 @@ class HomeViewModelTest {
         initialExpenses: List<Expense> = emptyList(),
         private val deleteError: Exception? = null,
         private val restoreError: Exception? = null,
+        private val observeError: Exception? = null,
     ) : ExpenseRepository {
         val deletedBatches = mutableListOf<List<String>>()
         val restoredBatches = mutableListOf<List<String>>()
@@ -365,7 +388,11 @@ class HomeViewModelTest {
             expenses.value = updated
         }
 
-        override fun observeExpenses(): Flow<List<Expense>> = expenses
+        override fun observeExpenses(): Flow<List<Expense>> =
+            flow {
+                observeError?.let { throw it }
+                emitAll(expenses)
+            }
 
         override fun observeExpenses(filter: ExpenseFilter): Flow<List<Expense>> = expenses
 

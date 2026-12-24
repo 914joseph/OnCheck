@@ -1,14 +1,19 @@
 package com.oncheck.app.ui.screens.family.expense
 
 import androidx.lifecycle.SavedStateHandle
+import com.oncheck.app.domain.model.Family
 import com.oncheck.app.domain.model.RegistrationMode
+import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.testing.FakeFamilyRepository
 import com.oncheck.app.testing.FakeSessionManager
 import com.oncheck.app.testing.FakeSharedExpenseRepository
 import com.oncheck.app.testing.authenticatedSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -16,6 +21,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -34,6 +40,46 @@ class FamilyExpenseCreateViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun `session loading keeps the form loading then families arrive or a read fails`() =
+        runTest(dispatcher) {
+            val families = FakeFamilyRepository()
+            val family = families.createFamily("Casa", "user-1")
+            val loading =
+                FamilyExpenseCreateViewModel(
+                    SavedStateHandle(
+                        mapOf("familyId" to family.id, "title" to "", "amountCents" to -1L, "date" to ""),
+                    ),
+                    FakeSessionManager(Session.Loading),
+                    families,
+                    FakeSharedExpenseRepository(),
+                )
+            runCurrent()
+            assertTrue(loading.state.value.isLoading)
+
+            val viewModel = createViewModel(families, FakeSharedExpenseRepository(), family.id)
+            runCurrent()
+            assertFalse(viewModel.state.value.isLoading)
+            assertEquals(
+                listOf("Casa"),
+                viewModel.state.value.families
+                    .map { it.name },
+            )
+
+            val failing =
+                FamilyExpenseCreateViewModel(
+                    SavedStateHandle(
+                        mapOf("familyId" to family.id, "title" to "", "amountCents" to -1L, "date" to ""),
+                    ),
+                    FakeSessionManager(authenticatedSession("user-1")),
+                    FailingFamilies(families),
+                    FakeSharedExpenseRepository(),
+                )
+            runCurrent()
+            assertFalse(failing.state.value.isLoading)
+            assertEquals("Não foi possível carregar a família.", failing.state.value.errorMessage)
+        }
 
     @Test
     fun `saving stores the expense and the cycle`() =
@@ -178,4 +224,13 @@ class FamilyExpenseCreateViewModelTest {
         families,
         expenses,
     )
+}
+
+private class FailingFamilies(
+    private val delegate: FakeFamilyRepository,
+) : FamilyRepository by delegate {
+    override fun observeFamilies(userId: String): Flow<List<Family>> =
+        flow {
+            throw IllegalStateException("Não foi possível carregar a família.")
+        }
 }

@@ -13,8 +13,10 @@ import com.oncheck.app.testing.authenticatedSession
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -49,6 +51,19 @@ class SharedNoteViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun `uiState starts loading before the link opens`() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val shares = FakeExpenseShareRepository().also { it.openShare(token, snapshot) }
+            val viewModel = viewModel(shares, FakeSessionManager())
+
+            assertEquals(UiState.Loading, viewModel.uiState.value)
+            runCurrent()
+            assertEquals("Padaria", (viewModel.uiState.value as UiState.Success).data.snapshot.merchantName)
+            Dispatchers.setMain(dispatcher)
+        }
 
     @Test
     fun `open link shows the snapshot without requiring a session`() =

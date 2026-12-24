@@ -102,6 +102,8 @@ class ForgotPasswordViewModelTest {
 
             viewModel.onEmailChange("a@example.test")
             viewModel.send()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.isSubmitting)
             viewModel.send()
             runCurrent()
             advanceTimeBy(1_001)

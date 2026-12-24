@@ -1,15 +1,18 @@
 package com.oncheck.app.ui.screens.family
 
 import com.oncheck.app.domain.model.FamilyInvite
+import com.oncheck.app.domain.model.InviteActionResult
 import com.oncheck.app.domain.model.InviteClosedReason
 import com.oncheck.app.domain.model.InviteStatus
 import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.model.UserProfile
+import com.oncheck.app.domain.repository.FamilyInviteRepository
 import com.oncheck.app.domain.repository.ProfileRepository
 import com.oncheck.app.testing.FakeFamilyInviteRepository
 import com.oncheck.app.testing.FakeSessionManager
 import com.oncheck.app.testing.authenticatedSession
 import com.oncheck.app.ui.navigation.PendingInviteLink
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -72,14 +75,25 @@ class FamilyInviteViewModelTest {
     fun `accept joins once and a repeat stays closed`() =
         runTest(dispatcher) {
             val invites = invites()
-            val viewModel = viewModel(invites, FakeSessionManager(authenticatedSession("user-2")))
+            val gate = CompletableDeferred<Unit>()
+            val viewModel =
+                FamilyInviteViewModel(
+                    PendingInviteLink(),
+                    FakeSessionManager(authenticatedSession("user-2")),
+                    DelayedInvites(invites, gate),
+                    Names(),
+                )
             viewModel.open("Casa12ab")
             runCurrent()
 
             viewModel.accept()
             runCurrent()
+            assertTrue(viewModel.submitting.value)
+            gate.complete(Unit)
+            runCurrent()
 
             assertEquals(FAMILY_ID, viewModel.acceptedFamilyId.value)
+            assertTrue(!viewModel.submitting.value)
             viewModel.consumeAccepted()
             viewModel.open("Casa12ab")
             runCurrent()
@@ -140,6 +154,21 @@ class FamilyInviteViewModelTest {
         invites: FakeFamilyInviteRepository,
         session: FakeSessionManager,
     ) = FamilyInviteViewModel(PendingInviteLink(), session, invites, Names())
+
+    private class DelayedInvites(
+        private val delegate: FakeFamilyInviteRepository,
+        private val gate: CompletableDeferred<Unit>,
+    ) : FamilyInviteRepository by delegate {
+        override suspend fun accept(
+            code: String,
+            userId: String,
+            memberName: String,
+            now: Long,
+        ): InviteActionResult {
+            gate.await()
+            return delegate.accept(code, userId, memberName, now)
+        }
+    }
 
     private class Names : ProfileRepository {
         override suspend fun load() = UserProfile(displayName = "Bia", avatarJpeg = null)
