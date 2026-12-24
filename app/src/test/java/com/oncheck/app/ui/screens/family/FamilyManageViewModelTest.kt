@@ -14,7 +14,9 @@ import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
 import com.oncheck.app.domain.model.UserProfile
+import com.oncheck.app.domain.repository.EventFamilySyncRepository
 import com.oncheck.app.domain.repository.ProfileRepository
+import com.oncheck.app.testing.FakeEventRepository
 import com.oncheck.app.testing.FakeFamilyInviteRepository
 import com.oncheck.app.testing.FakeFamilyRepository
 import com.oncheck.app.testing.FakeSessionManager
@@ -64,6 +66,8 @@ class FamilyManageViewModelTest {
                     FakeFamilyInviteRepository(),
                     FakeProfiles(),
                     FakeSharedExpenseRepository(),
+                    FakeEventRepository(),
+                    EventFamilySyncRepository.None,
                 )
 
             assertEquals(UiState.Loading, viewModel.uiState.value)
@@ -336,6 +340,8 @@ class FamilyManageViewModelTest {
                     FakeFamilyInviteRepository(),
                     FakeProfiles(),
                     FakeSharedExpenseRepository(),
+                    FakeEventRepository(),
+                    EventFamilySyncRepository.None,
                 )
             backgroundScope.launch { guest.uiState.collect {} }
             runCurrent()
@@ -374,6 +380,8 @@ class FamilyManageViewModelTest {
         invites,
         FakeProfiles(),
         expenses,
+        FakeEventRepository(),
+        EventFamilySyncRepository.None,
     )
 
     private fun TestScope.collectContent(viewModel: FamilyManageViewModel): FamilyManageContent {

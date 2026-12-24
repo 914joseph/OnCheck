@@ -57,7 +57,9 @@ object HistoryRoute
 object EventListRoute
 
 @Serializable
-object EventCreateRoute
+data class EventCreateRoute(
+    val familyId: String = "",
+)
 
 @Serializable
 data class EventDetailRoute(

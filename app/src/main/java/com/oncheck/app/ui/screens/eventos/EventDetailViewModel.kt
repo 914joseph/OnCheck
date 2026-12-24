@@ -11,10 +11,14 @@ import com.oncheck.app.domain.model.EventLimitKind
 import com.oncheck.app.domain.model.EventLink
 import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.EventRules
+import com.oncheck.app.domain.model.EventScope
+import com.oncheck.app.domain.model.EventSeries
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.repository.EventFamilySyncRepository
 import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.domain.repository.ExpenseRepository
+import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -52,6 +56,7 @@ data class EventDetailContent(
     val endsAt: Long,
     val recurrence: EventRecurrence,
     val status: EventEditionStatus,
+    val scope: EventScope,
     val plannedCents: Long,
     val raisedCents: Long,
     val spentCents: Long,
@@ -79,6 +84,8 @@ class EventDetailViewModel
         savedStateHandle: SavedStateHandle,
         private val repository: EventRepository,
         private val expenses: ExpenseRepository,
+        private val sessionManager: SessionManager,
+        private val familySync: EventFamilySyncRepository,
     ) : ViewModel() {
         private val seriesId: String = requireNotNull(savedStateHandle["seriesId"])
 
@@ -88,120 +95,40 @@ class EventDetailViewModel
         private val _actionError = MutableStateFlow<String?>(null)
         val actionError = _actionError.asStateFlow()
 
+        init {
+            viewModelScope.launch { syncFamilySeries() }
+        }
+
         val uiState: StateFlow<UiState<EventDetailContent>> =
             repository
                 .observeSeries(seriesId)
                 .flatMapLatest { series ->
-                    if (series == null) {
-                        flowOf(UiState.Error(NOT_FOUND))
-                    } else {
-                        repository.observeEditions(series.id).flatMapLatest { editions ->
-                            val edition = editions.current()
-                            if (edition == null) {
-                                flowOf(UiState.Error(EDITION_NOT_FOUND))
+                    when {
+                        series == null -> flowOf(UiState.Error(NOT_FOUND))
+                        // Evento da família: só membro ativo vê. Quem saiu nem sabe que existe.
+                        series.scope == EventScope.FAMILIA -> {
+                            val userId = sessionManager.currentUserId()
+                            if (userId != null && isActiveMember(series.familyId.orEmpty(), userId)) {
+                                observe(series, userId)
                             } else {
-                                combine(
-                                    repository.observeStages(edition.id),
-                                    repository.observeLinks(edition.id),
-                                    repository.observeContributions(edition.id),
-                                    repository.observeLimits(edition.id),
-                                    expenses.observeCategories(),
-                                ) { stages, links, contributions, limits, categories ->
-                                    DetailSnapshot(stages, links, contributions, limits, categories)
-                                }.mapLatest { snapshot ->
-                                    val current =
-                                        repository.observeEdition(edition.id).first() ?: edition
-                                    val totals = repository.getTotals(current.id)
-                                    val linked = repository.getLinkedExpenses(current.id)
-                                    val canMutate = EventRules.canAcceptExpense(current.status)
-                                    val canOpenNextEdition =
-                                        series.recurrence != EventRecurrence.UNICA &&
-                                            current.status == EventEditionStatus.ENCERRADO
-                                    val labels = snapshot.categories.associate { it.id to it.label }
-                                    UiState.Success(
-                                        EventDetailContent(
-                                            seriesId = series.id,
-                                            editionId = current.id,
-                                            name = series.name,
-                                            startsAt = current.startsAt,
-                                            endsAt = current.endsAt,
-                                            recurrence = series.recurrence,
-                                            status = current.status,
-                                            plannedCents = totals.plannedCents,
-                                            raisedCents = totals.raisedCents,
-                                            spentCents = totals.spentCents,
-                                            sumCents =
-                                                EventRules.editionSum(
-                                                    snapshot.stages,
-                                                    snapshot.links,
-                                                    linked,
-                                                ),
-                                            differenceCents =
-                                                EventRules.editionDifference(
-                                                    snapshot.stages,
-                                                    snapshot.links,
-                                                    linked,
-                                                ),
-                                            stages =
-                                                snapshot.stages.map { stage ->
-                                                    val noteCents =
-                                                        EventRules.stageNoteCents(
-                                                            stage.id,
-                                                            snapshot.links,
-                                                            linked,
-                                                        )
-                                                    EventStageRow(
-                                                        stage = stage,
-                                                        noteCents = noteCents,
-                                                        differenceCents =
-                                                            EventRules.stageDifferenceCents(
-                                                                stage.plannedAmountCents,
-                                                                noteCents,
-                                                            ),
-                                                    )
-                                                },
-                                            ceilingCents =
-                                                snapshot.limits.eventLimit(EventLimitKind.TETO)?.amountCents,
-                                            goalCents =
-                                                snapshot.limits.eventLimit(EventLimitKind.META)?.amountCents,
-                                            categoryLimits =
-                                                snapshot.limits
-                                                    .filter {
-                                                        it.kind == EventLimitKind.TETO &&
-                                                            it.categoryId != null
-                                                    }.map { limit ->
-                                                        EventCategoryLimitRow(
-                                                            limit = limit,
-                                                            categoryLabel =
-                                                                labels[limit.categoryId]
-                                                                    ?: ExpenseCategory
-                                                                        .fromValue(
-                                                                            limit.categoryId.orEmpty(),
-                                                                        ).label,
-                                                        )
-                                                    },
-                                            ceilingWarnings =
-                                                EventRules.ceilingWarnings(snapshot.limits, linked),
-                                            contributions = snapshot.contributions,
-                                            canCloseOrCancel = canMutate,
-                                            canEditStages = canMutate,
-                                            canEditLimits = canMutate,
-                                            canAddContribution = canMutate,
-                                            canOpenNextEdition = canOpenNextEdition,
-                                            refusesNewExpense = !canMutate,
-                                        ),
-                                    )
-                                }
+                                flowOf(UiState.Error(NOT_FOUND))
                             }
                         }
+                        else -> observe(series, null)
                     }
                 }.catch { exception ->
                     emit(UiState.Error(exception.message ?: LOAD_ERROR))
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
-        fun closeEdition() = mutate { editionId -> repository.closeEdition(editionId) }
+        fun closeEdition() =
+            mutate { editionId ->
+                repository.closeEdition(editionId, actorUserId = sessionUserId())
+            }
 
-        fun cancelEdition() = mutate { editionId -> repository.cancelEdition(editionId) }
+        fun cancelEdition() =
+            mutate { editionId ->
+                repository.cancelEdition(editionId, actorUserId = sessionUserId())
+            }
 
         fun openNextEdition() = mutate { repository.openNextEdition(seriesId) }
 
@@ -213,14 +140,163 @@ class EventDetailViewModel
             _actionError.value = null
         }
 
+        /** Ao abrir o evento da família, publica o que mudou e puxa o resto. Sem rede, fica o local. */
+        private suspend fun syncFamilySeries() {
+            val series =
+                try {
+                    repository.observeSeries(seriesId).first()
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    // O fluxo da tela mostra o erro. Aqui só se evita duplicar a falha.
+                    null
+                } ?: return
+            val familyId = series.familyId.takeIf { series.scope == EventScope.FAMILIA } ?: return
+            val userId = sessionUserId() ?: return
+            publish(familyId, userId)
+        }
+
+        private suspend fun publish(
+            familyId: String,
+            userId: String,
+        ) {
+            try {
+                familySync.syncFamily(familyId, userId)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                // A tela segue com o que está no aparelho. A próxima abertura tenta de novo.
+            }
+        }
+
+        private fun observe(
+            series: EventSeries,
+            userId: String?,
+        ) = repository.observeEditions(series.id).flatMapLatest { editions ->
+            val edition = editions.current()
+            if (edition == null) {
+                flowOf(UiState.Error(EDITION_NOT_FOUND))
+            } else {
+                combine(
+                    repository.observeStages(edition.id),
+                    repository.observeLinks(edition.id),
+                    repository.observeContributions(edition.id),
+                    repository.observeLimits(edition.id),
+                    expenses.observeCategories(),
+                ) { stages, links, contributions, limits, categories ->
+                    DetailSnapshot(stages, links, contributions, limits, categories)
+                }.mapLatest { snapshot ->
+                    val current = repository.observeEdition(edition.id).first() ?: edition
+                    val totals = repository.getTotals(current.id)
+                    val linked = repository.getLinkedExpenses(current.id)
+                    val canMutate = EventRules.canAcceptExpense(current.status)
+                    val canOpenNextEdition =
+                        series.scope == EventScope.PESSOAL &&
+                            series.recurrence != EventRecurrence.UNICA &&
+                            current.status == EventEditionStatus.ENCERRADO
+                    val role = userId?.let { repository.familyRole(series.familyId.orEmpty(), it) }
+                    val canClose =
+                        series.scope == EventScope.PESSOAL ||
+                            (role != null && EventRules.canCloseFamilyEdition(role))
+                    val labels = snapshot.categories.associate { it.id to it.label }
+                    UiState.Success(
+                        EventDetailContent(
+                            seriesId = series.id,
+                            editionId = current.id,
+                            name = series.name,
+                            startsAt = current.startsAt,
+                            endsAt = current.endsAt,
+                            recurrence = series.recurrence,
+                            status = current.status,
+                            scope = series.scope,
+                            plannedCents = totals.plannedCents,
+                            raisedCents = totals.raisedCents,
+                            spentCents = totals.spentCents,
+                            sumCents =
+                                EventRules.editionSum(
+                                    snapshot.stages,
+                                    snapshot.links,
+                                    linked,
+                                ),
+                            differenceCents =
+                                EventRules.editionDifference(
+                                    snapshot.stages,
+                                    snapshot.links,
+                                    linked,
+                                ),
+                            stages =
+                                snapshot.stages.map { stage ->
+                                    val noteCents =
+                                        EventRules.stageNoteCents(
+                                            stage.id,
+                                            snapshot.links,
+                                            linked,
+                                        )
+                                    EventStageRow(
+                                        stage = stage,
+                                        noteCents = noteCents,
+                                        differenceCents =
+                                            EventRules.stageDifferenceCents(
+                                                stage.plannedAmountCents,
+                                                noteCents,
+                                            ),
+                                    )
+                                },
+                            ceilingCents =
+                                snapshot.limits.eventLimit(EventLimitKind.TETO)?.amountCents,
+                            goalCents =
+                                snapshot.limits.eventLimit(EventLimitKind.META)?.amountCents,
+                            categoryLimits =
+                                snapshot.limits
+                                    .filter {
+                                        it.kind == EventLimitKind.TETO &&
+                                            it.categoryId != null
+                                    }.map { limit ->
+                                        EventCategoryLimitRow(
+                                            limit = limit,
+                                            categoryLabel =
+                                                labels[limit.categoryId]
+                                                    ?: ExpenseCategory
+                                                        .fromValue(
+                                                            limit.categoryId.orEmpty(),
+                                                        ).label,
+                                        )
+                                    },
+                            ceilingWarnings =
+                                EventRules.ceilingWarnings(snapshot.limits, linked),
+                            contributions = snapshot.contributions,
+                            canCloseOrCancel = canMutate && canClose,
+                            canEditStages = canMutate,
+                            canEditLimits = canMutate,
+                            canAddContribution = canMutate,
+                            canOpenNextEdition = canOpenNextEdition,
+                            refusesNewExpense = !canMutate,
+                        ),
+                    )
+                }
+            }
+        }
+
+        private suspend fun isActiveMember(
+            familyId: String,
+            userId: String,
+        ): Boolean = runCatching { repository.requireActiveMember(familyId, userId) }.isSuccess
+
+        private fun sessionUserId(): String? = sessionManager.currentUserId()
+
         private fun mutate(action: suspend (String) -> Unit) {
             if (_isSubmitting.value) return
-            val editionId = (uiState.value as? UiState.Success)?.data?.editionId ?: return
+            val content = (uiState.value as? UiState.Success)?.data ?: return
             _isSubmitting.value = true
             viewModelScope.launch {
                 try {
-                    action(editionId)
-                    repository.observeEdition(editionId).first()
+                    action(content.editionId)
+                    repository.observeEdition(content.editionId).first()
+                    if (content.scope == EventScope.FAMILIA) {
+                        val familyId = repository.observeSeries(content.seriesId).first()?.familyId
+                        val userId = sessionUserId()
+                        if (familyId != null && userId != null) publish(familyId, userId)
+                    }
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: Exception) {

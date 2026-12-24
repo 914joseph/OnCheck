@@ -10,10 +10,13 @@ import com.oncheck.app.domain.model.EventSeries
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.EventTotals
 import com.oncheck.app.domain.model.Expense
+import com.oncheck.app.domain.model.FamilyRole
 import kotlinx.coroutines.flow.Flow
 
 interface EventRepository {
     fun observePersonalSeries(): Flow<List<EventSeries>>
+
+    fun observeFamilySeries(familyId: String): Flow<List<EventSeries>>
 
     fun observeSeries(id: String): Flow<EventSeries?>
 
@@ -44,6 +47,28 @@ interface EventRepository {
         now: Long = System.currentTimeMillis(),
     ): EventSeries
 
+    /** Grava a série da família e a primeira edição na mesma transação. Exige membro ativo. */
+    suspend fun createFamilySeries(
+        familyId: String,
+        actorUserId: String,
+        name: String,
+        recurrence: EventRecurrence,
+        startsAt: Long,
+        endsAt: Long,
+        now: Long = System.currentTimeMillis(),
+    ): EventSeries
+
+    suspend fun requireActiveMember(
+        familyId: String,
+        actorUserId: String,
+    )
+
+    /** Papel de quem é membro ativo da família, para decidir o que a tela oferece. */
+    suspend fun familyRole(
+        familyId: String,
+        userId: String,
+    ): FamilyRole?
+
     suspend fun updateSeries(
         series: EventSeries,
         now: Long = System.currentTimeMillis(),
@@ -64,14 +89,21 @@ interface EventRepository {
         now: Long = System.currentTimeMillis(),
     )
 
+    /**
+     * Evento pessoal encerra sem conta. Evento da família exige [actorUserId] dono ou admin
+     * ativo da família; os outros recebem recusa e nada muda.
+     */
     suspend fun closeEdition(
         id: String,
         now: Long = System.currentTimeMillis(),
+        actorUserId: String? = null,
     ): EventEdition
 
+    /** Mesma regra de papel de [closeEdition]. */
     suspend fun cancelEdition(
         id: String,
         now: Long = System.currentTimeMillis(),
+        actorUserId: String? = null,
     ): EventEdition
 
     suspend fun deleteEdition(
@@ -142,6 +174,9 @@ interface EventRepository {
         now: Long = System.currentTimeMillis(),
     )
 
-    /** Sair da família só desfaz o vínculo. A despesa permanece. */
+    /**
+     * Desfaz todos os vínculos das edições da família, para quando a família inteira deixa de
+     * valer. Na saída de um membro use a versão por pessoa, senão o evento some para quem ficou.
+     */
     suspend fun unlinkFamily(familyId: String)
 }

@@ -51,13 +51,14 @@ data class EventLinkEntity(
         fun fromDomain(
             link: EventLink,
             now: Long,
+            syncStatus: SyncStatus = SyncStatus.LOCAL,
         ) = EventLinkEntity(
             expenseId = link.expenseId,
             editionId = link.editionId,
             stageId = link.stageId,
             createdAt = now,
             updatedAt = now,
-            syncStatus = SyncStatus.LOCAL,
+            syncStatus = syncStatus,
         )
     }
 }

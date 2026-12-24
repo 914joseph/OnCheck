@@ -48,6 +48,7 @@ data class EventLimitEntity(
         fun fromDomain(
             limit: EventLimit,
             now: Long,
+            syncStatus: SyncStatus = SyncStatus.LOCAL,
         ) = EventLimitEntity(
             id = limit.id,
             editionId = limit.editionId,
@@ -56,7 +57,7 @@ data class EventLimitEntity(
             categoryId = limit.categoryId,
             createdAt = now,
             updatedAt = now,
-            syncStatus = SyncStatus.LOCAL,
+            syncStatus = syncStatus,
         )
     }
 }

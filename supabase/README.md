@@ -66,6 +66,8 @@ npx --yes supabase@3.5.0 <comando>
 14. `20261222100000_expense_share_links.sql`: Link da nota com token opaco, validade de 7 dias, instantâneo e bucket privado `shared-receipts`. `anon` resolve o token e lê a foto só enquanto o link está ativo.
 15. `20261222110000_current_expense_share_columns.sql`: Qualifica `expires_at` em `current_expense_share`. Sem isso, o Postgres recusa a função com coluna ambígua e o detalhe não lê o link ativo.
 16. `20261222120000_shared_receipts_anon_read.sql`: A leitura da foto compartilhada passa por `private.shared_receipt_is_readable`. Sem isso, `anon` e a outra conta recebiam 403, porque a policy consultava `expense_share_links` sem `SELECT` para esses papéis.
+17. `20261224120000_event_family_schema.sql`: Tabelas do evento da família (`event_series`, `event_editions`, `event_stages`, `event_limits`, `event_links`, `event_contributions`). Série pessoal não entra.
+18. `20261224120100_event_family_rls.sql`: RLS por membro ativo da família da série. `anon` não lê.
 
 ---
 

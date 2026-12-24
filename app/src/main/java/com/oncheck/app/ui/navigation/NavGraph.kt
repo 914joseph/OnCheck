@@ -219,7 +219,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
         composable<EventListRoute> {
             EventListScreen(
                 onBack = { navController.popBackStack() },
-                onCreate = { navController.navigate(EventCreateRoute) },
+                onCreate = { navController.navigate(EventCreateRoute()) },
                 onOpen = { id -> navController.navigate(EventDetailRoute(id)) },
             )
         }
@@ -473,6 +473,8 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                     navController.navigate(FamilyExpenseCreateRoute(familyId = familyId))
                 },
                 onOpenExpense = { id -> navController.navigate(FamilyExpenseDetailRoute(id)) },
+                onCreateEvent = { navController.navigate(EventCreateRoute(familyId = familyId)) },
+                onOpenEvent = { id -> navController.navigate(EventDetailRoute(id)) },
             )
         }
         composable<FamilyExpenseCreateRoute> {

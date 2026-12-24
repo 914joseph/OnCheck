@@ -47,6 +47,9 @@ object EventRules {
         require(canMutatePlan(status)) { "Este evento não aceita nota nova." }
     }
 
+    /** Na edição da família, só dono ou admin encerra ou cancela. Membro comum só acompanha. */
+    fun canCloseFamilyEdition(role: FamilyRole): Boolean = role == FamilyRole.OWNER || role == FamilyRole.ADMIN
+
     fun requireWholeExpense(
         expenseAmountCents: Long,
         linkedAmountCents: Long,

@@ -50,6 +50,8 @@ import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.model.Recurrence
 import com.oncheck.app.domain.model.RecurrenceStatus
 import com.oncheck.app.ui.common.UiState
+import com.oncheck.app.ui.common.formatDate
+import com.oncheck.app.ui.screens.eventos.labelRes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,6 +61,8 @@ fun FamilyManageScreen(
     onClose: () -> Unit,
     onCreateExpense: () -> Unit,
     onOpenExpense: (String) -> Unit,
+    onCreateEvent: () -> Unit,
+    onOpenEvent: (String) -> Unit,
     viewModel: FamilyManageViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -208,6 +212,8 @@ fun FamilyManageScreen(
                     onInvite = viewModel::invite,
                     onCreateExpense = onCreateExpense,
                     onOpenExpense = onOpenExpense,
+                    onCreateEvent = onCreateEvent,
+                    onOpenEvent = onOpenEvent,
                 )
             else ->
                 Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
@@ -236,6 +242,8 @@ private fun ManageBody(
     onInvite: () -> Unit,
     onCreateExpense: () -> Unit,
     onOpenExpense: (String) -> Unit,
+    onCreateEvent: () -> Unit,
+    onOpenEvent: (String) -> Unit,
 ) {
     Column(
         modifier =
@@ -304,6 +312,25 @@ private fun ManageBody(
         } else {
             content.expenses.forEach { expense ->
                 ExpenseRow(expense, onOpen = onOpenExpense)
+            }
+        }
+        Text(
+            stringResource(R.string.family_events),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedButton(onClick = onCreateEvent, enabled = !isSubmitting, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.family_event_create))
+        }
+        if (content.events.isEmpty()) {
+            Text(
+                stringResource(R.string.family_events_empty),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            content.events.forEach { event ->
+                FamilyEventRowItem(event, onOpen = onOpenEvent)
             }
         }
         OutlinedButton(
@@ -405,6 +432,31 @@ private fun ExpenseRow(
                 Text(stringResource(cycleLabel(status)), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun FamilyEventRowItem(
+    event: FamilyEventRow,
+    onOpen: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clickable { onOpen(event.seriesId) },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(event.name, style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(
+                R.string.event_interval,
+                formatDate(event.startsAt),
+                formatDate(event.endsAt),
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stringResource(event.status.labelRes()),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

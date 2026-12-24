@@ -6,13 +6,20 @@ import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.EventLimitKind
 import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.EventRules
+import com.oncheck.app.domain.model.EventScope
+import com.oncheck.app.domain.model.EventSeries
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseFilter
+import com.oncheck.app.domain.model.FamilyRole
+import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.model.TrashedExpense
+import com.oncheck.app.domain.repository.EventFamilySyncRepository
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.testing.FakeEventRepository
+import com.oncheck.app.testing.FakeSessionManager
+import com.oncheck.app.testing.authenticatedSession
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -534,13 +541,95 @@ class EventDetailViewModelTest {
             assertEquals("Não foi possível carregar o evento.", (state as UiState.Error).message)
         }
 
+    @Test
+    fun `an active member opens the family event and publishes it`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            repository.seedActiveMember("fam", "owner")
+            val series = familySeries(repository, "owner")
+            val sync = RecordingSync()
+            val viewModel =
+                detailViewModel(
+                    repository,
+                    series.id,
+                    FakeSessionManager(authenticatedSession("owner")),
+                    sync,
+                )
+
+            val content = collectContent(viewModel)
+
+            assertEquals(EventScope.FAMILIA, content.scope)
+            assertTrue(content.canCloseOrCancel)
+            assertEquals(listOf("fam" to "owner"), sync.calls)
+        }
+
+    @Test
+    fun `a plain member sees the closed family event without reopening it`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            repository.seedActiveMember("fam", "member", role = FamilyRole.MEMBER)
+            val series = familySeries(repository, "member", recurrence = EventRecurrence.MENSAL)
+            val edition = repository.observeEditions(series.id).first().single()
+            repository.seedEdition(edition.copy(status = EventEditionStatus.ENCERRADO))
+            val viewModel =
+                detailViewModel(
+                    repository,
+                    series.id,
+                    FakeSessionManager(authenticatedSession("member")),
+                )
+
+            val content = collectContent(viewModel)
+
+            assertTrue(content.refusesNewExpense)
+            assertFalse(content.canCloseOrCancel)
+            assertFalse(content.canOpenNextEdition)
+        }
+
+    @Test
+    fun `someone outside the family does not see the family event`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            repository.seedActiveMember("fam", "owner")
+            val series = familySeries(repository, "owner")
+            val outsider =
+                detailViewModel(repository, series.id, FakeSessionManager(authenticatedSession("other")))
+            val guest = detailViewModel(repository, series.id, FakeSessionManager(Session.Guest))
+            backgroundScope.launch { outsider.uiState.collect {} }
+            backgroundScope.launch { guest.uiState.collect {} }
+            runCurrent()
+
+            assertEquals("Evento não encontrado.", (outsider.uiState.value as UiState.Error).message)
+            assertEquals("Evento não encontrado.", (guest.uiState.value as UiState.Error).message)
+        }
+
+    private suspend fun familySeries(
+        repository: FakeEventRepository,
+        userId: String,
+        recurrence: EventRecurrence = EventRecurrence.UNICA,
+    ): EventSeries = repository.createFamilySeries("fam", userId, "Churrasco", recurrence, 10L, 20L)
+
+    private class RecordingSync : EventFamilySyncRepository {
+        val calls = mutableListOf<Pair<String, String>>()
+
+        override suspend fun syncFamily(
+            familyId: String,
+            actorUserId: String,
+        ) {
+            calls += familyId to actorUserId
+        }
+    }
+
     private fun detailViewModel(
         repository: FakeEventRepository,
         seriesId: String,
+        session: FakeSessionManager = FakeSessionManager(),
+        familySync: EventFamilySyncRepository = EventFamilySyncRepository.None,
     ) = EventDetailViewModel(
         SavedStateHandle(mapOf("seriesId" to seriesId)),
         repository,
         FakeCategoriesRepository(),
+        session,
+        familySync,
     )
 
     private fun localMillis(

@@ -84,4 +84,30 @@ interface RemoteDataSource {
 
     suspend fun resolveExpenseShare(token: String): RemoteExpenseShareResolution =
         RemoteExpenseShareResolution(outcome = "NOT_FOUND")
+
+    /** Séries da família visíveis pelo RLS. O padrão devolve lista vazia. */
+    suspend fun fetchEventSeries(familyId: String): List<RemoteEventSeries> = emptyList()
+
+    suspend fun upsertEventSeries(rows: List<RemoteEventSeriesWrite>) = Unit
+
+    /** Edições das séries informadas. Lista vazia não consulta o servidor. */
+    suspend fun fetchEventEditions(seriesIds: List<String>): List<RemoteEventEdition> = emptyList()
+
+    suspend fun upsertEventEditions(rows: List<RemoteEventEditionWrite>) = Unit
+
+    suspend fun fetchEventStages(editionIds: List<String>): List<RemoteEventStage> = emptyList()
+
+    suspend fun upsertEventStages(rows: List<RemoteEventStageWrite>) = Unit
+
+    suspend fun fetchEventLimits(editionIds: List<String>): List<RemoteEventLimit> = emptyList()
+
+    suspend fun upsertEventLimits(rows: List<RemoteEventLimitWrite>) = Unit
+
+    suspend fun fetchEventLinks(editionIds: List<String>): List<RemoteEventLink> = emptyList()
+
+    suspend fun upsertEventLinks(rows: List<RemoteEventLinkWrite>) = Unit
+
+    suspend fun fetchEventContributions(editionIds: List<String>): List<RemoteEventContribution> = emptyList()
+
+    suspend fun upsertEventContributions(rows: List<RemoteEventContributionWrite>) = Unit
 }

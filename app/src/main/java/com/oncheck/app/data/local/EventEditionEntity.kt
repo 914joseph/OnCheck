@@ -50,6 +50,7 @@ data class EventEditionEntity(
         fun fromDomain(
             edition: EventEdition,
             now: Long,
+            syncStatus: SyncStatus = SyncStatus.LOCAL,
         ) = EventEditionEntity(
             id = edition.id,
             seriesId = edition.seriesId,
@@ -61,7 +62,7 @@ data class EventEditionEntity(
             frozenSpentCents = edition.frozenSpentCents,
             createdAt = now,
             updatedAt = now,
-            syncStatus = SyncStatus.LOCAL,
+            syncStatus = syncStatus,
         )
     }
 }

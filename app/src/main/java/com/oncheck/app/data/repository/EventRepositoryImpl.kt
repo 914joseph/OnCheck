@@ -15,6 +15,7 @@ import com.oncheck.app.data.local.EventSeriesEntity
 import com.oncheck.app.data.local.EventStageDao
 import com.oncheck.app.data.local.EventStageEntity
 import com.oncheck.app.data.local.ExpenseDao
+import com.oncheck.app.data.local.FamilyMemberDao
 import com.oncheck.app.data.local.SyncStatus
 import com.oncheck.app.domain.model.EventContribution
 import com.oncheck.app.domain.model.EventEdition
@@ -30,6 +31,8 @@ import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.EventTotals
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.FamilyRole
+import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.model.NotificationType
 import com.oncheck.app.domain.repository.EventRepository
@@ -52,12 +55,16 @@ class EventRepositoryImpl
         private val linkDao: EventLinkDao,
         private val contributionDao: EventContributionDao,
         private val expenseDao: ExpenseDao,
+        private val memberDao: FamilyMemberDao,
         private val notifications: NotificationRepository,
         private val notifier: SystemNotifier,
         private val stageReminders: EventStageReminderScheduler = NoEventStageReminderScheduler,
     ) : EventRepository {
         override fun observePersonalSeries(): Flow<List<EventSeries>> =
             seriesDao.observePersonal().map { rows -> rows.map(EventSeriesEntity::toDomain) }
+
+        override fun observeFamilySeries(familyId: String): Flow<List<EventSeries>> =
+            seriesDao.observeFamily(familyId).map { rows -> rows.map(EventSeriesEntity::toDomain) }
 
         override fun observeSeries(id: String): Flow<EventSeries?> =
             seriesDao.observeById(id).map { series -> series?.toDomain() }
@@ -125,6 +132,52 @@ class EventRepositoryImpl
             return series
         }
 
+        override suspend fun createFamilySeries(
+            familyId: String,
+            actorUserId: String,
+            name: String,
+            recurrence: EventRecurrence,
+            startsAt: Long,
+            endsAt: Long,
+            now: Long,
+        ): EventSeries {
+            requireActiveMember(familyId, actorUserId)
+            EventRules.validateInterval(startsAt, endsAt)
+            val series =
+                EventSeries(
+                    name = EventRules.normalizeName(name),
+                    scope = EventScope.FAMILIA,
+                    familyId = familyId,
+                    recurrence = recurrence,
+                )
+            EventRules.validateScope(series.scope, series.familyId)
+            val edition =
+                EventEdition(
+                    seriesId = series.id,
+                    startsAt = startsAt,
+                    endsAt = endsAt,
+                    status = EventEditionStatus.PLANEJANDO,
+                )
+            val pending = syncStatusOf(series.scope)
+            database.withTransaction {
+                seriesDao.insert(EventSeriesEntity.fromDomain(series, now, pending))
+                editionDao.insert(EventEditionEntity.fromDomain(edition, now, pending))
+            }
+            return series
+        }
+
+        override suspend fun requireActiveMember(
+            familyId: String,
+            actorUserId: String,
+        ) {
+            require(activeMember(familyId, actorUserId) != null) { MEMBER_ONLY }
+        }
+
+        override suspend fun familyRole(
+            familyId: String,
+            userId: String,
+        ): FamilyRole? = activeMember(familyId, userId)?.role
+
         override suspend fun updateSeries(
             series: EventSeries,
             now: Long,
@@ -138,7 +191,7 @@ class EventRepositoryImpl
                     familyId = series.familyId,
                     recurrence = series.recurrence,
                     updatedAt = now,
-                    syncStatus = SyncStatus.LOCAL,
+                    syncStatus = syncStatusOf(series.scope),
                 ),
             )
         }
@@ -147,12 +200,13 @@ class EventRepositoryImpl
             id: String,
             now: Long,
         ) {
-            requireSeries(id)
+            val series = requireSeries(id)
+            val status = syncStatusOf(series.scope)
             database.withTransaction {
                 editionDao.findBySeries(id).forEach { edition ->
-                    deleteEditionRows(edition.id, now)
+                    deleteEditionRows(edition.id, now, status)
                 }
-                seriesDao.markDeleted(id, now)
+                seriesDao.markDeleted(id, now, status)
             }
             rescheduleStages()
         }
@@ -161,10 +215,10 @@ class EventRepositoryImpl
             edition: EventEdition,
             now: Long,
         ): EventEdition {
-            requireSeries(edition.seriesId)
+            val series = requireSeries(edition.seriesId)
             EventRules.validateInterval(edition.startsAt, edition.endsAt)
             val stored = edition.copy(status = EventEditionStatus.PLANEJANDO)
-            editionDao.insert(EventEditionEntity.fromDomain(stored, now))
+            editionDao.insert(EventEditionEntity.fromDomain(stored, now, syncStatusOf(series.scope)))
             return stored
         }
 
@@ -180,7 +234,7 @@ class EventRepositoryImpl
                     startsAt = edition.startsAt,
                     endsAt = edition.endsAt,
                     updatedAt = now,
-                    syncStatus = SyncStatus.LOCAL,
+                    syncStatus = syncStatusOf(existing),
                 ),
             )
         }
@@ -188,10 +242,12 @@ class EventRepositoryImpl
         override suspend fun closeEdition(
             id: String,
             now: Long,
+            actorUserId: String?,
         ): EventEdition {
             lateinit var closed: EventEdition
             database.withTransaction {
                 val existing = requireEdition(id)
+                requireCanClose(existing, actorUserId)
                 val frozen = EventRules.freeze(existing.toDomain(), totalsOf(existing))
                 editionDao.update(
                     existing.copy(
@@ -200,7 +256,7 @@ class EventRepositoryImpl
                         frozenRaisedCents = frozen.frozenRaisedCents,
                         frozenSpentCents = frozen.frozenSpentCents,
                         updatedAt = now,
-                        syncStatus = SyncStatus.LOCAL,
+                        syncStatus = syncStatusOf(existing),
                     ),
                 )
                 closed = frozen
@@ -212,14 +268,16 @@ class EventRepositoryImpl
         override suspend fun cancelEdition(
             id: String,
             now: Long,
+            actorUserId: String?,
         ): EventEdition {
             val existing = requireEdition(id)
+            requireCanClose(existing, actorUserId)
             val cancelled = EventRules.cancel(existing.toDomain())
             editionDao.update(
                 existing.copy(
                     status = cancelled.status,
                     updatedAt = now,
-                    syncStatus = SyncStatus.LOCAL,
+                    syncStatus = syncStatusOf(existing),
                 ),
             )
             rescheduleStages()
@@ -230,9 +288,9 @@ class EventRepositoryImpl
             id: String,
             now: Long,
         ) {
-            requireEdition(id)
+            val existing = requireEdition(id)
             database.withTransaction {
-                deleteEditionRows(id, now)
+                deleteEditionRows(id, now, syncStatusOf(existing))
             }
             rescheduleStages()
         }
@@ -250,9 +308,10 @@ class EventRepositoryImpl
                         ?: throw IllegalArgumentException("Edição não encontrada.")
                 val stages = stageDao.findByEdition(current.id).map(EventStageEntity::toDomain)
                 val plan = EventRules.nextEditionPlan(series.toDomain(), current.toDomain(), stages)
-                editionDao.insert(EventEditionEntity.fromDomain(plan.edition, now))
+                val status = syncStatusOf(series.scope)
+                editionDao.insert(EventEditionEntity.fromDomain(plan.edition, now, status))
                 plan.stages.forEach { stage ->
-                    stageDao.insert(EventStageEntity.fromDomain(stage, now))
+                    stageDao.insert(EventStageEntity.fromDomain(stage, now, status))
                 }
                 created = plan.edition
             }
@@ -268,7 +327,7 @@ class EventRepositoryImpl
             EventRules.requireMutablePlan(edition.status)
             EventRules.requireNonNegative(stage.plannedAmountCents)
             val stored = stage.copy(name = EventRules.normalizeStageName(stage.name))
-            stageDao.insert(EventStageEntity.fromDomain(stored, now))
+            stageDao.insert(EventStageEntity.fromDomain(stored, now, syncStatusOf(edition)))
             rescheduleStages()
         }
 
@@ -288,7 +347,7 @@ class EventRepositoryImpl
                     status = stage.status,
                     sharedExpenseId = stage.sharedExpenseId,
                     updatedAt = now,
-                    syncStatus = SyncStatus.LOCAL,
+                    syncStatus = syncStatusOf(edition),
                 ),
             )
             rescheduleStages()
@@ -301,9 +360,10 @@ class EventRepositoryImpl
             val existing = requireStage(id)
             val edition = requireEdition(existing.editionId)
             EventRules.requireMutablePlan(edition.status)
+            val status = syncStatusOf(edition)
             database.withTransaction {
-                linkDao.clearStageId(id, now)
-                stageDao.markDeleted(id, now)
+                linkDao.clearStageId(id, now, status)
+                stageDao.markDeleted(id, now, status)
             }
             rescheduleStages()
         }
@@ -318,6 +378,7 @@ class EventRepositoryImpl
             val edition = requireEdition(editionId)
             EventRules.requireMutablePlan(edition.status)
             EventRules.requireNonNegative(amountCents)
+            val status = syncStatusOf(edition)
             val category = categoryId.blankToNull()
             require(limitDao.findByEditionKindAndCategory(editionId, kind, category) == null) {
                 "Já existe um limite deste tipo neste evento."
@@ -329,7 +390,7 @@ class EventRepositoryImpl
                         amountCents = amountCents,
                         deletedAt = null,
                         updatedAt = now,
-                        syncStatus = SyncStatus.LOCAL,
+                        syncStatus = status,
                     )
                 limitDao.update(restored)
                 notifyCeilingIfNeeded(editionId)
@@ -342,7 +403,7 @@ class EventRepositoryImpl
                     amountCents = amountCents,
                     categoryId = category,
                 )
-            limitDao.insert(EventLimitEntity.fromDomain(limit, now))
+            limitDao.insert(EventLimitEntity.fromDomain(limit, now, status))
             notifyCeilingIfNeeded(editionId)
             return limit
         }
@@ -366,7 +427,7 @@ class EventRepositoryImpl
                     amountCents = limit.amountCents,
                     categoryId = category,
                     updatedAt = now,
-                    syncStatus = SyncStatus.LOCAL,
+                    syncStatus = syncStatusOf(edition),
                 ),
             )
             notifyCeilingIfNeeded(existing.editionId)
@@ -379,7 +440,7 @@ class EventRepositoryImpl
             val existing = requireLimit(id)
             val edition = requireEdition(existing.editionId)
             EventRules.requireMutablePlan(edition.status)
-            limitDao.markDeleted(id, now)
+            limitDao.markDeleted(id, now, syncStatusOf(edition))
         }
 
         override suspend fun linkExpense(
@@ -396,7 +457,8 @@ class EventRepositoryImpl
                 val expense = expenseDao.findById(expenseId)
                 require(expense != null && expense.deletedAt == null) { "Despesa não encontrada." }
                 EventRules.requireWholeExpense(expense.amountCents, amountCents ?: expense.amountCents)
-                val existing = linkDao.findByExpenseId(expenseId)
+                val row = linkDao.findByExpenseId(expenseId)
+                val existing = row?.takeIf { it.deletedAt == null }
                 EventRules.requireSingleEdition(existing?.editionId, editionId)
                 val stage = stageId.blankToNull()
                 if (stage != null) {
@@ -404,15 +466,17 @@ class EventRepositoryImpl
                     require(stageRow.editionId == editionId) { "A etapa não pertence a esta edição." }
                 }
                 stored = EventLink(expenseId = expenseId, editionId = editionId, stageId = stage)
-                if (existing == null) {
-                    linkDao.insert(EventLinkEntity.fromDomain(stored, now))
+                val status = syncStatusOf(edition)
+                if (row == null) {
+                    linkDao.insert(EventLinkEntity.fromDomain(stored, now, status))
                 } else {
                     linkDao.update(
-                        existing.copy(
+                        row.copy(
                             editionId = editionId,
                             stageId = stage,
+                            deletedAt = null,
                             updatedAt = now,
-                            syncStatus = SyncStatus.LOCAL,
+                            syncStatus = status,
                         ),
                     )
                 }
@@ -425,7 +489,13 @@ class EventRepositoryImpl
         }
 
         override suspend fun unlinkExpense(expenseId: String) {
-            linkDao.deleteByExpenseId(expenseId)
+            val row = linkDao.findByExpenseId(expenseId) ?: return
+            val series = seriesDao.findById(editionDao.findById(row.editionId)?.seriesId ?: return) ?: return
+            if (series.scope == EventScope.FAMILIA) {
+                linkDao.markDeletedByExpenseId(expenseId, System.currentTimeMillis(), SyncStatus.PENDING)
+            } else {
+                linkDao.deleteByExpenseId(expenseId)
+            }
         }
 
         override suspend fun saveContribution(
@@ -436,7 +506,7 @@ class EventRepositoryImpl
             EventRules.requireMutablePlan(edition.status)
             EventRules.requireNonNegative(contribution.amountCents)
             val stored = contribution.copy(photoPath = contribution.photoPath.blankToNull())
-            contributionDao.insert(EventContributionEntity.fromDomain(stored, now))
+            contributionDao.insert(EventContributionEntity.fromDomain(stored, now, syncStatusOf(edition)))
         }
 
         override suspend fun updateContribution(
@@ -452,7 +522,7 @@ class EventRepositoryImpl
                     amountCents = contribution.amountCents,
                     photoPath = contribution.photoPath.blankToNull(),
                     updatedAt = now,
-                    syncStatus = SyncStatus.LOCAL,
+                    syncStatus = syncStatusOf(edition),
                 ),
             )
         }
@@ -464,7 +534,7 @@ class EventRepositoryImpl
             val existing = requireContribution(id)
             val edition = requireEdition(existing.editionId)
             EventRules.requireMutablePlan(edition.status)
-            contributionDao.markDeleted(id, now)
+            contributionDao.markDeleted(id, now, syncStatusOf(edition))
         }
 
         override suspend fun unlinkFamily(familyId: String) {
@@ -476,12 +546,17 @@ class EventRepositoryImpl
         private suspend fun deleteEditionRows(
             editionId: String,
             now: Long,
+            status: SyncStatus,
         ) {
-            linkDao.deleteByEditionId(editionId)
-            stageDao.markDeletedByEdition(editionId, now)
-            limitDao.markDeletedByEdition(editionId, now)
-            contributionDao.markDeletedByEdition(editionId, now)
-            editionDao.markDeleted(editionId, now)
+            if (status == SyncStatus.PENDING) {
+                linkDao.markDeletedByEditionId(editionId, now, status)
+            } else {
+                linkDao.deleteByEditionId(editionId)
+            }
+            stageDao.markDeletedByEdition(editionId, now, status)
+            limitDao.markDeletedByEdition(editionId, now, status)
+            contributionDao.markDeletedByEdition(editionId, now, status)
+            editionDao.markDeleted(editionId, now, status)
         }
 
         private suspend fun totalsOf(edition: EventEditionEntity): EventTotals {
@@ -558,6 +633,35 @@ class EventRepositoryImpl
             return EventRules.ceilingOverage(spent, ceiling)
         }
 
+        /** Evento pessoal fica só no aparelho. Evento da família espera a publicação. */
+        private fun syncStatusOf(scope: EventScope): SyncStatus =
+            if (scope == EventScope.FAMILIA) SyncStatus.PENDING else SyncStatus.LOCAL
+
+        private suspend fun syncStatusOf(edition: EventEditionEntity): SyncStatus =
+            syncStatusOf(requireSeries(edition.seriesId).scope)
+
+        private suspend fun activeMember(
+            familyId: String,
+            actorUserId: String,
+        ) = if (familyId.isBlank() || actorUserId.isBlank()) {
+            null
+        } else {
+            memberDao.findByFamilyAndUser(familyId, actorUserId)?.takeIf {
+                it.deletedAt == null && it.status == MemberStatus.ACTIVE
+            }
+        }
+
+        /** Evento pessoal encerra sem papel. Na família, só dono ou admin ativo. */
+        private suspend fun requireCanClose(
+            edition: EventEditionEntity,
+            actorUserId: String?,
+        ) {
+            val series = requireSeries(edition.seriesId)
+            if (series.scope != EventScope.FAMILIA) return
+            val member = series.familyId?.let { activeMember(it, actorUserId.orEmpty()) }
+            require(member != null && EventRules.canCloseFamilyEdition(member.role)) { OWNER_OR_ADMIN_ONLY }
+        }
+
         private suspend fun requireSeries(id: String): EventSeriesEntity {
             val series = seriesDao.findById(id)
             require(series != null && series.deletedAt == null) { "Evento não encontrado." }
@@ -591,5 +695,7 @@ class EventRepositoryImpl
 
         private companion object {
             const val EVENT_CEILING_TITLE = "Teto ultrapassado"
+            const val MEMBER_ONLY = "Só um membro da família pode criar este evento."
+            const val OWNER_OR_ADMIN_ONLY = "Só o dono ou um admin pode encerrar este evento."
         }
     }

@@ -41,6 +41,7 @@ data class EventContributionEntity(
         fun fromDomain(
             contribution: EventContribution,
             now: Long,
+            syncStatus: SyncStatus = SyncStatus.LOCAL,
         ) = EventContributionEntity(
             id = contribution.id,
             editionId = contribution.editionId,
@@ -48,7 +49,7 @@ data class EventContributionEntity(
             photoPath = contribution.photoPath,
             createdAt = now,
             updatedAt = now,
-            syncStatus = SyncStatus.LOCAL,
+            syncStatus = syncStatus,
         )
     }
 }

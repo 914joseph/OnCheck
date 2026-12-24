@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -32,6 +33,9 @@ interface EventStageDao {
     )
     suspend fun findByEdition(editionId: String): List<EventStageEntity>
 
+    @Query("SELECT * FROM event_stages WHERE editionId = :editionId")
+    suspend fun findAllByEdition(editionId: String): List<EventStageEntity>
+
     @Query("SELECT * FROM event_stages WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): EventStageEntity?
 
@@ -53,24 +57,35 @@ interface EventStageDao {
     @Insert
     suspend fun insert(stage: EventStageEntity)
 
+    @Upsert
+    suspend fun upsert(stage: EventStageEntity)
+
     @Update
     suspend fun update(stage: EventStageEntity)
 
+    @Query("UPDATE event_stages SET syncStatus = 'SYNCED' WHERE id = :id AND updatedAt = :updatedAt")
+    suspend fun markSynced(
+        id: String,
+        updatedAt: Long,
+    )
+
     @Query(
-        "UPDATE event_stages SET deletedAt = :at, updatedAt = :at, syncStatus = 'LOCAL' " +
+        "UPDATE event_stages SET deletedAt = :at, updatedAt = :at, syncStatus = :syncStatus " +
             "WHERE id = :id AND deletedAt IS NULL",
     )
     suspend fun markDeleted(
         id: String,
         at: Long,
+        syncStatus: SyncStatus = SyncStatus.LOCAL,
     )
 
     @Query(
-        "UPDATE event_stages SET deletedAt = :at, updatedAt = :at, syncStatus = 'LOCAL' " +
+        "UPDATE event_stages SET deletedAt = :at, updatedAt = :at, syncStatus = :syncStatus " +
             "WHERE editionId = :editionId AND deletedAt IS NULL",
     )
     suspend fun markDeletedByEdition(
         editionId: String,
         at: Long,
+        syncStatus: SyncStatus = SyncStatus.LOCAL,
     )
 }

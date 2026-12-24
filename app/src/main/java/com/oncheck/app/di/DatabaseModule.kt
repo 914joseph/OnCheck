@@ -38,6 +38,7 @@ import com.oncheck.app.data.notification.WorkManagerDeadlineReminderScheduler
 import com.oncheck.app.data.notification.WorkManagerEventStageReminderScheduler
 import com.oncheck.app.data.repository.AccountRepositoryImpl
 import com.oncheck.app.data.repository.AuthRepositoryImpl
+import com.oncheck.app.data.repository.EventFamilySyncRepositoryImpl
 import com.oncheck.app.data.repository.EventRepositoryImpl
 import com.oncheck.app.data.repository.ExpenseRepositoryImpl
 import com.oncheck.app.data.repository.ExpenseShareRepositoryImpl
@@ -58,6 +59,7 @@ import com.oncheck.app.domain.repository.AuthRepository
 import com.oncheck.app.domain.repository.AvatarEncoder
 import com.oncheck.app.domain.repository.CsvWriter
 import com.oncheck.app.domain.repository.DeadlineReminderScheduler
+import com.oncheck.app.domain.repository.EventFamilySyncRepository
 import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.domain.repository.EventStageReminderScheduler
 import com.oncheck.app.domain.repository.ExpenseImageShareStore
@@ -198,6 +200,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindEventRepository(implementation: EventRepositoryImpl): EventRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindEventFamilySyncRepository(
+        implementation: EventFamilySyncRepositoryImpl,
+    ): EventFamilySyncRepository
 
     @Binds
     @Singleton

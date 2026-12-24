@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -31,30 +32,46 @@ interface EventContributionDao {
     )
     suspend fun findByEdition(editionId: String): List<EventContributionEntity>
 
+    @Query("SELECT * FROM event_contributions WHERE editionId = :editionId")
+    suspend fun findAllByEdition(editionId: String): List<EventContributionEntity>
+
     @Query("SELECT * FROM event_contributions WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): EventContributionEntity?
 
     @Insert
     suspend fun insert(contribution: EventContributionEntity)
 
+    @Upsert
+    suspend fun upsert(contribution: EventContributionEntity)
+
     @Update
     suspend fun update(contribution: EventContributionEntity)
 
     @Query(
-        "UPDATE event_contributions SET deletedAt = :at, updatedAt = :at, syncStatus = 'LOCAL' " +
+        "UPDATE event_contributions SET syncStatus = 'SYNCED' WHERE id = :id AND updatedAt = :updatedAt",
+    )
+    suspend fun markSynced(
+        id: String,
+        updatedAt: Long,
+    )
+
+    @Query(
+        "UPDATE event_contributions SET deletedAt = :at, updatedAt = :at, syncStatus = :syncStatus " +
             "WHERE id = :id AND deletedAt IS NULL",
     )
     suspend fun markDeleted(
         id: String,
         at: Long,
+        syncStatus: SyncStatus = SyncStatus.LOCAL,
     )
 
     @Query(
-        "UPDATE event_contributions SET deletedAt = :at, updatedAt = :at, syncStatus = 'LOCAL' " +
+        "UPDATE event_contributions SET deletedAt = :at, updatedAt = :at, syncStatus = :syncStatus " +
             "WHERE editionId = :editionId AND deletedAt IS NULL",
     )
     suspend fun markDeletedByEdition(
         editionId: String,
         at: Long,
+        syncStatus: SyncStatus = SyncStatus.LOCAL,
     )
 }

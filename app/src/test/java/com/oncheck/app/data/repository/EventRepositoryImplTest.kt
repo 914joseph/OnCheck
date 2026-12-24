@@ -8,14 +8,18 @@ import com.oncheck.app.data.local.EventEditionEntity
 import com.oncheck.app.data.local.EventSeriesEntity
 import com.oncheck.app.data.local.ExpenseEntity
 import com.oncheck.app.data.local.FamilyEntity
+import com.oncheck.app.data.local.FamilyMemberEntity
 import com.oncheck.app.domain.model.EventContribution
 import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.EventLimitKind
 import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.EventRules
 import com.oncheck.app.domain.model.EventScope
+import com.oncheck.app.domain.model.EventSeries
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.EventStageStatus
+import com.oncheck.app.domain.model.FamilyRole
+import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.NotificationType
 import com.oncheck.app.domain.model.SystemNotificationChannel
 import com.oncheck.app.domain.repository.SystemNotifier
@@ -63,6 +67,7 @@ class EventRepositoryImplTest {
                 database.eventLinkDao(),
                 database.eventContributionDao(),
                 database.expenseDao(),
+                database.familyMemberDao(),
                 notifications,
                 notifier,
             )
@@ -94,6 +99,258 @@ class EventRepositoryImplTest {
             assertEquals(10L, edition.startsAt)
             val stored = database.eventSeriesDao().findById(series.id)
             assertEquals(SYNC_LOCAL, stored?.syncStatus?.name)
+        }
+
+    @Test
+    fun `an active member creates a family series that stays off the personal list`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            val series =
+                events.createFamilySeries(
+                    familyId = "fam",
+                    actorUserId = "owner",
+                    name = "Churrasco",
+                    recurrence = EventRecurrence.UNICA,
+                    startsAt = 10L,
+                    endsAt = 20L,
+                    now = 5L,
+                )
+
+            assertEquals(EventScope.FAMILIA, series.scope)
+            assertEquals("fam", series.familyId)
+            assertEquals(listOf(series.id), events.observeFamilySeries("fam").first().map { it.id })
+            assertTrue(events.observePersonalSeries().first().isEmpty())
+            assertEquals(
+                "PENDING",
+                database
+                    .eventSeriesDao()
+                    .findById(series.id)
+                    ?.syncStatus
+                    ?.name,
+            )
+        }
+
+    @Test
+    fun `someone outside the family cannot create the family event`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            assertMessage("Só um membro da família pode criar este evento.") {
+                runBlocking {
+                    events.createFamilySeries(
+                        familyId = "fam",
+                        actorUserId = "stranger",
+                        name = "Churrasco",
+                        recurrence = EventRecurrence.UNICA,
+                        startsAt = 10L,
+                        endsAt = 20L,
+                    )
+                }
+            }
+            assertTrue(events.observeFamilySeries("fam").first().isEmpty())
+        }
+
+    @Test
+    fun `a member who left cannot create the family event`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            seedMember("fam", "ex", role = FamilyRole.MEMBER, status = MemberStatus.LEFT)
+
+            assertMessage(MEMBER_ONLY) {
+                runBlocking { createFamilySeries("fam", "ex") }
+            }
+            assertTrue(events.observeFamilySeries("fam").first().isEmpty())
+        }
+
+    @Test
+    fun `a blank name creates no family event`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+
+            assertMessage("Informe o nome do evento.") {
+                runBlocking { events.createFamilySeries("fam", "owner", "   ", EventRecurrence.UNICA, 10L, 20L) }
+            }
+            assertTrue(events.observeFamilySeries("fam").first().isEmpty())
+        }
+
+    @Test
+    fun `writing in a family event waits for publication while the personal one stays local`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            val series = createFamilySeries("fam", "owner")
+            val familyEdition =
+                events
+                    .observeEditions(series.id)
+                    .first()
+                    .single()
+                    .id
+            events.saveStage(
+                EventStage(editionId = familyEdition, name = "Carne", plannedAmountCents = 5000, dueAt = 15L),
+                now = 2L,
+            )
+            val stage = events.observeStages(familyEdition).first().single()
+            assertEquals(
+                "PENDING",
+                database
+                    .eventStageDao()
+                    .findById(stage.id)
+                    ?.syncStatus
+                    ?.name,
+            )
+            events.saveContribution(EventContribution(editionId = familyEdition, amountCents = 1000), now = 3L)
+            assertEquals(
+                "PENDING",
+                database
+                    .eventContributionDao()
+                    .findByEdition(familyEdition)
+                    .single()
+                    .syncStatus.name,
+            )
+            events.deleteStage(stage.id, now = 4L)
+            assertEquals(
+                "PENDING",
+                database
+                    .eventStageDao()
+                    .findById(stage.id)
+                    ?.syncStatus
+                    ?.name,
+            )
+            val closed = events.closeEdition(familyEdition, now = 5L, actorUserId = "owner")
+            assertEquals(EventEditionStatus.ENCERRADO, closed.status)
+            assertEquals(
+                "PENDING",
+                database
+                    .eventEditionDao()
+                    .findById(familyEdition)
+                    ?.syncStatus
+                    ?.name,
+            )
+
+            val personal = createEdition()
+            events.saveStage(
+                EventStage(editionId = personal, name = "Passagem", plannedAmountCents = 2000, dueAt = 15L),
+                now = 2L,
+            )
+            assertEquals(
+                SYNC_LOCAL,
+                database
+                    .eventStageDao()
+                    .findByEdition(personal)
+                    .single()
+                    .syncStatus.name,
+            )
+        }
+
+    @Test
+    fun `unlinking a note from the family event leaves a marker for the remote`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            val editionId =
+                createFamilySeries("fam", "owner").let {
+                    events
+                        .observeEditions(it.id)
+                        .first()
+                        .single()
+                        .id
+                }
+            insertExpense("despesa-1", 1250)
+            events.linkExpense("despesa-1", editionId, now = 3L)
+            assertEquals(
+                "PENDING",
+                database
+                    .eventLinkDao()
+                    .findByExpenseId("despesa-1")
+                    ?.syncStatus
+                    ?.name,
+            )
+
+            events.unlinkExpense("despesa-1")
+
+            val row = database.eventLinkDao().findByExpenseId("despesa-1")
+            assertNotNull(row)
+            assertNotNull(row?.deletedAt)
+            assertEquals("PENDING", row?.syncStatus?.name)
+            assertTrue(events.observeLinks(editionId).first().isEmpty())
+            assertNull(events.observeLinkByExpenseId("despesa-1").first())
+            assertEquals(0L, events.getTotals(editionId).spentCents)
+
+            events.linkExpense("despesa-1", editionId, now = 5L)
+
+            assertNull(database.eventLinkDao().findByExpenseId("despesa-1")?.deletedAt)
+            assertEquals(1250L, events.getTotals(editionId).spentCents)
+        }
+
+    @Test
+    fun `unlinking a note from a personal event removes the row`() =
+        runBlocking {
+            val editionId = createEdition()
+            insertExpense("despesa-1", 1250)
+            events.linkExpense("despesa-1", editionId, now = 3L)
+
+            events.unlinkExpense("despesa-1")
+
+            assertNull(database.eventLinkDao().findByExpenseId("despesa-1"))
+        }
+
+    @Test
+    fun `only an owner or an admin closes the family edition`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            seedMember("fam", "member", role = FamilyRole.MEMBER)
+            seedMember("fam", "admin", role = FamilyRole.ADMIN)
+            val series = createFamilySeries("fam", "owner")
+            val editionId =
+                events
+                    .observeEditions(series.id)
+                    .first()
+                    .single()
+                    .id
+            assertEquals(FamilyRole.OWNER, events.familyRole("fam", "owner"))
+            assertEquals(FamilyRole.MEMBER, events.familyRole("fam", "member"))
+            assertNull(events.familyRole("fam", "stranger"))
+
+            assertMessage(
+                OWNER_OR_ADMIN,
+            ) { runBlocking { events.closeEdition(editionId, now = 5L, actorUserId = "member") } }
+            assertMessage(
+                OWNER_OR_ADMIN,
+            ) { runBlocking { events.closeEdition(editionId, now = 5L, actorUserId = "stranger") } }
+            assertMessage(
+                OWNER_OR_ADMIN,
+            ) { runBlocking { events.closeEdition(editionId, now = 5L, actorUserId = null) } }
+            assertEquals(EventEditionStatus.PLANEJANDO, events.observeEdition(editionId).first()?.status)
+
+            val closed = events.closeEdition(editionId, now = 6L, actorUserId = "admin")
+            assertEquals(EventEditionStatus.ENCERRADO, closed.status)
+        }
+
+    @Test
+    fun `only an owner or an admin cancels the family edition`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            seedMember("fam", "member", role = FamilyRole.MEMBER)
+            val series = createFamilySeries("fam", "owner")
+            val editionId =
+                events
+                    .observeEditions(series.id)
+                    .first()
+                    .single()
+                    .id
+
+            assertMessage(
+                OWNER_OR_ADMIN,
+            ) { runBlocking { events.cancelEdition(editionId, now = 5L, actorUserId = "member") } }
+            assertEquals(EventEditionStatus.PLANEJANDO, events.observeEdition(editionId).first()?.status)
+
+            val cancelled = events.cancelEdition(editionId, now = 6L, actorUserId = "owner")
+            assertEquals(EventEditionStatus.CANCELADO, cancelled.status)
+            assertEquals(
+                "PENDING",
+                database
+                    .eventEditionDao()
+                    .findById(editionId)
+                    ?.syncStatus
+                    ?.name,
+            )
         }
 
     @Test
@@ -563,6 +820,43 @@ class EventRepositoryImplTest {
             .toInstant()
             .toEpochMilli()
 
+    private suspend fun seedFamily(
+        familyId: String,
+        userId: String,
+    ) {
+        database.familyDao().insert(
+            FamilyEntity(
+                id = familyId,
+                name = "Casa",
+                photoPath = null,
+                creatorId = userId,
+            ),
+        )
+        seedMember(familyId, userId)
+    }
+
+    private suspend fun seedMember(
+        familyId: String,
+        userId: String,
+        role: FamilyRole = FamilyRole.OWNER,
+        status: MemberStatus = MemberStatus.ACTIVE,
+    ) {
+        database.familyMemberDao().insert(
+            FamilyMemberEntity(
+                id = "member-$userId",
+                familyId = familyId,
+                userId = userId,
+                role = role,
+                status = status,
+            ),
+        )
+    }
+
+    private suspend fun createFamilySeries(
+        familyId: String,
+        userId: String,
+    ): EventSeries = events.createFamilySeries(familyId, userId, "Churrasco", EventRecurrence.UNICA, 10L, 20L, now = 1L)
+
     private fun assertMessage(
         message: String,
         block: () -> Unit,
@@ -573,6 +867,8 @@ class EventRepositoryImplTest {
 
     private companion object {
         const val SYNC_LOCAL = "LOCAL"
+        const val MEMBER_ONLY = "Só um membro da família pode criar este evento."
+        const val OWNER_OR_ADMIN = "Só o dono ou um admin pode encerrar este evento."
     }
 }
 

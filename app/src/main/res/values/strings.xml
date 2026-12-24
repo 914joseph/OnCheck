@@ -734,6 +734,9 @@
     <string name="event_list_title">Eventos</string>
     <string name="event_create">Criar evento</string>
     <string name="event_empty">Você ainda não tem um evento.</string>
+    <string name="family_events">Eventos</string>
+    <string name="family_events_empty">Você ainda não tem um evento nesta família.</string>
+    <string name="family_event_create">Criar evento</string>
     <string name="event_create_title">Novo evento</string>
     <string name="event_detail_title">Evento</string>
     <string name="event_name_label">Nome</string>

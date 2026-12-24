@@ -13,6 +13,7 @@ import com.oncheck.app.domain.model.EventSeries
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.EventTotals
 import com.oncheck.app.domain.model.Expense
+import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.repository.EventRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +44,19 @@ class FakeEventRepository : EventRepository {
     var saveContributionError: Exception? = null
     var saveContributionCalls: Int = 0
     var beforeSaveContribution: suspend () -> Unit = {}
+    private val activeMembers = mutableMapOf<Pair<String, String>, FamilyRole>()
+
+    fun seedActiveMember(
+        familyId: String,
+        userId: String,
+        role: FamilyRole = FamilyRole.OWNER,
+    ) {
+        activeMembers[familyId to userId] = role
+    }
+
+    fun seedSeries(series: EventSeries) {
+        this.series.value = this.series.value.filterNot { it.id == series.id } + series
+    }
 
     fun seedExpense(expense: Expense) {
         expenses.value = expenses.value.filterNot { it.id == expense.id } + expense
@@ -57,6 +71,14 @@ class FakeEventRepository : EventRepository {
             readError?.let { throw it }
             rows
                 .filter { it.scope == EventScope.PESSOAL }
+                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, EventSeries::name).thenBy { it.id })
+        }
+
+    override fun observeFamilySeries(familyId: String): Flow<List<EventSeries>> =
+        series.map { rows ->
+            readError?.let { throw it }
+            rows
+                .filter { it.scope == EventScope.FAMILIA && it.familyId == familyId }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, EventSeries::name).thenBy { it.id })
         }
 
@@ -136,6 +158,57 @@ class FakeEventRepository : EventRepository {
         return created
     }
 
+    override suspend fun createFamilySeries(
+        familyId: String,
+        actorUserId: String,
+        name: String,
+        recurrence: EventRecurrence,
+        startsAt: Long,
+        endsAt: Long,
+        now: Long,
+    ): EventSeries {
+        createCalls += 1
+        beforeCreate()
+        createError?.let { throw it }
+        requireActiveMember(familyId, actorUserId)
+        EventRules.validateInterval(startsAt, endsAt)
+        val created =
+            EventSeries(
+                name = EventRules.normalizeName(name),
+                scope = EventScope.FAMILIA,
+                familyId = familyId,
+                recurrence = recurrence,
+            )
+        EventRules.validateScope(created.scope, created.familyId)
+        val edition =
+            EventEdition(
+                seriesId = created.id,
+                startsAt = startsAt,
+                endsAt = endsAt,
+                status = EventEditionStatus.PLANEJANDO,
+            )
+        series.value = series.value + created
+        editions.value = editions.value + edition
+        return created
+    }
+
+    override suspend fun requireActiveMember(
+        familyId: String,
+        actorUserId: String,
+    ) {
+        require(familyId.isNotBlank() && actorUserId.isNotBlank()) {
+            "Só um membro da família pode criar este evento."
+        }
+        require(familyId to actorUserId in activeMembers) {
+            "Só um membro da família pode criar este evento."
+        }
+    }
+
+    override suspend fun familyRole(
+        familyId: String,
+        userId: String,
+    ): FamilyRole? = activeMembers[familyId to userId]
+
     override suspend fun updateSeries(
         series: EventSeries,
         now: Long,
@@ -198,8 +271,10 @@ class FakeEventRepository : EventRepository {
     override suspend fun closeEdition(
         id: String,
         now: Long,
+        actorUserId: String?,
     ): EventEdition {
         val existing = requireEdition(id)
+        requireCanClose(existing, actorUserId)
         val frozen = EventRules.freeze(existing, totalsOf(existing))
         editions.value = editions.value.map { row -> if (row.id == id) frozen else row }
         return frozen
@@ -208,12 +283,29 @@ class FakeEventRepository : EventRepository {
     override suspend fun cancelEdition(
         id: String,
         now: Long,
+        actorUserId: String?,
     ): EventEdition {
         val existing = requireEdition(id)
+        requireCanClose(existing, actorUserId)
         val cancelled = EventRules.cancel(existing)
         editions.value = editions.value.map { row -> if (row.id == id) cancelled else row }
         return cancelled
     }
+
+    /** Evento pessoal encerra sem papel. Na família, só dono ou admin ativo. */
+    private fun requireCanClose(
+        edition: EventEdition,
+        actorUserId: String?,
+    ) {
+        val series = requireSeries(seriesOf(edition))
+        if (series.scope != EventScope.FAMILIA) return
+        val role = series.familyId?.let { familyId -> actorUserId?.let { activeMembers[familyId to it] } }
+        require(role != null && EventRules.canCloseFamilyEdition(role)) {
+            "Só o dono ou um admin pode encerrar este evento."
+        }
+    }
+
+    private fun seriesOf(edition: EventEdition): String = edition.seriesId
 
     override suspend fun deleteEdition(
         id: String,

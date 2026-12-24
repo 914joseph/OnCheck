@@ -54,6 +54,7 @@ data class EventStageEntity(
         fun fromDomain(
             stage: EventStage,
             now: Long,
+            syncStatus: SyncStatus = SyncStatus.LOCAL,
         ) = EventStageEntity(
             id = stage.id,
             editionId = stage.editionId,
@@ -64,7 +65,7 @@ data class EventStageEntity(
             sharedExpenseId = stage.sharedExpenseId,
             createdAt = now,
             updatedAt = now,
-            syncStatus = SyncStatus.LOCAL,
+            syncStatus = syncStatus,
         )
     }
 }
