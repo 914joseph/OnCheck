@@ -14,10 +14,13 @@ import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseSource
 import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.domain.model.MonthlyLimitRules
+import com.oncheck.app.domain.model.MonthlyLimitWarning
 import com.oncheck.app.domain.repository.AddressSearch
 import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.LocationProvider
+import com.oncheck.app.domain.repository.MonthlyLimitRepository
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.screens.eventos.OpenPersonalEvent
 import com.oncheck.app.ui.screens.eventos.observeOpenPersonalEvents
@@ -33,6 +36,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import javax.inject.Inject
 
@@ -49,6 +54,7 @@ class ReviewExpenseViewModel
     constructor(
         private val repository: ExpenseRepository,
         private val events: EventRepository,
+        private val monthlyLimits: MonthlyLimitRepository,
         private val photoStore: ReceiptPhotoStore,
         private val locationProvider: LocationProvider,
         private val addressSearch: AddressSearch,
@@ -64,6 +70,9 @@ class ReviewExpenseViewModel
 
         private val _ceilingWarnings = MutableStateFlow<List<EventCeilingWarning>>(emptyList())
         val ceilingWarnings = _ceilingWarnings.asStateFlow()
+
+        private val _monthlyLimitWarnings = MutableStateFlow<List<MonthlyLimitWarning>>(emptyList())
+        val monthlyLimitWarnings = _monthlyLimitWarnings.asStateFlow()
 
         private val locationController =
             ExpenseLocationController(viewModelScope, locationProvider, addressSearch)
@@ -117,6 +126,18 @@ class ReviewExpenseViewModel
                         refreshCeilingWarnings()
                     }
             }
+            viewModelScope.launch {
+                repository
+                    .observeExpenses()
+                    .catch { emit(emptyList()) }
+                    .collect { refreshMonthlyLimitWarnings() }
+            }
+            viewModelScope.launch {
+                monthlyLimits
+                    .observeLimits()
+                    .catch { emit(emptyList()) }
+                    .collect { refreshMonthlyLimitWarnings() }
+            }
         }
 
         fun initialize(receipt: ExtractedReceiptData?) {
@@ -145,6 +166,7 @@ class ReviewExpenseViewModel
                             items = receipt.items,
                         )
                     refreshCeilingWarnings()
+                    refreshMonthlyLimitWarnings()
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: Exception) {
@@ -159,6 +181,7 @@ class ReviewExpenseViewModel
         fun updateForm(form: ExpenseFormState) {
             _formState.value = form
             refreshCeilingWarnings()
+            refreshMonthlyLimitWarnings()
         }
 
         fun onLocationEvent(event: LocationEvent) =
@@ -199,6 +222,52 @@ class ReviewExpenseViewModel
 
         fun selectStage(stageId: String?) {
             _eventLink.update { it.copy(selectedStageId = stageId) }
+        }
+
+        private fun refreshMonthlyLimitWarnings() {
+            viewModelScope.launch {
+                try {
+                    val form = _formState.value
+                    val month =
+                        runCatching { YearMonth.from(LocalDate.parse(form.date)) }.getOrNull()
+                    if (month == null) {
+                        _monthlyLimitWarnings.value = emptyList()
+                        return@launch
+                    }
+                    val limits = monthlyLimits.observeLimits().first()
+                    val expenses = repository.observeExpenses().first()
+                    val amountCents = MoneyFormatter.parseToCents(form.amount)
+                    val zone = ZoneId.systemDefault()
+                    val pendingDate =
+                        LocalDate
+                            .parse(form.date)
+                            .atStartOfDay(zone)
+                            .toInstant()
+                            .toEpochMilli()
+                    val pending =
+                        amountCents?.let { cents ->
+                            Expense(
+                                id = savedExpenseId ?: PENDING_EXPENSE_ID,
+                                merchantName = form.merchantName.ifBlank { PENDING_EXPENSE_ID },
+                                amountCents = cents,
+                                date = pendingDate,
+                                category = form.category,
+                            )
+                        }
+                    _monthlyLimitWarnings.value =
+                        MonthlyLimitRules.warnings(
+                            limits = limits,
+                            expenses = expenses,
+                            month = month,
+                            pendingExpense = pending,
+                            zoneId = zone,
+                        )
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    _monthlyLimitWarnings.value = emptyList()
+                }
+            }
         }
 
         private fun refreshCeilingWarnings() {

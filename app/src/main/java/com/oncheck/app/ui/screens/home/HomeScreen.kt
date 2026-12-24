@@ -99,6 +99,7 @@ fun HomeScreen(
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val selectedCategoryId by viewModel.selectedCategoryIdState.collectAsStateWithLifecycle()
     val categoryMutationState by viewModel.categoryMutationState.collectAsStateWithLifecycle()
+    val monthlyLimitMutationState by viewModel.monthlyLimitMutationState.collectAsStateWithLifecycle()
     val undoDeleteState by viewModel.undoDeleteState.collectAsStateWithLifecycle()
     val selectedExpenseIds by viewModel.selectedExpenseIds.collectAsStateWithLifecycle()
     val batchDeleteState by viewModel.batchDeleteState.collectAsStateWithLifecycle()
@@ -117,6 +118,10 @@ fun HomeScreen(
     var categoryBeingEdited by remember { mutableStateOf<ExpenseCategory?>(null) }
     var categoryToDelete by remember { mutableStateOf<ExpenseCategory?>(null) }
     var categoryActionError by remember { mutableStateOf<String?>(null) }
+    var showMonthlyLimitEditor by remember { mutableStateOf(false) }
+    var monthlyLimitBeingEdited by remember { mutableStateOf<MonthlyLimitRow?>(null) }
+    var monthlyLimitToDelete by remember { mutableStateOf<MonthlyLimitRow?>(null) }
+    var monthlyLimitActionError by remember { mutableStateOf<String?>(null) }
 
     val activity = LocalActivity.current
     DisposableEffect(Unit) {
@@ -153,7 +158,25 @@ fun HomeScreen(
         }
     }
 
-    val actionInProgress = categoryMutationState == UiState.Loading
+    LaunchedEffect(monthlyLimitMutationState) {
+        when (val state = monthlyLimitMutationState) {
+            is UiState.Success -> {
+                showMonthlyLimitEditor = false
+                monthlyLimitBeingEdited = null
+                monthlyLimitToDelete = null
+                monthlyLimitActionError = null
+                viewModel.consumeMonthlyLimitMutationState()
+            }
+            is UiState.Error -> {
+                monthlyLimitActionError = state.message
+                viewModel.consumeMonthlyLimitMutationState()
+            }
+            else -> Unit
+        }
+    }
+
+    val actionInProgress =
+        categoryMutationState == UiState.Loading || monthlyLimitMutationState == UiState.Loading
     LaunchedEffect(deletedExpenseId) {
         val id = deletedExpenseId
         if (id == null) {
@@ -275,6 +298,27 @@ fun HomeScreen(
                                 CategoryChart(totals = state.data.categoryTotals)
                             }
                             item {
+                                MonthlyLimitsSection(
+                                    limits = state.data.monthlyLimits,
+                                    warnings = state.data.monthlyLimitWarnings,
+                                    enabled = !actionInProgress && !selectionMode,
+                                    onDefine = {
+                                        monthlyLimitBeingEdited = null
+                                        monthlyLimitActionError = null
+                                        showMonthlyLimitEditor = true
+                                    },
+                                    onEdit = { row ->
+                                        monthlyLimitBeingEdited = row
+                                        monthlyLimitActionError = null
+                                        showMonthlyLimitEditor = true
+                                    },
+                                    onRemove = { row ->
+                                        monthlyLimitActionError = null
+                                        monthlyLimitToDelete = row
+                                    },
+                                )
+                            }
+                            item {
                                 OutlinedButton(
                                     onClick = onAddManually,
                                     modifier = Modifier.fillMaxWidth(),
@@ -379,6 +423,67 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showMonthlyLimitEditor) {
+        val editing = monthlyLimitBeingEdited
+        val availableCategories =
+            if (editing == null) {
+                val limitedIds =
+                    (uiState as? UiState.Success)
+                        ?.data
+                        ?.monthlyLimits
+                        ?.map { it.category.id }
+                        .orEmpty()
+                categories.filterNot { it.id in limitedIds }
+            } else {
+                categories.filter { it.id == editing.category.id }.ifEmpty { listOf(editing.category) }
+            }
+        MonthlyLimitEditorDialog(
+            categories = availableCategories.ifEmpty { categories },
+            initialCategoryId = editing?.category?.id,
+            initialAmountCents = editing?.amountCents,
+            categoryLocked = editing != null,
+            errorMessage = monthlyLimitActionError,
+            enabled = !actionInProgress,
+            onDismiss = {
+                showMonthlyLimitEditor = false
+                monthlyLimitBeingEdited = null
+                monthlyLimitActionError = null
+            },
+            onConfirm = { categoryId, amount ->
+                monthlyLimitActionError = null
+                viewModel.saveMonthlyLimit(categoryId, amount, editing?.id)
+            },
+        )
+    }
+
+    monthlyLimitToDelete?.let { row ->
+        DeleteMonthlyLimitDialog(
+            categoryLabel = row.category.label,
+            enabled = !actionInProgress,
+            onDismiss = {
+                monthlyLimitToDelete = null
+                monthlyLimitActionError = null
+            },
+            onConfirm = {
+                monthlyLimitActionError = null
+                viewModel.deleteMonthlyLimit(row.id)
+            },
+        )
+    }
+
+    if (monthlyLimitActionError != null && !showMonthlyLimitEditor) {
+        AlertDialog(
+            onDismissRequest = { monthlyLimitActionError = null },
+            title = { Text(stringResource(R.string.home_monthly_limit_error_title)) },
+            text = { Text(monthlyLimitActionError.orEmpty()) },
+            confirmButton = {
+                TextButton(onClick = { monthlyLimitActionError = null }) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            },
+        )
     }
 
     if (showCategoryManager) {

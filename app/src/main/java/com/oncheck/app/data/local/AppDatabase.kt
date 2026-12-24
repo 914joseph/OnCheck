@@ -27,8 +27,9 @@ import com.oncheck.app.domain.model.ExpenseCategory
         EventLimitEntity::class,
         EventLinkEntity::class,
         EventContributionEntity::class,
+        MonthlyCategoryLimitEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -69,6 +70,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun eventLinkDao(): EventLinkDao
 
     abstract fun eventContributionDao(): EventContributionDao
+
+    abstract fun monthlyCategoryLimitDao(): MonthlyCategoryLimitDao
 
     companion object {
         val MIGRATION_1_2 =
@@ -352,6 +355,32 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                     db.execSQL("CREATE INDEX IF NOT EXISTS `index_payments_cycleId` ON `payments` (`cycleId`)")
                     db.execSQL("CREATE INDEX IF NOT EXISTS `index_payments_memberId` ON `payments` (`memberId`)")
+                }
+            }
+
+        val MIGRATION_14_15 =
+            object : Migration(14, 15) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `monthly_category_limits` (
+                            `id` TEXT NOT NULL,
+                            `categoryId` TEXT NOT NULL,
+                            `amountCents` INTEGER NOT NULL,
+                            `createdAt` INTEGER NOT NULL DEFAULT 0,
+                            `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                            `deletedAt` INTEGER,
+                            `syncStatus` TEXT NOT NULL DEFAULT 'LOCAL',
+                            PRIMARY KEY(`id`),
+                            FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`)
+                                ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS `index_monthly_category_limits_categoryId` " +
+                            "ON `monthly_category_limits` (`categoryId`)",
+                    )
                 }
             }
 

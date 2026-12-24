@@ -443,6 +443,30 @@ class MigrationTest {
     }
 
     @Test
+    fun `migrate 14 para 15 cria o limite mensal e preserva a despesa`() {
+        helper.createDatabase(14).use { connection ->
+            connection
+                .prepare(
+                    """
+                    INSERT INTO expenses (id, merchantName, amountCents, date, category)
+                    VALUES ('$EXPENSE_ID', 'Padaria', 1250, 1, 'ALIMENTACAO')
+                    """.trimIndent(),
+                ).use { it.step() }
+        }
+
+        val connection = helper.runMigrationsAndValidate(15, listOf(AppDatabase.MIGRATION_14_15))
+
+        connection.prepare("SELECT merchantName FROM expenses WHERE id = '$EXPENSE_ID'").use { statement ->
+            assertTrue(statement.step())
+            assertEquals("Padaria", statement.getText(0))
+        }
+        connection.prepare("SELECT COUNT(*) FROM monthly_category_limits").use { statement ->
+            assertTrue(statement.step())
+            assertEquals(0, statement.getInt(0))
+        }
+    }
+
+    @Test
     fun `banco novo na versao 2 ja tem as categorias padrao`() {
         val database =
             Room
