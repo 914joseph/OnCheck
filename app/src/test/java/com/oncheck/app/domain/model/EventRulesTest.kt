@@ -335,6 +335,63 @@ class EventRulesTest {
             recurrence = recurrence,
         )
 
+    @Test
+    fun `family spent adds linked notes and each pointed shared expense once`() {
+        val stages =
+            listOf(
+                stage(100),
+                stage(50, id = "etapa-2", shared = "aluguel"),
+                stage(10, id = "etapa-3", shared = "aluguel"),
+            )
+
+        val spent = EventRules.familySpentCents(listOf(expense(2000)), mapOf("aluguel" to 150000L))
+
+        assertEquals(152000L, spent)
+        assertEquals(
+            152000L,
+            EventRules
+                .totals(
+                    edition(EventEditionStatus.PLANEJANDO),
+                    stages,
+                    emptyList(),
+                    listOf(expense(2000)),
+                    mapOf(
+                        "aluguel" to 150000L,
+                    ),
+                ).spentCents,
+        )
+        assertEquals(0L, EventRules.familySpentCents(emptyList(), emptyMap()))
+    }
+
+    @Test
+    fun `a personal stage never points to a family expense`() {
+        EventRules.requireStageSharedExpense(EventScope.PESSOAL, null, null, null)
+        assertMessage("Etapa pessoal não aponta para despesa da família.") {
+            EventRules.requireStageSharedExpense(EventScope.PESSOAL, null, "aluguel", "fam")
+        }
+    }
+
+    @Test
+    fun `a family stage points only to an expense of the same family`() {
+        EventRules.requireStageSharedExpense(EventScope.FAMILIA, "fam", null, null)
+        EventRules.requireStageSharedExpense(EventScope.FAMILIA, "fam", "aluguel", "fam")
+        assertMessage("A despesa não pertence a esta família.") {
+            EventRules.requireStageSharedExpense(EventScope.FAMILIA, "fam", "aluguel", "outra")
+        }
+        assertMessage("A despesa não pertence a esta família.") {
+            EventRules.requireStageSharedExpense(EventScope.FAMILIA, "fam", "sumida", null)
+        }
+    }
+
+    @Test
+    fun `only owner or admin closes a family edition and the family detail shows no settlement`() {
+        assertTrue(EventRules.canCloseFamilyEdition(FamilyRole.OWNER))
+        assertTrue(EventRules.canCloseFamilyEdition(FamilyRole.ADMIN))
+        assertFalse(EventRules.canCloseFamilyEdition(FamilyRole.MEMBER))
+        assertTrue(EventRules.showsSettlement(EventScope.PESSOAL))
+        assertFalse(EventRules.showsSettlement(EventScope.FAMILIA))
+    }
+
     private fun edition(status: EventEditionStatus) =
         EventEdition(
             id = "edicao-1",
@@ -349,12 +406,14 @@ class EventRulesTest {
         dueAt: Long = 1L,
         name: String = "Etapa",
         id: String = "etapa-1",
+        shared: String? = null,
     ) = EventStage(
         id = id,
         editionId = "edicao-1",
         name = name,
         plannedAmountCents = planned,
         dueAt = dueAt,
+        sharedExpenseId = shared,
     )
 
     private fun contribution(amountCents: Long) =

@@ -15,10 +15,12 @@ import com.oncheck.app.domain.model.EventScope
 import com.oncheck.app.domain.model.EventSeries
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.ExpenseCategory
+import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.repository.EventFamilySyncRepository
 import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.SessionManager
+import com.oncheck.app.domain.repository.SharedExpenseRepository
 import com.oncheck.app.ui.common.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -41,6 +43,7 @@ data class EventStageRow(
     val stage: EventStage,
     val noteCents: Long?,
     val differenceCents: Long?,
+    val sharedExpense: SharedExpense? = null,
 )
 
 data class EventCategoryLimitRow(
@@ -84,6 +87,7 @@ class EventDetailViewModel
         savedStateHandle: SavedStateHandle,
         private val repository: EventRepository,
         private val expenses: ExpenseRepository,
+        private val sharedExpenses: SharedExpenseRepository,
         private val sessionManager: SessionManager,
         private val familySync: EventFamilySyncRepository,
     ) : ViewModel() {
@@ -232,6 +236,11 @@ class EventDetailViewModel
                                             snapshot.links,
                                             linked,
                                         )
+                                    // A etapa aponta; a despesa compartilhada é quem guarda valor, cotas e modo.
+                                    val sharedExpense =
+                                        stage.sharedExpenseId?.let { id ->
+                                            sharedExpenses.observeExpense(id).first()
+                                        }
                                     EventStageRow(
                                         stage = stage,
                                         noteCents = noteCents,
@@ -240,6 +249,7 @@ class EventDetailViewModel
                                                 stage.plannedAmountCents,
                                                 noteCents,
                                             ),
+                                        sharedExpense = sharedExpense,
                                     )
                                 },
                             ceilingCents =

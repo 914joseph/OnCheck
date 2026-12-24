@@ -19,6 +19,7 @@ import com.oncheck.app.domain.repository.EventFamilySyncRepository
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.testing.FakeEventRepository
 import com.oncheck.app.testing.FakeSessionManager
+import com.oncheck.app.testing.FakeSharedExpenseRepository
 import com.oncheck.app.testing.authenticatedSession
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.Dispatchers
@@ -628,6 +629,7 @@ class EventDetailViewModelTest {
         SavedStateHandle(mapOf("seriesId" to seriesId)),
         repository,
         FakeCategoriesRepository(),
+        FakeSharedExpenseRepository(),
         session,
         familySync,
     )

@@ -41,7 +41,10 @@ import coil3.compose.AsyncImage
 import com.oncheck.app.R
 import com.oncheck.app.domain.model.EventContribution
 import com.oncheck.app.domain.model.EventRecurrence
+import com.oncheck.app.domain.model.EventRules
 import com.oncheck.app.domain.model.MoneyFormatter
+import com.oncheck.app.domain.model.RegistrationMode
+import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.ui.common.UiState
 import com.oncheck.app.ui.common.formatDate
 import java.io.File
@@ -55,6 +58,7 @@ fun EventDetailScreen(
     onDefineLimits: (String) -> Unit,
     onAddCategoryLimit: (String) -> Unit,
     onAddContribution: (String) -> Unit,
+    onOpenSharedExpense: (String) -> Unit = {},
     viewModel: EventDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -228,13 +232,16 @@ fun EventDetailScreen(
                             MoneyFormatter.format(state.data.spentCents),
                         ),
                     )
-                    Text(
-                        stringResource(
-                            R.string.event_sum,
-                            MoneyFormatter.format(state.data.sumCents),
-                        ),
-                    )
-                    Text(differenceLabel(state.data.differenceCents))
+                    // No evento da família a leitura é previsto, arrecadado e gasto. Não há conta de acerto.
+                    if (EventRules.showsSettlement(state.data.scope)) {
+                        Text(
+                            stringResource(
+                                R.string.event_sum,
+                                MoneyFormatter.format(state.data.sumCents),
+                            ),
+                        )
+                        Text(differenceLabel(state.data.differenceCents))
+                    }
                     Text(
                         stringResource(R.string.event_limits_title),
                         style = MaterialTheme.typography.titleMedium,
@@ -332,6 +339,7 @@ fun EventDetailScreen(
                                 enabled = !isSubmitting,
                                 onEdit = { onEditStage(state.data.seriesId, row.stage.id) },
                                 onDelete = { stageToDelete = row.stage.id },
+                                onOpen = { row.sharedExpense?.let { onOpenSharedExpense(it.id) } },
                             )
                         }
                     }
@@ -381,6 +389,7 @@ private fun EventStageCard(
     enabled: Boolean,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     Card(
         modifier =
@@ -407,12 +416,37 @@ private fun EventStageCard(
             row.differenceCents?.let { difference ->
                 Text(differenceLabel(difference))
             }
+            row.sharedExpense?.let { expense ->
+                StageSharedExpense(expense = expense, enabled = enabled, onOpen = onOpen)
+            }
             if (canEdit) {
                 TextButton(onClick = onDelete, enabled = enabled) {
                     Text(stringResource(R.string.event_stage_remove))
                 }
             }
         }
+    }
+}
+
+/** Cotas e pagamentos ficam na despesa compartilhada. Aqui só o valor atual e o atalho. */
+@Composable
+private fun StageSharedExpense(
+    expense: SharedExpense,
+    enabled: Boolean,
+    onOpen: () -> Unit,
+) {
+    val mode =
+        stringResource(
+            when (expense.registrationMode) {
+                RegistrationMode.ONE_PAYS_FOR_ALL -> R.string.event_shared_mode_one_pays
+                RegistrationMode.EACH_PAYS_OWN -> R.string.event_shared_mode_each_own
+            },
+        )
+    Text(
+        stringResource(R.string.event_stage_shared_expense, MoneyFormatter.format(expense.amountCents), mode),
+    )
+    TextButton(onClick = onOpen, enabled = enabled) {
+        Text(stringResource(R.string.event_stage_shared_open))
     }
 }
 

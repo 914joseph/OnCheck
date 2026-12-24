@@ -50,6 +50,43 @@ object EventRules {
     /** Na edição da família, só dono ou admin encerra ou cancela. Membro comum só acompanha. */
     fun canCloseFamilyEdition(role: FamilyRole): Boolean = role == FamilyRole.OWNER || role == FamilyRole.ADMIN
 
+    /**
+     * Soma e diferença comparam notas com previsto. No evento da família isso leria como conta de
+     * acerto: lá a tela mostra só previsto, arrecadado e gasto.
+     */
+    fun showsSettlement(scope: EventScope): Boolean = scope == EventScope.PESSOAL
+
+    /**
+     * A etapa aponta para a despesa compartilhada, que é a fonte do valor. Etapa pessoal nunca
+     * aponta; etapa da família só aponta para despesa da mesma família.
+     */
+    fun requireStageSharedExpense(
+        scope: EventScope,
+        stageFamilyId: String?,
+        sharedExpenseId: String?,
+        sharedExpenseFamilyId: String?,
+    ) {
+        if (scope == EventScope.PESSOAL) {
+            require(sharedExpenseId == null) { "Etapa pessoal não aponta para despesa da família." }
+            return
+        }
+        if (sharedExpenseId != null) {
+            require(sharedExpenseFamilyId != null && sharedExpenseFamilyId == stageFamilyId) {
+                "A despesa não pertence a esta família."
+            }
+        }
+    }
+
+    /**
+     * Gasto da edição da família: notas pessoais vinculadas mais o valor atual de cada despesa
+     * compartilhada apontada por uma etapa. O mapa é por id da despesa: a mesma despesa apontada
+     * por duas etapas entra uma vez só.
+     */
+    fun familySpentCents(
+        linkedExpenses: List<Expense>,
+        sharedAmountsById: Map<String, Long>,
+    ): Long = linkedExpenses.sumOf { it.amountCents } + sharedAmountsById.values.sum()
+
     fun requireWholeExpense(
         expenseAmountCents: Long,
         linkedAmountCents: Long,
@@ -105,11 +142,13 @@ object EventRules {
         return warnings
     }
 
+    /** Em evento da família, [sharedAmountsById] traz o valor atual das despesas apontadas pelas etapas. */
     fun totals(
         edition: EventEdition,
         stages: List<EventStage>,
         contributions: List<EventContribution>,
         linkedExpenses: List<Expense>,
+        sharedAmountsById: Map<String, Long> = emptyMap(),
     ): EventTotals {
         if (edition.status == EventEditionStatus.ENCERRADO) {
             val planned = edition.frozenPlannedCents
@@ -122,7 +161,7 @@ object EventRules {
         return EventTotals(
             plannedCents = stages.sumOf { it.plannedAmountCents },
             raisedCents = contributions.sumOf { it.amountCents },
-            spentCents = linkedExpenses.sumOf { it.amountCents },
+            spentCents = familySpentCents(linkedExpenses, sharedAmountsById),
         )
     }
 

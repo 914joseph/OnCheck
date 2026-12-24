@@ -9,6 +9,7 @@ import com.oncheck.app.data.local.EventSeriesEntity
 import com.oncheck.app.data.local.ExpenseEntity
 import com.oncheck.app.data.local.FamilyEntity
 import com.oncheck.app.data.local.FamilyMemberEntity
+import com.oncheck.app.data.local.SharedExpenseEntity
 import com.oncheck.app.domain.model.EventContribution
 import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.EventLimitKind
@@ -21,6 +22,10 @@ import com.oncheck.app.domain.model.EventStageStatus
 import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.NotificationType
+import com.oncheck.app.domain.model.RecordingPermission
+import com.oncheck.app.domain.model.Recurrence
+import com.oncheck.app.domain.model.RegistrationMode
+import com.oncheck.app.domain.model.SplitMethod
 import com.oncheck.app.domain.model.SystemNotificationChannel
 import com.oncheck.app.domain.repository.SystemNotifier
 import com.oncheck.app.domain.repository.SystemPostResult
@@ -351,6 +356,125 @@ class EventRepositoryImplTest {
                     ?.syncStatus
                     ?.name,
             )
+        }
+
+    @Test
+    fun `a family stage points to a shared expense and the spent follows its current value`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            insertSharedExpense("aluguel", "fam", 150000)
+            val series = createFamilySeries("fam", "owner")
+            val editionId =
+                events
+                    .observeEditions(series.id)
+                    .first()
+                    .single()
+                    .id
+            events.saveStage(
+                EventStage(
+                    id = "etapa-1",
+                    editionId = editionId,
+                    name = "Casa",
+                    plannedAmountCents = 120000,
+                    dueAt = 15L,
+                ),
+                now = 2L,
+            )
+
+            val pointed = events.attachSharedExpense("etapa-1", "aluguel", now = 3L)
+
+            assertEquals("aluguel", pointed.sharedExpenseId)
+            assertEquals(120000L, pointed.plannedAmountCents)
+            assertEquals(150000L, events.getTotals(editionId).spentCents)
+            assertEquals(
+                "PENDING",
+                database
+                    .eventStageDao()
+                    .findById("etapa-1")
+                    ?.syncStatus
+                    ?.name,
+            )
+
+            database.sharedExpenseDao().update(sharedExpense("aluguel", "fam", 160000))
+
+            assertEquals(160000L, events.getTotals(editionId).spentCents)
+        }
+
+    @Test
+    fun `the same shared expense pointed by two stages is counted once`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            insertSharedExpense("aluguel", "fam", 150000)
+            val series = createFamilySeries("fam", "owner")
+            val editionId =
+                events
+                    .observeEditions(series.id)
+                    .first()
+                    .single()
+                    .id
+            events.saveStage(
+                EventStage(id = "etapa-1", editionId = editionId, name = "Casa", plannedAmountCents = 1L, dueAt = 15L),
+            )
+            events.saveStage(
+                EventStage(
+                    id = "etapa-2",
+                    editionId = editionId,
+                    name = "Moradia",
+                    plannedAmountCents = 1L,
+                    dueAt = 15L,
+                ),
+            )
+            events.attachSharedExpense("etapa-1", "aluguel")
+            events.attachSharedExpense("etapa-2", "aluguel")
+            insertExpense("nota-1", 2000)
+            events.linkExpense("nota-1", editionId, now = 4L)
+
+            assertEquals(152000L, events.getTotals(editionId).spentCents)
+        }
+
+    @Test
+    fun `a stage of a personal event cannot point to a family expense`() =
+        runBlocking {
+            seedFamily("fam-x", "x-owner")
+            insertSharedExpense("aluguel", "fam-x", 150000)
+            val editionId = createEdition()
+
+            assertMessage("Etapa pessoal não aponta para despesa da família.") {
+                runBlocking {
+                    events.saveStage(
+                        EventStage(
+                            editionId = editionId,
+                            name = "Casa",
+                            plannedAmountCents = 1L,
+                            dueAt = 15L,
+                            sharedExpenseId = "aluguel",
+                        ),
+                    )
+                }
+            }
+        }
+
+    @Test
+    fun `a family stage cannot point to an expense of another family`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            seedFamily("fam-g", "g-owner")
+            insertSharedExpense("aluguel", "fam-g", 150000)
+            val series = createFamilySeries("fam", "owner")
+            val editionId =
+                events
+                    .observeEditions(series.id)
+                    .first()
+                    .single()
+                    .id
+            events.saveStage(
+                EventStage(id = "etapa-1", editionId = editionId, name = "Casa", plannedAmountCents = 1L, dueAt = 15L),
+            )
+
+            assertMessage("A despesa não pertence a esta família.") {
+                runBlocking { events.attachSharedExpense("etapa-1", "aluguel") }
+            }
+            assertNull(database.eventStageDao().findById("etapa-1")?.sharedExpenseId)
         }
 
     @Test
@@ -806,6 +930,31 @@ class EventRepositoryImplTest {
             ),
         )
     }
+
+    private suspend fun insertSharedExpense(
+        id: String,
+        familyId: String,
+        amountCents: Long,
+    ) {
+        database.sharedExpenseDao().insert(sharedExpense(id, familyId, amountCents))
+    }
+
+    private fun sharedExpense(
+        id: String,
+        familyId: String,
+        amountCents: Long,
+    ) = SharedExpenseEntity(
+        id = id,
+        familyId = familyId,
+        title = "Aluguel",
+        amountCents = amountCents,
+        recurrence = Recurrence.ONCE,
+        dueDay = null,
+        registrationMode = RegistrationMode.ONE_PAYS_FOR_ALL,
+        recordingPermission = RecordingPermission.ALL_MEMBERS,
+        splitMethod = SplitMethod.EQUAL,
+        createdBy = "owner",
+    )
 
     private fun localMillis(
         year: Int,

@@ -326,6 +326,7 @@ class EventRepositoryImpl
             val edition = requireEdition(stage.editionId)
             EventRules.requireMutablePlan(edition.status)
             EventRules.requireNonNegative(stage.plannedAmountCents)
+            requireStagePointer(edition, stage.sharedExpenseId)
             val stored = stage.copy(name = EventRules.normalizeStageName(stage.name))
             stageDao.insert(EventStageEntity.fromDomain(stored, now, syncStatusOf(edition)))
             rescheduleStages()
@@ -339,6 +340,7 @@ class EventRepositoryImpl
             val edition = requireEdition(existing.editionId)
             EventRules.requireMutablePlan(edition.status)
             EventRules.requireNonNegative(stage.plannedAmountCents)
+            requireStagePointer(edition, stage.sharedExpenseId)
             stageDao.update(
                 existing.copy(
                     name = EventRules.normalizeStageName(stage.name),
@@ -351,6 +353,26 @@ class EventRepositoryImpl
                 ),
             )
             rescheduleStages()
+        }
+
+        override suspend fun attachSharedExpense(
+            stageId: String,
+            sharedExpenseId: String,
+            now: Long,
+        ): EventStage {
+            val existing = requireStage(stageId)
+            val edition = requireEdition(existing.editionId)
+            EventRules.requireMutablePlan(edition.status)
+            requireStagePointer(edition, sharedExpenseId)
+            val stored =
+                existing.copy(
+                    sharedExpenseId = sharedExpenseId,
+                    updatedAt = now,
+                    syncStatus = syncStatusOf(edition),
+                )
+            stageDao.update(stored)
+            rescheduleStages()
+            return stored.toDomain()
         }
 
         override suspend fun deleteStage(
@@ -567,6 +589,30 @@ class EventRepositoryImpl
                 stages,
                 contributions,
                 linkedExpensesOf(edition.id),
+                sharedAmountsOf(stages),
+            )
+        }
+
+        /** Valor atual de cada despesa compartilhada apontada por etapa. A que sumiu não entra. */
+        private suspend fun sharedAmountsOf(stages: List<EventStage>): Map<String, Long> =
+            stages
+                .mapNotNull { it.sharedExpenseId }
+                .distinct()
+                .mapNotNull { id -> database.sharedExpenseDao().findById(id)?.let { id to it.amountCents } }
+                .toMap()
+
+        /** A etapa só aponta para despesa compartilhada da família do evento, e nunca no pessoal. */
+        private suspend fun requireStagePointer(
+            edition: EventEditionEntity,
+            sharedExpenseId: String?,
+        ) {
+            val series = requireSeries(edition.seriesId)
+            val shared = sharedExpenseId?.let { database.sharedExpenseDao().findById(it) }
+            EventRules.requireStageSharedExpense(
+                series.scope,
+                series.familyId,
+                sharedExpenseId,
+                shared?.familyId,
             )
         }
 

@@ -126,6 +126,16 @@ interface EventRepository {
         now: Long = System.currentTimeMillis(),
     )
 
+    /**
+     * Faz a etapa do evento da família apontar para a despesa compartilhada. Não copia valor:
+     * a despesa é a fonte. Recusa etapa pessoal e despesa de outra família.
+     */
+    suspend fun attachSharedExpense(
+        stageId: String,
+        sharedExpenseId: String,
+        now: Long = System.currentTimeMillis(),
+    ): EventStage
+
     suspend fun deleteStage(
         id: String,
         now: Long = System.currentTimeMillis(),

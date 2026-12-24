@@ -3,9 +3,14 @@ package com.oncheck.app.ui.screens.eventos
 import androidx.lifecycle.SavedStateHandle
 import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.EventRecurrence
+import com.oncheck.app.domain.model.EventSeries
 import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.EventStageStatus
+import com.oncheck.app.domain.model.Recurrence
+import com.oncheck.app.domain.model.RegistrationMode
+import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.testing.FakeEventRepository
+import com.oncheck.app.testing.FakeSharedExpenseRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,6 +23,8 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -248,18 +255,159 @@ class EventStageFormViewModelTest {
             assertFalse(viewModel.state.value.saved)
         }
 
+    @Test
+    fun `a personal stage never offers the family division`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val series = repository.createPersonalSeries("Viagem", EventRecurrence.UNICA, 10L, 20L)
+            val viewModel = createViewModel(repository, series.id)
+            runCurrent()
+
+            assertFalse(viewModel.state.value.isFamily)
+            assertTrue(
+                viewModel.state.value.choices
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `a family stage points to an existing shared expense without copying its value`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val shared = FakeSharedExpenseRepository()
+            val series = familySeries(repository)
+            val editionId =
+                repository
+                    .observeEditions(series.id)
+                    .first()
+                    .single()
+                    .id
+            shared.seed(sharedExpense("aluguel", 150000, "Aluguel"))
+            repository.seedSharedExpense("aluguel", "fam", 150000)
+            val viewModel = createViewModel(repository, series.id, shared)
+            runCurrent()
+            viewModel.onNameChange("Casa")
+            viewModel.onAmountChange("120,00")
+            viewModel.onDueOnChange(LocalDate.now())
+
+            viewModel.onDivisionChange(StageDivision.EXISTING)
+            runCurrent()
+            assertEquals(
+                listOf("Aluguel"),
+                viewModel.state.value.choices
+                    .map { it.title },
+            )
+
+            viewModel.onPickExisting("aluguel")
+            viewModel.save()
+            runCurrent()
+
+            val stage = repository.observeStages(editionId).first().single()
+            assertEquals("aluguel", stage.sharedExpenseId)
+            assertEquals(12000L, stage.plannedAmountCents)
+            assertTrue(viewModel.state.value.saved)
+            assertNull(viewModel.state.value.createSharedExpense)
+        }
+
+    @Test
+    fun `one pays for all saves the stage and then asks for the new expense`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val series = familySeries(repository)
+            val editionId =
+                repository
+                    .observeEditions(series.id)
+                    .first()
+                    .single()
+                    .id
+            val viewModel = createViewModel(repository, series.id)
+            runCurrent()
+            viewModel.onNameChange("Carne")
+            viewModel.onAmountChange("50,00")
+            viewModel.onDueOnChange(LocalDate.now())
+
+            viewModel.onDivisionChange(StageDivision.ONE_PAYS_FOR_ALL)
+            viewModel.save()
+            runCurrent()
+
+            val request = viewModel.state.value.createSharedExpense
+            assertNotNull(request)
+            assertEquals(StageDivision.ONE_PAYS_FOR_ALL, request?.division)
+            assertEquals("Carne", request?.title)
+            assertEquals(5000L, request?.amountCents)
+            assertEquals("fam", request?.familyId)
+            assertEquals(
+                repository
+                    .observeStages(editionId)
+                    .first()
+                    .single()
+                    .id,
+                request?.stageId,
+            )
+            assertNull(
+                repository
+                    .observeStages(editionId)
+                    .first()
+                    .single()
+                    .sharedExpenseId,
+            )
+            assertFalse(viewModel.state.value.saved)
+        }
+
+    @Test
+    fun `each one records their own is the other mode offered`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val series = familySeries(repository)
+            val viewModel = createViewModel(repository, series.id)
+            runCurrent()
+            viewModel.onNameChange("Bebida")
+            viewModel.onAmountChange("30,00")
+            viewModel.onDueOnChange(LocalDate.now())
+
+            viewModel.onDivisionChange(StageDivision.EACH_PAYS_OWN)
+            viewModel.save()
+            runCurrent()
+
+            val request = viewModel.state.value.createSharedExpense
+            assertEquals(StageDivision.EACH_PAYS_OWN, request?.division)
+            assertEquals(RegistrationMode.EACH_PAYS_OWN, request?.division?.mode)
+        }
+
+    private suspend fun familySeries(repository: FakeEventRepository): EventSeries {
+        repository.seedActiveMember("fam", "owner")
+        return repository.createFamilySeries("fam", "owner", "Churrasco", EventRecurrence.UNICA, 10L, 20L)
+    }
+
+    private fun sharedExpense(
+        id: String,
+        amountCents: Long,
+        title: String,
+    ) = SharedExpense(
+        id = id,
+        familyId = "fam",
+        title = title,
+        amountCents = amountCents,
+        recurrence = Recurrence.ONCE,
+        registrationMode = RegistrationMode.ONE_PAYS_FOR_ALL,
+        createdBy = "owner",
+    )
+
     private fun createViewModel(
         repository: FakeEventRepository,
         seriesId: String,
-    ) = EventStageFormViewModel(SavedStateHandle(mapOf("seriesId" to seriesId)), repository)
+        shared: FakeSharedExpenseRepository = FakeSharedExpenseRepository(),
+    ) = EventStageFormViewModel(SavedStateHandle(mapOf("seriesId" to seriesId)), repository, shared)
 
     private fun editViewModel(
         repository: FakeEventRepository,
         seriesId: String,
         stageId: String,
+        shared: FakeSharedExpenseRepository = FakeSharedExpenseRepository(),
     ) = EventStageFormViewModel(
         SavedStateHandle(mapOf("seriesId" to seriesId, "stageId" to stageId)),
         repository,
+        shared,
     )
 
     private suspend fun stagesOf(

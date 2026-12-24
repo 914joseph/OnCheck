@@ -45,6 +45,7 @@ class FakeEventRepository : EventRepository {
     var saveContributionCalls: Int = 0
     var beforeSaveContribution: suspend () -> Unit = {}
     private val activeMembers = mutableMapOf<Pair<String, String>, FamilyRole>()
+    private val sharedExpenses = mutableMapOf<String, Pair<String, Long>>()
 
     fun seedActiveMember(
         familyId: String,
@@ -345,6 +346,7 @@ class FakeEventRepository : EventRepository {
         val edition = requireEdition(stage.editionId)
         EventRules.requireMutablePlan(edition.status)
         EventRules.requireNonNegative(stage.plannedAmountCents)
+        requireStagePointer(edition, stage.sharedExpenseId)
         stages.value = stages.value + stage.copy(name = EventRules.normalizeStageName(stage.name))
     }
 
@@ -357,6 +359,7 @@ class FakeEventRepository : EventRepository {
         val edition = requireEdition(existing.editionId)
         EventRules.requireMutablePlan(edition.status)
         EventRules.requireNonNegative(stage.plannedAmountCents)
+        requireStagePointer(edition, stage.sharedExpenseId)
         stages.value =
             stages.value.map { row ->
                 if (row.id == stage.id) {
@@ -365,6 +368,37 @@ class FakeEventRepository : EventRepository {
                     row
                 }
             }
+    }
+
+    override suspend fun attachSharedExpense(
+        stageId: String,
+        sharedExpenseId: String,
+        now: Long,
+    ): EventStage {
+        val existing =
+            stages.value.find { it.id == stageId } ?: throw IllegalArgumentException("Etapa não encontrada.")
+        val edition = requireEdition(existing.editionId)
+        EventRules.requireMutablePlan(edition.status)
+        requireStagePointer(edition, sharedExpenseId)
+        val stored = existing.copy(sharedExpenseId = sharedExpenseId)
+        stages.value = stages.value.map { row -> if (row.id == stageId) stored else row }
+        return stored
+    }
+
+    /** Despesa compartilhada que a etapa pode apontar: id, família e valor atual. */
+    fun seedSharedExpense(
+        id: String,
+        familyId: String,
+        amountCents: Long,
+    ) {
+        sharedExpenses[id] = familyId to amountCents
+    }
+
+    fun updateSharedExpenseAmount(
+        id: String,
+        amountCents: Long,
+    ) {
+        sharedExpenses[id] = sharedExpenses.getValue(id).copy(second = amountCents)
     }
 
     override suspend fun deleteStage(
@@ -513,15 +547,30 @@ class FakeEventRepository : EventRepository {
     }
 
     private fun totalsOf(edition: EventEdition): EventTotals {
+        val editionStages = stages.value.filter { it.editionId == edition.id }
         val linked =
             links.value.filter { it.editionId == edition.id }.mapNotNull { link ->
                 expenses.value.find { it.id == link.expenseId }
             }
         return EventRules.totals(
             edition,
-            stages.value.filter { it.editionId == edition.id },
+            editionStages,
             contributions.value.filter { it.editionId == edition.id },
             linked,
+            editionStages.mapNotNull { it.sharedExpenseId }.associateWith { sharedExpenses.getValue(it).second },
+        )
+    }
+
+    private fun requireStagePointer(
+        edition: EventEdition,
+        sharedExpenseId: String?,
+    ) {
+        val series = requireSeries(edition.seriesId)
+        EventRules.requireStageSharedExpense(
+            series.scope,
+            series.familyId,
+            sharedExpenseId,
+            sharedExpenseId?.let { sharedExpenses[it]?.first },
         )
     }
 
