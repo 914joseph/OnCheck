@@ -1,12 +1,11 @@
 # Preparação do repositório público
 
-O repositório do OnCheck é privado durante o desenvolvimento e será público quando o projeto
-estiver concluído. Este documento é o checklist de quem faz essa virada. Ele não é uma tarefa
-para o agente executar sozinho: visibilidade do repositório, conta do Google Play, política de
-privacidade e decisões de licença passam pela pessoa responsável.
+O repositório do OnCheck está público. Este documento continua sendo o checklist de quem
+mantém o repositório aberto. Visibilidade, conta do Google Play, política de privacidade e
+decisões de licença passam pela pessoa responsável.
 
-A abertura pública é o **último passo**. Ela só acontece depois da release de avaliação testada
-e da revisão abaixo.
+A evidência da auditoria de 24/12/2026 está em
+[`evidencias/repositorio-publico.md`](evidencias/repositorio-publico.md).
 
 ## 1. O que muda quando o repositório fica público
 
@@ -55,7 +54,7 @@ histórico.
 - [ ] Play Integrity configurado para distribuição fora da Play Store, com o SHA-256 do
       certificado de release.
 - [ ] Chave do Firebase restrita ao pacote `com.oncheck.app` e às impressões digitais SHA-1
-      usadas (debug e release).
+      usadas (debug e release). O passo a passo está na seção 9.
 - [ ] Alertas de cota e orçamento do Gemini/Firebase configurados.
 - [ ] Projeto Supabase de avaliação separado de qualquer projeto pessoal.
 - [ ] RLS testado com dois usuários; nenhuma tabela pública sem política.
@@ -142,10 +141,51 @@ histórico.
   caminho antigo.
 - Reavalie esta checklist a cada release com mudança de backend, assinatura ou permissões.
 
-## 9. Referências
+## 9. Restringir a chave Firebase
+
+A chave em `app/google-services.json` identifica o projeto. Ela não é senha, mas sem restrição
+qualquer cliente consegue gastar a cota do projeto. Em 24/12/2026 a Firebase Installations API
+aceitou essa chave sem o pacote Android. A correção é no Google Cloud, não no Git.
+
+Não troque o valor da chave no repositório. Não inclua `Generative Language API` na lista
+permitida dessa chave: a leitura de recibo passa pelo Firebase AI Logic com App Check, não por
+uma chave da Gemini Developer API.
+
+1. Entre em [APIs e serviços > Credenciais](https://console.cloud.google.com/apis/credentials?project=oncheck-7be6f)
+   com a conta dona do projeto `oncheck-7be6f`.
+2. Abra a chave cujo valor é o `current_key` de `app/google-services.json`. O nome usual é
+   `Android key (auto created by Firebase)`.
+3. Em **Restrições de aplicativo**, escolha **Apps Android**. Adicione duas entradas, ambas com
+   o pacote `com.oncheck.app`:
+   - SHA-1 de **release**, já usado pelo APK de avaliação:
+     `8F:B6:64:D5:B2:2E:48:F1:ED:45:20:1E:F8:43:0A:A2:DF:1E:EA:7E`
+   - SHA-1 de **debug desta máquina**. Obtenha com `.\gradlew.bat :app:signingReport`. Em
+     24/12/2026, o debug local era
+     `31:CB:69:AA:2E:19:4D:61:D3:7F:6B:DD:64:9A:60:66:17:59:5C:FC`. Outra máquina tem outra
+     impressão; some a dela também, senão o build de debug para de falar com o Firebase.
+4. Em **Restrições de API**, mantenha **Restringir chave** e a lista de APIs do Firebase.
+   Confirme que estas estão na lista, porque o app as usa:
+   - Firebase Installations API
+   - Firebase App Check API
+   - Firebase AI Logic API (`firebasevertexai.googleapis.com`)
+   - Identity Toolkit API e Token Service API, se o login Firebase existir no projeto
+   - Firebase Management API
+5. Confirme que **Generative Language API** não está na lista.
+6. Salve. A restrição pode levar alguns minutos.
+7. Em [Firebase App Check](https://console.firebase.google.com/project/oncheck-7be6f/appcheck),
+   na aba APIs, a linha **Firebase AI Logic** deve mostrar **Básico: aplicado**. **Proteções
+   contra repetição** fica **desativado**: o app usa o token de sessão padrão do App Check.
+   Ligar a proteção contra repetição exige token de uso único no código; sem isso, a leitura
+   com IA passa a receber 403.
+8. Teste o app de debug neste aparelho ou emulador e o APK de release num celular com Play
+   Services. Se aparecer `API_KEY_SERVICE_BLOCKED` ou 403 de chave, volte ao passo 4 e inclua
+   só a API que a mensagem citar. Se o debug falhar e o release passar, falta o SHA-1 de debug.
+
+## 10. Referências
 
 - [GitHub: alterar a visibilidade do repositório](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
 - [GitHub: segurança em repositórios públicos](https://docs.github.com/en/code-security)
 - [LGPD — Lei 13.709/2018](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm)
 - [Firebase App Check com Play Integrity](https://firebase.google.com/docs/app-check/android/play-integrity-provider)
+- [Chaves de API do Firebase](https://firebase.google.com/docs/projects/api-keys)
 - [Política de privacidade do Firebase](https://firebase.google.com/support/privacy)

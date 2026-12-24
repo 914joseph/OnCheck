@@ -101,7 +101,7 @@ Quem só vai avaliar o APK não precisa desta seção.
 2. No [Firebase Console](https://console.firebase.google.com/), crie um projeto e adicione um app Android com o pacote `com.oncheck.app`.
 3. Em **AI Services > AI Logic**, conclua a configuração com **Gemini Developer API**.
 4. Baixe o `google-services.json` e coloque-o em `app/`. A chave Firebase nesse arquivo é um identificador público de configuração. Não adicione uma chave da Gemini Developer API ao projeto.
-5. Restrinja a chave Firebase ao pacote `com.oncheck.app` e aos SHA-1 de debug e de release. No PowerShell: `.\gradlew.bat :app:signingReport`.
+5. Restrinja a chave Firebase ao pacote `com.oncheck.app` e aos SHA-1 de debug e de release. O passo a passo está em [`docs/REPOSITORIO-PUBLICO.md`](docs/REPOSITORIO-PUBLICO.md). No PowerShell: `.\gradlew.bat :app:signingReport`.
 6. O Firebase AI Logic exige App Check. O build de debug usa o provedor Debug: registre o token do log em **Security > App Check > Apps > Manage debug tokens**. Não compartilhe nem versione esse token. No APK de release, use Play Integrity.
 7. Sincronize o Gradle e execute a configuração `app`.
 8. O app aponta para o projeto Supabase de avaliação por `buildConfigField` em `app/build.gradle.kts`. Para outro projeto, troque a URL e a publishable key. A senha do banco e a `service_role` nunca entram no repositório, no APK nem em log. As migrations estão em [`supabase/README.md`](supabase/README.md).
@@ -124,6 +124,7 @@ No Windows, use `gradlew.bat`. Se `java` não estiver no PATH, aponte `JAVA_HOME
 - [Release](docs/RELEASE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Privacidade](docs/privacidade.md)
+- [Segurança](SECURITY.md)
 - [Repositório público](docs/REPOSITORIO-PUBLICO.md)
 - [Specs por branch](docs/specs/)
 - [AGENTS.md](AGENTS.md)
@@ -132,4 +133,4 @@ No Windows, use `gradlew.bat`. Se `java` não estiver no PATH, aponte `JAVA_HOME
 
 O código está sob a [licença MIT](LICENSE). As artes de marca em `docs/assets/branding/` não são automaticamente relicenciadas pela MIT.
 
-A [política de privacidade](docs/privacidade.md) explica o que fica no aparelho, o que é enviado ao Google na leitura do recibo e o que é enviado ao Supabase quando a pessoa entra e sincroniza.
+A [política de privacidade](docs/privacidade.md) explica o que fica no aparelho, o que é enviado ao Google na leitura do recibo e o que é enviado ao Supabase quando a pessoa entra e sincroniza. Falha de segurança deve ser relatada pelo canal privado em [`SECURITY.md`](SECURITY.md), não em issue pública.
