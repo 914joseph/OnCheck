@@ -660,8 +660,8 @@ O total do mês passou de R$ 261,24 para R$ 273,74 com a nota nova
 - Se você cria um link da nota, o instantâneo (estabelecimento, valor, data, categoria, observações, itens e local) e, se houver, a foto ficam no Supabase por 7 dias ou até você revogar. Quem tiver o link vê esses dados sem entrar na conta.
 - A localização só é usada quando você pede "usar localização atual" e concede a permissão.
 - Para transformar a localização em endereço e para buscar um endereço digitado, o app envia as coordenadas ou o texto da busca ao serviço de geocodificação do sistema, que no Android é do Google.
-- O app não vende dados nem usa anúncios. Consulte a política de privacidade publicada antes da
-  release para o detalhamento, o responsável pelo tratamento e os canais de exclusão.
+- O app não vende dados nem usa anúncios. A [política de privacidade](privacidade.md) descreve o
+  responsável pelo tratamento, os dados enviados e os canais de exclusão.
 
 Não insira dados de terceiros sem autorização. Para testar, use os recibos fictícios e as
 contas de demonstração.
@@ -670,7 +670,7 @@ contas de demonstração.
 
 1. Confira se o problema já está nas limitações conhecidas da release.
 2. Abra uma issue em [github.com/914joseph/OnCheck/issues](https://github.com/914joseph/OnCheck/issues)
-   usando o template **Feedback da avaliação** (quando publicado).
+   usando o template **Feedback da avaliação**.
 3. Inclua:
    - ID do caso de teste (`AV-12`, por exemplo);
    - versão do app (em Configurações > Sobre ou nas notas da release);
@@ -679,7 +679,7 @@ contas de demonstração.
    - o que aconteceu e o que era esperado;
    - captura de tela ou vídeo, sem dados pessoais.
 4. Para uma falha de segurança, não abra issue pública. Use o canal privado descrito em
-   `SECURITY.md`, quando publicado.
+   [`SECURITY.md`](../SECURITY.md).
 
 Se a IA falhar, informe também se o aparelho tem Google Play Services, se está com root ou
 custom ROM e se o erro apareceu com internet ou offline.

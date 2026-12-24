@@ -128,8 +128,8 @@ Cada release publicada tem:
   link para [`AVALIACAO.md`](AVALIACAO.md) e aviso de que emulador não serve para a IA.
 - **Versão mínima do Android:** 8.0 (API 26).
 - **Contas/dados de demonstração:** quando existirem, sem dados pessoais.
-- **Política de privacidade:** link público.
-- **Suporte:** link para o template de feedback e para o canal de segurança.
+- **Política de privacidade:** [`docs/privacidade.md`](privacidade.md).
+- **Suporte:** template **Feedback da avaliação** e o canal privado em [`SECURITY.md`](../SECURITY.md).
 
 O nome do arquivo não deve ter espaços nem acentos. Não anexe o keystore, `local.properties`,
 debug tokens, `google-services.json` com dados privados, capturas com dados reais ou logs com
