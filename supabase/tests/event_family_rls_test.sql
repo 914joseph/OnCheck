@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(10);
+select plan(11);
 
 insert into auth.users (id, email) values
   ('11111111-1111-4111-8111-111111111111', 'event-owner@example.test'),
@@ -15,13 +15,17 @@ set local role authenticated;
 insert into public.families (id, name, creator_id)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Casa', '11111111-1111-4111-8111-111111111111');
 
+-- O dono entra primeiro: a policy de insert em family_members só aceita o segundo membro
+-- quando já existe um dono. Numa sentença só, a segunda linha é recusada.
 insert into public.family_members (id, family_id, user_id, role, status) values
   (
     'c1111111-1111-4111-8111-111111111111',
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     '11111111-1111-4111-8111-111111111111',
     'OWNER', 'ACTIVE'
-  ),
+  );
+
+insert into public.family_members (id, family_id, user_id, role, status) values
   (
     'c2222222-2222-4222-8222-222222222222',
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -48,9 +52,9 @@ select throws_ok(
        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
        'UNICA'
      ) $$,
-  '23514',
+  '42501',
   null,
-  'personal event is refused by the remote check'
+  'a member cannot send a personal event through the policy'
 );
 
 select results_eq(
@@ -121,6 +125,22 @@ select results_eq(
 select ok(
   (select relrowsecurity from pg_class where relname = 'event_series'),
   'event_series has row level security'
+);
+
+-- Sem o RLS no caminho, a tabela em si ainda recusa série pessoal.
+reset role;
+
+select throws_ok(
+  $$ insert into public.event_series (id, name, scope, family_id, recurrence)
+     values (
+       'e2222222-2222-4222-8222-222222222222',
+       'Pessoal', 'PESSOAL',
+       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+       'UNICA'
+     ) $$,
+  '23514',
+  null,
+  'the table itself refuses a personal series'
 );
 
 select * from finish();
