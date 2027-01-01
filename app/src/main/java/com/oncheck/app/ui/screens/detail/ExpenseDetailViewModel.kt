@@ -7,6 +7,7 @@ import com.oncheck.app.domain.model.ActiveExpenseShare
 import com.oncheck.app.domain.model.EventLink
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.ExpenseShareCard
+import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.domain.repository.ExpenseImageShareStore
 import com.oncheck.app.domain.repository.ExpenseRepository
@@ -15,16 +16,17 @@ import com.oncheck.app.domain.repository.MapOpenResult
 import com.oncheck.app.domain.repository.MapOpener
 import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.ui.common.UiState
-import com.oncheck.app.ui.screens.eventos.observeOpenPersonalEvents
 import com.oncheck.app.ui.screens.review.ReviewEventLinkState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -57,6 +59,7 @@ data class ExpenseEventLinkState(
     val error: String? = null,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ExpenseDetailViewModel
     @Inject
@@ -122,10 +125,13 @@ class ExpenseDetailViewModel
                     }.collect { link -> showLink(link) }
             }
             viewModelScope.launch {
-                events
-                    .observeOpenPersonalEvents()
-                    .catch { emit(emptyList()) }
-                    .collect { open ->
+                // Com conta, entram também os eventos das famílias do usuário. Visitante vê só os pessoais.
+                sessionManager.session
+                    .flatMapLatest { session ->
+                        events
+                            .observeOpenEvents((session as? Session.Authenticated)?.userId)
+                            .catch { emit(emptyList()) }
+                    }.collect { open ->
                         _eventLink.update { current ->
                             current.copy(picker = current.picker.copy(events = open))
                         }
@@ -347,6 +353,7 @@ class ExpenseDetailViewModel
                         editionId = editionId,
                         stageId = _eventLink.value.picker.selectedStageId,
                         amountCents = expense.amountCents,
+                        actorUserId = sessionManager.currentUserId(),
                     )
                     _eventLink.update { it.copy(isSubmitting = false, pickerVisible = false) }
                 } catch (exception: CancellationException) {

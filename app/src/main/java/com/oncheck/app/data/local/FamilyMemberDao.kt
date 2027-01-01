@@ -34,6 +34,14 @@ interface FamilyMemberDao {
     )
     suspend fun findActiveByUser(userId: String): List<FamilyMemberEntity>
 
+    @Query(
+        """
+        SELECT DISTINCT familyId FROM family_members
+        WHERE userId = :userId AND deletedAt IS NULL AND status = 'ACTIVE'
+        """,
+    )
+    fun observeActiveFamilyIds(userId: String): Flow<List<String>>
+
     @Query("SELECT * FROM family_members WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): FamilyMemberEntity?
 
@@ -48,6 +56,9 @@ interface FamilyMemberDao {
 
     @Update
     suspend fun update(member: FamilyMemberEntity)
+
+    @Query("UPDATE family_members SET syncStatus = 'SYNCED' WHERE id = :id")
+    suspend fun markSynced(id: String)
 
     @Query(
         "UPDATE family_members SET deletedAt = :at, updatedAt = :at, syncStatus = 'PENDING' " +

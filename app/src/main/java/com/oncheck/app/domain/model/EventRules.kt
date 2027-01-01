@@ -56,6 +56,9 @@ object EventRules {
      */
     fun showsSettlement(scope: EventScope): Boolean = scope == EventScope.PESSOAL
 
+    /** No evento da família o detalhe lista as notas incluídas, com a foto de cada uma. */
+    fun showsIncludedExpenses(scope: EventScope): Boolean = scope == EventScope.FAMILIA
+
     /**
      * A etapa aponta para a despesa compartilhada, que é a fonte do valor. Etapa pessoal nunca
      * aponta; etapa da família só aponta para despesa da mesma família.
@@ -80,12 +83,14 @@ object EventRules {
     /**
      * Gasto da edição da família: notas pessoais vinculadas mais o valor atual de cada despesa
      * compartilhada apontada por uma etapa. O mapa é por id da despesa: a mesma despesa apontada
-     * por duas etapas entra uma vez só.
+     * por duas etapas entra uma vez só. [foreignCents] são as notas de outros membros, que este
+     * aparelho só conhece pelo instantâneo do evento.
      */
     fun familySpentCents(
         linkedExpenses: List<Expense>,
         sharedAmountsById: Map<String, Long>,
-    ): Long = linkedExpenses.sumOf { it.amountCents } + sharedAmountsById.values.sum()
+        foreignCents: List<Long> = emptyList(),
+    ): Long = linkedExpenses.sumOf { it.amountCents } + sharedAmountsById.values.sum() + foreignCents.sum()
 
     fun requireWholeExpense(
         expenseAmountCents: Long,
@@ -142,13 +147,17 @@ object EventRules {
         return warnings
     }
 
-    /** Em evento da família, [sharedAmountsById] traz o valor atual das despesas apontadas pelas etapas. */
+    /**
+     * Em evento da família, [sharedAmountsById] traz o valor atual das despesas apontadas pelas
+     * etapas e [foreignCents] o das notas de outros membros.
+     */
     fun totals(
         edition: EventEdition,
         stages: List<EventStage>,
         contributions: List<EventContribution>,
         linkedExpenses: List<Expense>,
         sharedAmountsById: Map<String, Long> = emptyMap(),
+        foreignCents: List<Long> = emptyList(),
     ): EventTotals {
         if (edition.status == EventEditionStatus.ENCERRADO) {
             val planned = edition.frozenPlannedCents
@@ -161,7 +170,7 @@ object EventRules {
         return EventTotals(
             plannedCents = stages.sumOf { it.plannedAmountCents },
             raisedCents = contributions.sumOf { it.amountCents },
-            spentCents = familySpentCents(linkedExpenses, sharedAmountsById),
+            spentCents = familySpentCents(linkedExpenses, sharedAmountsById, foreignCents),
         )
     }
 

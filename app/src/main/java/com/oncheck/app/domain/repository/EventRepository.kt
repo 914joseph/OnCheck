@@ -11,12 +11,19 @@ import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.EventTotals
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.FamilyRole
+import com.oncheck.app.domain.model.OpenEvent
 import kotlinx.coroutines.flow.Flow
 
 interface EventRepository {
     fun observePersonalSeries(): Flow<List<EventSeries>>
 
     fun observeFamilySeries(familyId: String): Flow<List<EventSeries>>
+
+    /**
+     * Eventos com edição aberta, prontos para receber uma nota: os pessoais e, quando [userId] é
+     * membro ativo, os das famílias dele. Quem saiu não vê mais o evento da família.
+     */
+    fun observeOpenEvents(userId: String?): Flow<List<OpenEvent>>
 
     fun observeSeries(id: String): Flow<EventSeries?>
 
@@ -159,12 +166,17 @@ interface EventRepository {
         now: Long = System.currentTimeMillis(),
     )
 
+    /**
+     * [actorUserId] é quem inclui a nota. Em evento da família é ele quem publica a foto do
+     * recibo; sem usuário (visitante) o evento da família nem aceita a nota.
+     */
     suspend fun linkExpense(
         expenseId: String,
         editionId: String,
         stageId: String? = null,
         amountCents: Long? = null,
         now: Long = System.currentTimeMillis(),
+        actorUserId: String? = null,
     ): EventLink
 
     suspend fun unlinkExpense(expenseId: String)
@@ -186,7 +198,17 @@ interface EventRepository {
 
     /**
      * Desfaz todos os vínculos das edições da família, para quando a família inteira deixa de
-     * valer. Na saída de um membro use a versão por pessoa, senão o evento some para quem ficou.
+     * valer. Na saída de um membro use [unlinkMember], senão o evento some para quem ficou.
      */
     suspend fun unlinkFamily(familyId: String)
+
+    /**
+     * Desfaz, nas edições da família, só os vínculos das despesas de [userId] que estão neste
+     * aparelho, e retira da nuvem as fotos delas. As despesas ficam. Os outros membros continuam
+     * vendo o evento e as fotos que ainda estão vinculadas.
+     */
+    suspend fun unlinkMember(
+        familyId: String,
+        userId: String,
+    )
 }

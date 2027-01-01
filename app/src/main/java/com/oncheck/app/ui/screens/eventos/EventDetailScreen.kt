@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -242,6 +243,20 @@ fun EventDetailScreen(
                         )
                         Text(differenceLabel(state.data.differenceCents))
                     }
+                    // Só o que foi incluído aparece para a família; a foto vem junto de cada nota.
+                    if (state.data.showsIncludedExpenses) {
+                        Text(
+                            stringResource(R.string.event_included_title),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        if (state.data.includedExpenses.isEmpty()) {
+                            Text(stringResource(R.string.event_included_empty))
+                        } else {
+                            state.data.includedExpenses.forEach { expense ->
+                                EventIncludedExpenseCard(expense)
+                            }
+                        }
+                    }
                     Text(
                         stringResource(R.string.event_limits_title),
                         style = MaterialTheme.typography.titleMedium,
@@ -447,6 +462,40 @@ private fun StageSharedExpense(
     )
     TextButton(onClick = onOpen, enabled = enabled) {
         Text(stringResource(R.string.event_stage_shared_open))
+    }
+}
+
+@Composable
+private fun EventIncludedExpenseCard(expense: EventIncludedExpense) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            expense.photoPath?.let { photoPath ->
+                AsyncImage(
+                    model = File(photoPath),
+                    contentDescription =
+                        stringResource(
+                            R.string.event_included_photo_description,
+                            expense.merchantName,
+                        ),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(72.dp),
+                )
+            }
+            Column(
+                modifier = Modifier.padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(expense.merchantName, style = MaterialTheme.typography.titleSmall)
+                Text(MoneyFormatter.format(expense.amountCents))
+                Text(
+                    stringResource(R.string.event_included_date, formatDate(expense.date)),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
     }
 }
 

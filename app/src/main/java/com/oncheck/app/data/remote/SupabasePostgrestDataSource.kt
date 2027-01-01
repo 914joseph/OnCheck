@@ -7,6 +7,8 @@ import com.oncheck.app.domain.remote.RemoteEventContribution
 import com.oncheck.app.domain.remote.RemoteEventContributionWrite
 import com.oncheck.app.domain.remote.RemoteEventEdition
 import com.oncheck.app.domain.remote.RemoteEventEditionWrite
+import com.oncheck.app.domain.remote.RemoteEventExpensePhoto
+import com.oncheck.app.domain.remote.RemoteEventExpensePhotoWrite
 import com.oncheck.app.domain.remote.RemoteEventLimit
 import com.oncheck.app.domain.remote.RemoteEventLimitWrite
 import com.oncheck.app.domain.remote.RemoteEventLink
@@ -170,6 +172,23 @@ class SupabasePostgrestDataSource
             remoteCall { client.from(FAMILY_MEMBERS).upsert(rows) }
         }
 
+        override suspend fun updateFamilyMemberStatus(
+            memberId: String,
+            status: String,
+            updatedAt: String,
+        ) {
+            remoteCall {
+                client
+                    .from(FAMILY_MEMBERS)
+                    .update({
+                        set("status", status)
+                        set("updated_at", updatedAt)
+                    }) {
+                        filter { eq("id", memberId) }
+                    }
+            }
+        }
+
         override suspend fun createExpenseShare(
             expenseId: String,
             token: String,
@@ -278,6 +297,28 @@ class SupabasePostgrestDataSource
             remoteCall { client.from(EVENT_CONTRIBUTIONS).upsert(rows) }
         }
 
+        override suspend fun fetchEventExpensePhotos(familyId: String): List<RemoteEventExpensePhoto> =
+            remoteCall {
+                client
+                    .from(EVENT_EXPENSE_PHOTOS)
+                    .select {
+                        filter { eq("family_id", familyId) }
+                    }.decodeList()
+            }
+
+        override suspend fun upsertEventExpensePhotos(rows: List<RemoteEventExpensePhotoWrite>) {
+            if (rows.isEmpty()) return
+            remoteCall { client.from(EVENT_EXPENSE_PHOTOS).upsert(rows) }
+        }
+
+        override suspend fun deleteEventExpensePhoto(expenseId: String) {
+            remoteCall {
+                client.from(EVENT_EXPENSE_PHOTOS).delete {
+                    filter { eq("expense_id", expenseId) }
+                }
+            }
+        }
+
         private companion object {
             const val DELETE_ACCOUNT = "delete_account"
             const val RESOLVE_FAMILY_INVITE = "resolve_family_invite"
@@ -296,6 +337,7 @@ class SupabasePostgrestDataSource
             const val EVENT_LIMITS = "event_limits"
             const val EVENT_LINKS = "event_links"
             const val EVENT_CONTRIBUTIONS = "event_contributions"
+            const val EVENT_EXPENSE_PHOTOS = "event_expense_photos"
         }
     }
 

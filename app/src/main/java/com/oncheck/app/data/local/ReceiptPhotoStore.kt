@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -53,10 +54,64 @@ class ReceiptPhotoStore
             File(File(context.filesDir, RECEIPTS_DIRECTORY), "$expenseId.jpg").delete()
         }
 
+        /** Bytes de uma foto guardada por [save]. Null se ela não existe mais ou está fora do app. */
+        suspend fun read(path: String): ByteArray? =
+            withContext(Dispatchers.IO) {
+                val file = File(path)
+                val insideApp = file.canonicalPath.startsWith(context.filesDir.canonicalPath)
+                if (!insideApp || !file.isFile) return@withContext null
+                file.readBytes()
+            }
+
+        /** A cópia baixada da foto de outro membro, se já está neste aparelho. */
+        fun eventReceiptPath(expenseId: String): String? {
+            if (!isSafeId(expenseId)) return null
+            val file = eventReceiptFile(expenseId)
+            return file.path.takeIf { file.isFile }
+        }
+
+        /** Guarda em filesDir/event-receipts/<expenseId>.jpg a foto baixada do evento da família. */
+        suspend fun writeEventReceipt(
+            expenseId: String,
+            bytes: ByteArray,
+        ) {
+            withContext(Dispatchers.IO) {
+                require(isSafeId(expenseId)) { "Despesa não encontrada." }
+                val directory = File(context.filesDir, EVENT_RECEIPTS_DIRECTORY)
+                if (bytes.isEmpty() || (!directory.exists() && !directory.mkdirs())) {
+                    throw IOException(WRITE_ERROR)
+                }
+                val destination = eventReceiptFile(expenseId)
+                val temporary = File(directory, "$expenseId.jpg.tmp")
+                try {
+                    temporary.writeBytes(bytes)
+                    if (destination.exists() && !destination.delete()) throw IOException(WRITE_ERROR)
+                    if (!temporary.renameTo(destination)) {
+                        temporary.copyTo(destination, overwrite = true)
+                        temporary.delete()
+                    }
+                } catch (exception: CancellationException) {
+                    temporary.delete()
+                    throw exception
+                } catch (exception: Exception) {
+                    temporary.delete()
+                    throw exception
+                }
+            }
+        }
+
+        /** Apaga só a cópia local. A despesa e a foto do dono não mudam. */
+        fun deleteEventReceipt(expenseId: String) {
+            if (!isSafeId(expenseId)) return
+            eventReceiptFile(expenseId).delete()
+        }
+
         /** Apaga as fotos dos recibos ao sair da conta, junto com os dados locais. */
         suspend fun deleteAll() =
             withContext(Dispatchers.IO) {
                 File(context.filesDir, RECEIPTS_DIRECTORY).listFiles()?.forEach { it.delete() }
+                // As fotos dos outros membros são dado da conta que saiu também.
+                File(context.filesDir, EVENT_RECEIPTS_DIRECTORY).listFiles()?.forEach { it.delete() }
             }
 
         /** Apaga do cache as fotos de escaneamento com mais de um dia. */
@@ -125,11 +180,23 @@ class ReceiptPhotoStore
                 .also { oriented -> if (oriented !== bitmap) bitmap.recycle() }
         }
 
+        private fun eventReceiptFile(expenseId: String): File =
+            File(File(context.filesDir, EVENT_RECEIPTS_DIRECTORY), "$expenseId.jpg")
+
+        private fun isSafeId(expenseId: String): Boolean =
+            expenseId.isNotBlank() &&
+                expenseId != "." &&
+                expenseId != ".." &&
+                !expenseId.contains('/') &&
+                !expenseId.contains('\\')
+
         private companion object {
             const val RECEIPTS_DIRECTORY = "receipts"
+            const val EVENT_RECEIPTS_DIRECTORY = "event-receipts"
             const val MAX_IMAGE_DIMENSION = 1600
             const val JPEG_QUALITY = 85
             const val STALE_CACHE_MILLIS = 24 * 60 * 60 * 1000L
             const val CACHE_PREFIX = "receipt-"
+            const val WRITE_ERROR = "Não foi possível guardar a foto do recibo."
         }
     }

@@ -72,6 +72,16 @@ interface RemoteDataSource {
 
     suspend fun upsertFamilyMembers(rows: List<RemoteFamilyMemberWrite>) = Unit
 
+    /**
+     * Mudança de situação de um membro que já existe no servidor: sair ou ser removido. Vai como
+     * UPDATE, e não como upsert, porque a policy de insert só aceita membro ativo.
+     */
+    suspend fun updateFamilyMemberStatus(
+        memberId: String,
+        status: String,
+        updatedAt: String,
+    ) = Unit
+
     suspend fun createExpenseShare(
         expenseId: String,
         token: String,
@@ -110,4 +120,11 @@ interface RemoteDataSource {
     suspend fun fetchEventContributions(editionIds: List<String>): List<RemoteEventContribution> = emptyList()
 
     suspend fun upsertEventContributions(rows: List<RemoteEventContributionWrite>) = Unit
+
+    /** Instantâneos das despesas incluídas nos eventos da família, inclusive os já desfeitos. */
+    suspend fun fetchEventExpensePhotos(familyId: String): List<RemoteEventExpensePhoto> = emptyList()
+
+    suspend fun upsertEventExpensePhotos(rows: List<RemoteEventExpensePhotoWrite>) = Unit
+
+    suspend fun deleteEventExpensePhoto(expenseId: String) = Unit
 }

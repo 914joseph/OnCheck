@@ -63,6 +63,28 @@ interface EventLinkDao {
     )
     suspend fun findByFamily(familyId: String): List<EventLinkEntity>
 
+    /**
+     * Vínculos ativos das edições da família cuja nota é desta pessoa. Nota sem dono registrado
+     * (lançada sem login e ainda não sincronizada) conta como deste aparelho.
+     */
+    @Query(
+        """
+        SELECT event_links.* FROM event_links
+        INNER JOIN event_editions ON event_editions.id = event_links.editionId
+        INNER JOIN event_series ON event_series.id = event_editions.seriesId
+        INNER JOIN expenses ON expenses.id = event_links.expenseId
+        WHERE event_series.familyId = :familyId
+          AND (expenses.ownerId = :ownerId OR expenses.ownerId IS NULL)
+          AND event_links.deletedAt IS NULL
+          AND event_editions.deletedAt IS NULL
+          AND event_series.deletedAt IS NULL
+        """,
+    )
+    suspend fun findActiveByFamilyAndOwner(
+        familyId: String,
+        ownerId: String,
+    ): List<EventLinkEntity>
+
     @Insert
     suspend fun insert(link: EventLinkEntity)
 

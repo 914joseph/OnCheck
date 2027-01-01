@@ -831,4 +831,8 @@
     <string name="event_contribution_remove_photo">Remover foto</string>
     <string name="event_contribution_photo_description">Foto do aporte</string>
     <string name="event_contribution_photo_read_error">Não foi possível ler a foto do aporte.</string>
+    <string name="event_included_title">Despesas incluídas</string>
+    <string name="event_included_empty">Nenhuma despesa incluída ainda.</string>
+    <string name="event_included_date">Data: %1$s</string>
+    <string name="event_included_photo_description">Foto do recibo de %1$s</string>
 </resources>

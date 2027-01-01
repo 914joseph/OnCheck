@@ -166,3 +166,33 @@ data class RemoteEventContributionWrite(
     @SerialName("deleted_at") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val deletedAt: String? = null,
     @SerialName("sync_status") val syncStatus: String = "SYNCED",
 )
+
+/** Instantâneo da despesa incluída em edição da família. A despesa em si nunca sai do dono. */
+@Serializable
+data class RemoteEventExpensePhoto(
+    @SerialName("expense_id") val expenseId: String,
+    @SerialName("family_id") val familyId: String,
+    @SerialName("edition_id") val editionId: String,
+    @SerialName("owner_user_id") val ownerUserId: String,
+    @SerialName("photo_path") val photoPath: String? = null,
+    @SerialName("merchant_name") val merchantName: String,
+    @SerialName("amount_cents") val amountCents: Long,
+    val date: String,
+    @SerialName("updated_at") val updatedAt: String,
+    @SerialName("deleted_at") val deletedAt: String? = null,
+)
+
+/** Só no nome do próprio usuário: a policy de insert confere `owner_user_id`. */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class RemoteEventExpensePhotoWrite(
+    @SerialName("expense_id") val expenseId: String,
+    @SerialName("family_id") val familyId: String,
+    @SerialName("edition_id") val editionId: String,
+    @SerialName("owner_user_id") val ownerUserId: String,
+    @SerialName("photo_path") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val photoPath: String? = null,
+    @SerialName("merchant_name") val merchantName: String,
+    @SerialName("amount_cents") val amountCents: Long,
+    val date: String,
+    @SerialName("deleted_at") @EncodeDefault(EncodeDefault.Mode.ALWAYS) val deletedAt: String? = null,
+)

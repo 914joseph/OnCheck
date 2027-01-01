@@ -20,6 +20,7 @@ import com.oncheck.app.domain.model.Share
 import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
+import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.repository.EventFamilySyncRepository
 import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.domain.repository.FamilyInviteRepository
@@ -169,7 +170,11 @@ class FamilyManageViewModel
                         }
                     throw IllegalArgumentException(message)
                 }
+                // As notas da pessoa saem dos eventos da família junto com ela. No servidor, o
+                // gatilho de saída faz o mesmo para o que só está em outro aparelho.
+                events.unlinkMember(familyId, target.userId)
                 repository.updateMember(target.copy(status = MemberStatus.LEFT))
+                publishDeparture(target.id)
             }
 
         fun leave() =
@@ -179,9 +184,27 @@ class FamilyManageViewModel
                 if (!FamilyRules.canLeave(actor.role, soleOwner)) {
                     throw IllegalArgumentException(SOLE_OWNER)
                 }
+                // Ainda como membro, para a apagem da foto ser aceita; quem já saiu não apaga nada.
+                events.unlinkMember(familyId, actor.userId)
                 repository.updateMember(actor.copy(status = MemberStatus.LEFT))
+                publishDeparture(actor.id)
                 _closed.value = true
             }
+
+        /**
+         * Sem rede, a saída vale neste aparelho. Uma remoção fica pendente e o dono ou um admin
+         * publica na próxima sincronização do evento; a saída de quem saiu sozinho sem rede não
+         * chega ao servidor depois, porque ele já não é membro para sincronizar.
+         */
+        private suspend fun publishDeparture(memberId: String) {
+            try {
+                familyEvents.publishMemberLeft(memberId, System.currentTimeMillis())
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: RemoteException) {
+                // A saída local já foi gravada.
+            }
+        }
 
         fun invite() =
             runAction {

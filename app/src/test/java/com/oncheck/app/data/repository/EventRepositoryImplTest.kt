@@ -12,6 +12,7 @@ import com.oncheck.app.data.local.FamilyMemberEntity
 import com.oncheck.app.data.local.SharedExpenseEntity
 import com.oncheck.app.domain.model.EventContribution
 import com.oncheck.app.domain.model.EventEditionStatus
+import com.oncheck.app.domain.model.EventExpenseSnapshot
 import com.oncheck.app.domain.model.EventLimitKind
 import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.EventRules
@@ -29,6 +30,7 @@ import com.oncheck.app.domain.model.SplitMethod
 import com.oncheck.app.domain.model.SystemNotificationChannel
 import com.oncheck.app.domain.repository.SystemNotifier
 import com.oncheck.app.domain.repository.SystemPostResult
+import com.oncheck.app.testing.FakeEventExpensePhotoRepository
 import com.oncheck.app.testing.FakeSessionManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -258,7 +260,7 @@ class EventRepositoryImplTest {
                         .id
                 }
             insertExpense("despesa-1", 1250)
-            events.linkExpense("despesa-1", editionId, now = 3L)
+            events.linkExpense("despesa-1", editionId, now = 3L, actorUserId = "owner")
             assertEquals(
                 "PENDING",
                 database
@@ -278,7 +280,7 @@ class EventRepositoryImplTest {
             assertNull(events.observeLinkByExpenseId("despesa-1").first())
             assertEquals(0L, events.getTotals(editionId).spentCents)
 
-            events.linkExpense("despesa-1", editionId, now = 5L)
+            events.linkExpense("despesa-1", editionId, now = 5L, actorUserId = "owner")
 
             assertNull(database.eventLinkDao().findByExpenseId("despesa-1")?.deletedAt)
             assertEquals(1250L, events.getTotals(editionId).spentCents)
@@ -427,7 +429,7 @@ class EventRepositoryImplTest {
             events.attachSharedExpense("etapa-1", "aluguel")
             events.attachSharedExpense("etapa-2", "aluguel")
             insertExpense("nota-1", 2000)
-            events.linkExpense("nota-1", editionId, now = 4L)
+            events.linkExpense("nota-1", editionId, now = 4L, actorUserId = "owner")
 
             assertEquals(152000L, events.getTotals(editionId).spentCents)
         }
@@ -876,7 +878,7 @@ class EventRepositoryImplTest {
                 ),
             )
             insertExpense("despesa-1", 1250)
-            events.linkExpense("despesa-1", "edicao-familia", now = 3L)
+            events.linkExpense("despesa-1", "edicao-familia", now = 3L, actorUserId = "owner")
 
             events.unlinkFamily("familia-1")
 
@@ -906,6 +908,136 @@ class EventRepositoryImplTest {
             assertEquals(1, notifier.posts.size)
         }
 
+    @Test
+    fun `including a note in the family event publishes its photo and in a personal event publishes nothing`() =
+        runBlocking {
+            val photos = FakeEventExpensePhotoRepository()
+            val familyEvents = eventsWith(photos)
+            seedFamily("fam", "owner")
+            val familyEdition = editionIdOf(createFamilySeries("fam", "owner"))
+            val personalEdition = createEdition()
+            insertExpense("na-familia", 1250)
+            insertExpense("no-pessoal", 700)
+
+            familyEvents.linkExpense("na-familia", familyEdition, now = 3L, actorUserId = "owner")
+            familyEvents.linkExpense("no-pessoal", personalEdition, now = 3L)
+
+            assertEquals(listOf("na-familia"), photos.published.map { it.id })
+            assertEquals("Padaria", photos.published.single().merchantName)
+        }
+
+    @Test
+    fun `a visitor cannot include a note in the family event`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            val familyEdition = editionIdOf(createFamilySeries("fam", "owner"))
+            insertExpense("nota-1", 1250)
+
+            assertMessage("Entre na sua conta para incluir neste evento.") {
+                runBlocking { events.linkExpense("nota-1", familyEdition, now = 3L) }
+            }
+            assertNull(database.eventLinkDao().findByExpenseId("nota-1"))
+        }
+
+    @Test
+    fun `leaving unlinks only the notes of that member and keeps the others`() =
+        runBlocking {
+            val photos = FakeEventExpensePhotoRepository()
+            val familyEvents = eventsWith(photos)
+            seedFamily("fam", "owner")
+            seedMember("fam", "other", role = FamilyRole.MEMBER)
+            val familyEdition = editionIdOf(createFamilySeries("fam", "owner"))
+            insertExpense("minha", 1250, ownerId = "owner")
+            insertExpense("dele", 700, ownerId = "other")
+            familyEvents.linkExpense("minha", familyEdition, now = 3L, actorUserId = "owner")
+            familyEvents.linkExpense("dele", familyEdition, now = 4L, actorUserId = "other")
+
+            familyEvents.unlinkMember("fam", "owner")
+
+            assertNull(events.observeLinkByExpenseId("minha").first())
+            assertNotNull(events.observeLinkByExpenseId("dele").first())
+            assertEquals(listOf("minha"), photos.retracted)
+            // A despesa de quem saiu continua no aparelho, e o evento segue para quem ficou.
+            assertNull(database.expenseDao().findById("minha")?.deletedAt)
+            assertEquals(700L, familyEvents.getTotals(familyEdition).spentCents)
+        }
+
+    @Test
+    fun `a note without a registered owner counts as this device's when someone leaves`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            val familyEdition = editionIdOf(createFamilySeries("fam", "owner"))
+            insertExpense("sem-dono", 1250)
+            events.linkExpense("sem-dono", familyEdition, now = 3L, actorUserId = "owner")
+
+            events.unlinkMember("fam", "owner")
+
+            assertNull(events.observeLinkByExpenseId("sem-dono").first())
+        }
+
+    @Test
+    fun `the spent of the family edition counts the notes of the other members`() =
+        runBlocking {
+            val photos = FakeEventExpensePhotoRepository()
+            val familyEvents = eventsWith(photos)
+            seedFamily("fam", "owner")
+            val familyEdition = editionIdOf(createFamilySeries("fam", "owner"))
+            insertExpense("minha", 1250)
+            familyEvents.linkExpense("minha", familyEdition, now = 3L, actorUserId = "owner")
+            photos.seedForeign(
+                familyEdition,
+                EventExpenseSnapshot("dele", familyEdition, "Mercado", 700, date = 1L),
+                EventExpenseSnapshot("dela", familyEdition, "Feira", 300, date = 1L),
+            )
+
+            assertEquals(2250L, familyEvents.getTotals(familyEdition).spentCents)
+        }
+
+    @Test
+    fun `open events are the personal ones and the family ones of the user's families`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            val personal = events.createPersonalSeries("Viagem", EventRecurrence.UNICA, 1L, 2L, now = 1L)
+            val family = createFamilySeries("fam", "owner")
+            val closed = events.createPersonalSeries("Formatura", EventRecurrence.UNICA, 1L, 2L, now = 1L)
+            events.closeEdition(editionIdOf(closed), now = 2L)
+
+            assertEquals(
+                setOf(personal.id, family.id),
+                events
+                    .observeOpenEvents("owner")
+                    .first()
+                    .map { it.seriesId }
+                    .toSet(),
+            )
+            assertEquals(listOf(personal.id), events.observeOpenEvents(null).first().map { it.seriesId })
+            // Quem não é membro, ou já saiu, não vê o evento da família.
+            assertEquals(listOf(personal.id), events.observeOpenEvents("other").first().map { it.seriesId })
+        }
+
+    private fun eventsWith(photos: FakeEventExpensePhotoRepository) =
+        EventRepositoryImpl(
+            database,
+            database.eventSeriesDao(),
+            database.eventEditionDao(),
+            database.eventStageDao(),
+            database.eventLimitDao(),
+            database.eventLinkDao(),
+            database.eventContributionDao(),
+            database.expenseDao(),
+            database.familyMemberDao(),
+            notifications,
+            notifier,
+            photos = photos,
+        )
+
+    private suspend fun editionIdOf(series: EventSeries): String =
+        events
+            .observeEditions(series.id)
+            .first()
+            .single()
+            .id
+
     private suspend fun createEdition(name: String = "Viagem"): String {
         val series = events.createPersonalSeries(name, EventRecurrence.UNICA, 1L, 2L, now = 1L)
         return events
@@ -918,6 +1050,7 @@ class EventRepositoryImplTest {
     private suspend fun insertExpense(
         id: String,
         amountCents: Long,
+        ownerId: String? = null,
     ) {
         database.expenseDao().insert(
             ExpenseEntity(
@@ -927,6 +1060,7 @@ class EventRepositoryImplTest {
                 date = 1L,
                 categoryId = "ALIMENTACAO",
                 notes = null,
+                ownerId = ownerId,
             ),
         )
     }

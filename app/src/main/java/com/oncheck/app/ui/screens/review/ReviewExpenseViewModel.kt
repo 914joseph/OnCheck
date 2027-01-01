@@ -16,22 +16,25 @@ import com.oncheck.app.domain.model.ExtractedReceiptData
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.model.MonthlyLimitRules
 import com.oncheck.app.domain.model.MonthlyLimitWarning
+import com.oncheck.app.domain.model.OpenEvent
+import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.repository.AddressSearch
 import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.LocationProvider
 import com.oncheck.app.domain.repository.MonthlyLimitRepository
+import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.ui.common.UiState
-import com.oncheck.app.ui.screens.eventos.OpenPersonalEvent
-import com.oncheck.app.ui.screens.eventos.observeOpenPersonalEvents
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,12 +45,13 @@ import java.time.ZoneId
 import javax.inject.Inject
 
 data class ReviewEventLinkState(
-    val events: List<OpenPersonalEvent> = emptyList(),
+    val events: List<OpenEvent> = emptyList(),
     val stages: List<EventStage> = emptyList(),
     val selectedEditionId: String? = null,
     val selectedStageId: String? = null,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ReviewExpenseViewModel
     @Inject
@@ -58,6 +62,7 @@ class ReviewExpenseViewModel
         private val photoStore: ReceiptPhotoStore,
         private val locationProvider: LocationProvider,
         private val addressSearch: AddressSearch,
+        private val sessionManager: SessionManager,
     ) : ViewModel() {
         private val _formState = MutableStateFlow(ExpenseFormState())
         val formState = _formState.asStateFlow()
@@ -106,10 +111,13 @@ class ReviewExpenseViewModel
                 }
             }
             viewModelScope.launch {
-                events
-                    .observeOpenPersonalEvents()
-                    .catch { emit(emptyList()) }
-                    .collect { open ->
+                // Com conta, entram também os eventos das famílias do usuário. Visitante vê só os pessoais.
+                sessionManager.session
+                    .flatMapLatest { session ->
+                        events
+                            .observeOpenEvents((session as? Session.Authenticated)?.userId)
+                            .catch { emit(emptyList()) }
+                    }.collect { open ->
                         _eventLink.update { current ->
                             val selectedStillOpen = open.any { it.editionId == current.selectedEditionId }
                             if (selectedStillOpen) {
@@ -331,6 +339,7 @@ class ReviewExpenseViewModel
                             editionId = editionId,
                             stageId = _eventLink.value.selectedStageId,
                             amountCents = validatedForm.amountCents,
+                            actorUserId = sessionManager.currentUserId(),
                         )
                     }
                     _uiState.value = UiState.Success(true)

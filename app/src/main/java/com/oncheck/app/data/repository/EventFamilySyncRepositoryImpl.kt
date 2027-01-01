@@ -13,12 +13,14 @@ import com.oncheck.app.data.local.FamilyDao
 import com.oncheck.app.data.local.FamilyMemberDao
 import com.oncheck.app.data.local.SharedExpenseDao
 import com.oncheck.app.data.local.SyncStatus
+import com.oncheck.app.data.sync.formatSyncTimestamp
 import com.oncheck.app.data.sync.toEntity
 import com.oncheck.app.data.sync.toRemoteWrite
 import com.oncheck.app.domain.model.EventScope
 import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.remote.RemoteDataSource
+import com.oncheck.app.domain.repository.EventExpensePhotoRepository
 import com.oncheck.app.domain.repository.EventFamilySyncRepository
 import javax.inject.Inject
 
@@ -41,6 +43,7 @@ class EventFamilySyncRepositoryImpl
         private val contributionDao: EventContributionDao,
         private val expenseDao: ExpenseDao,
         private val sharedExpenseDao: SharedExpenseDao,
+        private val photos: EventExpensePhotoRepository = EventExpensePhotoRepository.None,
     ) : EventFamilySyncRepository {
         override suspend fun syncFamily(
             familyId: String,
@@ -51,6 +54,15 @@ class EventFamilySyncRepositoryImpl
             publishFamily(familyId, actorUserId)
             pushPending(familyId)
             pullRemote(familyId)
+            // Depois do puxamento: a decisão sobre cada foto depende dos vínculos que acabaram de chegar.
+            photos.sync(familyId, actorUserId)
+        }
+
+        override suspend fun publishMemberLeft(
+            memberId: String,
+            updatedAt: Long,
+        ) {
+            remote.updateFamilyMemberStatus(memberId, MemberStatus.LEFT.name, formatSyncTimestamp(updatedAt))
         }
 
         /** Mesmo mínimo do comprovante: sem a família e os membros publicados, o RLS recusa. */
@@ -69,6 +81,17 @@ class EventFamilySyncRepositoryImpl
             }
             if (canPublishMembers) {
                 remote.upsertFamilyMembers(members.filter { it.userId != actorUserId }.map { it.toRemoteWrite() })
+                // Remoção feita sem rede: o dono ou o admin publica na próxima vez que sincronizar.
+                memberDao
+                    .findByFamily(familyId)
+                    .filter {
+                        it.deletedAt == null &&
+                            it.status == MemberStatus.LEFT &&
+                            it.syncStatus == SyncStatus.PENDING
+                    }.forEach { member ->
+                        publishMemberLeft(member.id, member.updatedAt)
+                        memberDao.markSynced(member.id)
+                    }
             }
         }
 
@@ -77,39 +100,41 @@ class EventFamilySyncRepositoryImpl
             series.pushPending({ it.syncStatus }, { it.toRemoteWrite() }, { remote.upsertEventSeries(it) }) { row ->
                 seriesDao.markSynced(row.id, row.updatedAt)
             }
-            series.forEach { seriesRow ->
-                val editions = editionDao.findAllBySeries(seriesRow.id)
-                editions.pushPending(
+            // As edições de todas as séries sobem antes das filhas: o vínculo e a foto
+            // dependem da edição no remoto, e uma etapa recusada não pode deixar a
+            // edição seguinte só no aparelho.
+            val editions =
+                series.flatMap { seriesRow -> editionDao.findAllBySeries(seriesRow.id) }
+            editions.pushPending(
+                { it.syncStatus },
+                { it.toRemoteWrite() },
+                { remote.upsertEventEditions(it) },
+            ) { edition ->
+                editionDao.markSynced(edition.id, edition.updatedAt)
+            }
+            editions.forEach { edition ->
+                val editionId = edition.id
+                stageDao.findAllByEdition(editionId).pushPending(
                     { it.syncStatus },
                     { it.toRemoteWrite() },
-                    { remote.upsertEventEditions(it) },
-                ) { edition ->
-                    editionDao.markSynced(edition.id, edition.updatedAt)
-                }
-                editions.forEach { edition ->
-                    val editionId = edition.id
-                    stageDao.findAllByEdition(editionId).pushPending(
-                        { it.syncStatus },
-                        { it.toRemoteWrite() },
-                        { remote.upsertEventStages(it) },
-                    ) { stage -> stageDao.markSynced(stage.id, stage.updatedAt) }
-                    limitDao.findAllByEdition(editionId).pushPending(
-                        { it.syncStatus },
-                        { it.toRemoteWrite() },
-                        { remote.upsertEventLimits(it) },
-                    ) { limit -> limitDao.markSynced(limit.id, limit.updatedAt) }
-                    // Entra também o vínculo desfeito: a linha com `deletedAt` avisa o remoto.
-                    linkDao.findAllByEdition(editionId).pushPending(
-                        { it.syncStatus },
-                        { it.toRemoteWrite() },
-                        { remote.upsertEventLinks(it) },
-                    ) { link -> linkDao.markSynced(link.expenseId, link.updatedAt) }
-                    contributionDao.findAllByEdition(editionId).pushPending(
-                        { it.syncStatus },
-                        { it.toRemoteWrite() },
-                        { remote.upsertEventContributions(it) },
-                    ) { contribution -> contributionDao.markSynced(contribution.id, contribution.updatedAt) }
-                }
+                    { remote.upsertEventStages(it) },
+                ) { stage -> stageDao.markSynced(stage.id, stage.updatedAt) }
+                limitDao.findAllByEdition(editionId).pushPending(
+                    { it.syncStatus },
+                    { it.toRemoteWrite() },
+                    { remote.upsertEventLimits(it) },
+                ) { limit -> limitDao.markSynced(limit.id, limit.updatedAt) }
+                // Entra também o vínculo desfeito: a linha com `deletedAt` avisa o remoto.
+                linkDao.findAllByEdition(editionId).pushPending(
+                    { it.syncStatus },
+                    { it.toRemoteWrite() },
+                    { remote.upsertEventLinks(it) },
+                ) { link -> linkDao.markSynced(link.expenseId, link.updatedAt) }
+                contributionDao.findAllByEdition(editionId).pushPending(
+                    { it.syncStatus },
+                    { it.toRemoteWrite() },
+                    { remote.upsertEventContributions(it) },
+                ) { contribution -> contributionDao.markSynced(contribution.id, contribution.updatedAt) }
             }
         }
 

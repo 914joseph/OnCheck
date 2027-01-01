@@ -14,9 +14,11 @@ import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.EventTotals
 import com.oncheck.app.domain.model.Expense
 import com.oncheck.app.domain.model.FamilyRole
+import com.oncheck.app.domain.model.OpenEvent
 import com.oncheck.app.domain.repository.EventRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 class FakeEventRepository : EventRepository {
@@ -38,6 +40,8 @@ class FakeEventRepository : EventRepository {
     var linkError: Exception? = null
     var linkCalls: Int = 0
     var lastLinkedAmountCents: Long? = null
+    var lastLinkActorUserId: String? = null
+    val unlinkedMembers = mutableListOf<Pair<String, String>>()
     var saveLimitError: Exception? = null
     var saveLimitCalls: Int = 0
     var beforeSaveLimit: suspend () -> Unit = {}
@@ -45,7 +49,9 @@ class FakeEventRepository : EventRepository {
     var saveContributionCalls: Int = 0
     var beforeSaveContribution: suspend () -> Unit = {}
     private val activeMembers = mutableMapOf<Pair<String, String>, FamilyRole>()
+    private val expenseOwners = mutableMapOf<String, String>()
     private val sharedExpenses = mutableMapOf<String, Pair<String, Long>>()
+    private val foreignCents = mutableMapOf<String, List<Long>>()
 
     fun seedActiveMember(
         familyId: String,
@@ -61,6 +67,22 @@ class FakeEventRepository : EventRepository {
 
     fun seedExpense(expense: Expense) {
         expenses.value = expenses.value.filterNot { it.id == expense.id } + expense
+    }
+
+    /** Centavos das notas de outros membros, que o gasto da edição da família também soma. */
+    fun seedForeignCents(
+        editionId: String,
+        vararg cents: Long,
+    ) {
+        foreignCents[editionId] = cents.toList()
+    }
+
+    /** Diz de quem é a nota. Nota sem dono registrado conta como deste aparelho. */
+    fun seedExpenseOwner(
+        expenseId: String,
+        userId: String,
+    ) {
+        expenseOwners[expenseId] = userId
     }
 
     fun seedEdition(edition: EventEdition) {
@@ -81,6 +103,25 @@ class FakeEventRepository : EventRepository {
             rows
                 .filter { it.scope == EventScope.FAMILIA && it.familyId == familyId }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, EventSeries::name).thenBy { it.id })
+        }
+
+    override fun observeOpenEvents(userId: String?): Flow<List<OpenEvent>> =
+        combine(series, editions) { rows, all ->
+            rows
+                .filter { it.scope == EventScope.PESSOAL || (it.familyId to userId) in activeMembers }
+                .mapNotNull { item ->
+                    val edition =
+                        all
+                            .filter { it.seriesId == item.id }
+                            .maxByOrNull { it.startsAt } ?: return@mapNotNull null
+                    if (!EventRules.canAcceptExpense(edition.status)) return@mapNotNull null
+                    OpenEvent(
+                        seriesId = item.id,
+                        editionId = edition.id,
+                        name = item.name,
+                        scope = item.scope,
+                    )
+                }
         }
 
     override fun observeSeries(id: String): Flow<EventSeries?> =
@@ -472,11 +513,17 @@ class FakeEventRepository : EventRepository {
         stageId: String?,
         amountCents: Long?,
         now: Long,
+        actorUserId: String?,
     ): EventLink {
         linkCalls += 1
         linkError?.let { throw it }
         val edition = requireEdition(editionId)
         EventRules.requireAcceptsExpense(edition.status)
+        // Como no repositório real: a foto só sai em evento da família, e a linha remota é do usuário.
+        if (requireSeries(edition.seriesId).scope == EventScope.FAMILIA) {
+            require(!actorUserId.isNullOrBlank()) { "Entre na sua conta para incluir neste evento." }
+        }
+        lastLinkActorUserId = actorUserId
         val expense = expenses.value.find { it.id == expenseId }
         require(expense != null) { "Despesa não encontrada." }
         lastLinkedAmountCents = amountCents ?: expense.amountCents
@@ -532,6 +579,31 @@ class FakeEventRepository : EventRepository {
         contributions.value = contributions.value.filterNot { it.id == id }
     }
 
+    override suspend fun unlinkMember(
+        familyId: String,
+        userId: String,
+    ) {
+        unlinkedMembers += familyId to userId
+        val seriesIds =
+            series.value
+                .filter { it.familyId == familyId }
+                .map { it.id }
+                .toSet()
+        val editionIds =
+            editions.value
+                .filter { it.seriesId in seriesIds }
+                .map { it.id }
+                .toSet()
+        links.value =
+            links.value.filterNot { link ->
+                link.editionId in editionIds &&
+                    expenses.value.any {
+                        it.id == link.expenseId &&
+                            expenseOwners[it.id].let { owner -> owner == userId || owner == null }
+                    }
+            }
+    }
+
     override suspend fun unlinkFamily(familyId: String) {
         val seriesIds =
             series.value
@@ -558,6 +630,7 @@ class FakeEventRepository : EventRepository {
             contributions.value.filter { it.editionId == edition.id },
             linked,
             editionStages.mapNotNull { it.sharedExpenseId }.associateWith { sharedExpenses.getValue(it).second },
+            foreignCents[edition.id].orEmpty(),
         )
     }
 

@@ -35,12 +35,18 @@ import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.MemberStatus
 import com.oncheck.app.domain.model.MoneyFormatter
 import com.oncheck.app.domain.model.NotificationType
+import com.oncheck.app.domain.model.OpenEvent
+import com.oncheck.app.domain.repository.EventExpensePhotoRepository
 import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.domain.repository.EventStageReminderScheduler
 import com.oncheck.app.domain.repository.NoEventStageReminderScheduler
 import com.oncheck.app.domain.repository.NotificationRepository
 import com.oncheck.app.domain.repository.SystemNotifier
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
@@ -59,12 +65,57 @@ class EventRepositoryImpl
         private val notifications: NotificationRepository,
         private val notifier: SystemNotifier,
         private val stageReminders: EventStageReminderScheduler = NoEventStageReminderScheduler,
+        private val photos: EventExpensePhotoRepository = EventExpensePhotoRepository.None,
     ) : EventRepository {
         override fun observePersonalSeries(): Flow<List<EventSeries>> =
             seriesDao.observePersonal().map { rows -> rows.map(EventSeriesEntity::toDomain) }
 
         override fun observeFamilySeries(familyId: String): Flow<List<EventSeries>> =
             seriesDao.observeFamily(familyId).map { rows -> rows.map(EventSeriesEntity::toDomain) }
+
+        @OptIn(ExperimentalCoroutinesApi::class)
+        override fun observeOpenEvents(userId: String?): Flow<List<OpenEvent>> {
+            val personal = observePersonalSeries().openEvents()
+            if (userId == null) return personal
+            val family =
+                memberDao.observeActiveFamilyIds(userId).flatMapLatest { familyIds ->
+                    if (familyIds.isEmpty()) {
+                        flowOf(emptyList())
+                    } else {
+                        combine(familyIds.map { id -> observeFamilySeries(id).openEvents() }) { lists ->
+                            lists.flatMap { it }
+                        }
+                    }
+                }
+            return combine(personal, family) { mine, theirs -> mine + theirs }
+        }
+
+        /** De cada série, a edição atual, se ela ainda aceita nota. */
+        @OptIn(ExperimentalCoroutinesApi::class)
+        private fun Flow<List<EventSeries>>.openEvents(): Flow<List<OpenEvent>> =
+            flatMapLatest { list ->
+                if (list.isEmpty()) {
+                    flowOf(emptyList())
+                } else {
+                    combine(
+                        list.map { series ->
+                            observeEditions(series.id).map { editions ->
+                                val edition = editions.maxByOrNull { it.startsAt }
+                                if (edition != null && EventRules.canAcceptExpense(edition.status)) {
+                                    OpenEvent(
+                                        seriesId = series.id,
+                                        editionId = edition.id,
+                                        name = series.name,
+                                        scope = series.scope,
+                                    )
+                                } else {
+                                    null
+                                }
+                            }
+                        },
+                    ) { items -> items.filterNotNull() }
+                }
+            }
 
         override fun observeSeries(id: String): Flow<EventSeries?> =
             seriesDao.observeById(id).map { series -> series?.toDomain() }
@@ -471,8 +522,10 @@ class EventRepositoryImpl
             stageId: String?,
             amountCents: Long?,
             now: Long,
+            actorUserId: String?,
         ): EventLink {
             lateinit var stored: EventLink
+            var included: IncludedExpense? = null
             database.withTransaction {
                 val edition = requireEdition(editionId)
                 EventRules.requireAcceptsExpense(edition.status)
@@ -505,19 +558,47 @@ class EventRepositoryImpl
                 if (!EventRules.canSaveDespiteCeiling()) {
                     require(ceilingOverage(editionId) == 0L) { "O teto do evento foi ultrapassado." }
                 }
+                // A foto do recibo só sai do aparelho em evento da família, e a linha remota é
+                // do usuário que incluiu. Evento pessoal não publica nada.
+                val series = requireSeries(edition.seriesId)
+                if (series.scope == EventScope.FAMILIA) {
+                    require(!actorUserId.isNullOrBlank()) { SIGN_IN_TO_INCLUDE }
+                    included =
+                        IncludedExpense(
+                            link = stored,
+                            expense = expense.toDomain(ExpenseCategory.fromValue(expense.categoryId)),
+                            familyId = series.familyId.orEmpty(),
+                        )
+                }
             }
             notifyCeilingIfNeeded(editionId)
+            included?.let { photos.publish(it.link, it.expense, it.familyId, actorUserId.orEmpty()) }
             return stored
         }
 
         override suspend fun unlinkExpense(expenseId: String) {
             val row = linkDao.findByExpenseId(expenseId) ?: return
             val series = seriesDao.findById(editionDao.findById(row.editionId)?.seriesId ?: return) ?: return
-            if (series.scope == EventScope.FAMILIA) {
-                linkDao.markDeletedByExpenseId(expenseId, System.currentTimeMillis(), SyncStatus.PENDING)
-            } else {
+            if (series.scope != EventScope.FAMILIA) {
                 linkDao.deleteByExpenseId(expenseId)
+                return
             }
+            linkDao.markDeletedByExpenseId(expenseId, System.currentTimeMillis(), SyncStatus.PENDING)
+            // Deixou de estar incluída: a foto sai da nuvem. A despesa e o arquivo local ficam.
+            series.familyId?.let { photos.retract(expenseId, it) }
+        }
+
+        override suspend fun unlinkMember(
+            familyId: String,
+            userId: String,
+        ) {
+            val links = linkDao.findActiveByFamilyAndOwner(familyId, userId)
+            if (links.isEmpty()) return
+            val now = System.currentTimeMillis()
+            database.withTransaction {
+                links.forEach { link -> linkDao.markDeletedByExpenseId(link.expenseId, now, SyncStatus.PENDING) }
+            }
+            links.forEach { photos.retract(it.expenseId, familyId) }
         }
 
         override suspend fun saveContribution(
@@ -584,12 +665,21 @@ class EventRepositoryImpl
         private suspend fun totalsOf(edition: EventEditionEntity): EventTotals {
             val stages = stageDao.findByEdition(edition.id).map(EventStageEntity::toDomain)
             val contributions = contributionDao.findByEdition(edition.id).map(EventContributionEntity::toDomain)
+            // Nota de outro membro não existe neste aparelho: entra pelo instantâneo do evento.
+            val series = requireSeries(edition.seriesId)
+            val foreign =
+                if (series.scope == EventScope.FAMILIA) {
+                    photos.foreignCents(edition.id)
+                } else {
+                    emptyList()
+                }
             return EventRules.totals(
                 edition.toDomain(),
                 stages,
                 contributions,
                 linkedExpensesOf(edition.id),
                 sharedAmountsOf(stages),
+                foreign,
             )
         }
 
@@ -743,5 +833,13 @@ class EventRepositoryImpl
             const val EVENT_CEILING_TITLE = "Teto ultrapassado"
             const val MEMBER_ONLY = "Só um membro da família pode criar este evento."
             const val OWNER_OR_ADMIN_ONLY = "Só o dono ou um admin pode encerrar este evento."
+            const val SIGN_IN_TO_INCLUDE = "Entre na sua conta para incluir neste evento."
         }
     }
+
+/** Nota recém-incluída em evento da família, cuja foto pode ir para a nuvem. */
+private data class IncludedExpense(
+    val link: EventLink,
+    val expense: Expense,
+    val familyId: String,
+)

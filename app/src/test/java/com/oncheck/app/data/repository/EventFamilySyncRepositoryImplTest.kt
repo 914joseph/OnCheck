@@ -7,6 +7,7 @@ import com.oncheck.app.data.local.AppDatabase
 import com.oncheck.app.data.local.ExpenseEntity
 import com.oncheck.app.data.local.FamilyEntity
 import com.oncheck.app.data.local.FamilyMemberEntity
+import com.oncheck.app.data.local.SyncStatus
 import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.MemberStatus
@@ -27,6 +28,7 @@ import com.oncheck.app.domain.remote.RemoteEventStageWrite
 import com.oncheck.app.domain.remote.RemoteException
 import com.oncheck.app.domain.repository.SystemNotifier
 import com.oncheck.app.domain.repository.SystemPostResult
+import com.oncheck.app.testing.FakeEventExpensePhotoRepository
 import com.oncheck.app.testing.FakeRemoteDataSource
 import com.oncheck.app.testing.FakeSessionManager
 import kotlinx.coroutines.flow.first
@@ -47,6 +49,7 @@ class EventFamilySyncRepositoryImplTest {
     private lateinit var events: EventRepositoryImpl
     private lateinit var sync: EventFamilySyncRepositoryImpl
     private lateinit var remote: RecordingRemote
+    private lateinit var photos: FakeEventExpensePhotoRepository
 
     @Before
     fun setUp() {
@@ -58,6 +61,7 @@ class EventFamilySyncRepositoryImplTest {
                 ).allowMainThreadQueries()
                 .build()
         remote = RecordingRemote()
+        photos = FakeEventExpensePhotoRepository()
         events =
             EventRepositoryImpl(
                 database,
@@ -86,6 +90,7 @@ class EventFamilySyncRepositoryImplTest {
                 database.eventContributionDao(),
                 database.expenseDao(),
                 database.sharedExpenseDao(),
+                photos,
             )
     }
 
@@ -93,6 +98,38 @@ class EventFamilySyncRepositoryImplTest {
     fun tearDown() {
         database.close()
     }
+
+    @Test
+    fun `the photos of the family are reconciled after the pull`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+
+            sync.syncFamily("fam", "owner")
+
+            assertEquals(listOf("fam" to "owner"), photos.syncedWith)
+        }
+
+    @Test
+    fun `a removal made without network reaches the server on the owner's next sync`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            database.familyMemberDao().insert(
+                FamilyMemberEntity(
+                    id = "member-other",
+                    familyId = "fam",
+                    userId = "other",
+                    role = FamilyRole.MEMBER,
+                    status = MemberStatus.LEFT,
+                    syncStatus = SyncStatus.PENDING,
+                ),
+            )
+
+            sync.syncFamily("fam", "owner")
+            sync.syncFamily("fam", "owner")
+
+            assertEquals(listOf("member-other" to "LEFT"), remote.statusUpdates)
+            assertEquals(SyncStatus.SYNCED, database.familyMemberDao().findById("member-other")?.syncStatus)
+        }
 
     @Test
     fun `only what is pending is sent once and then marked synced`() =
@@ -130,6 +167,38 @@ class EventFamilySyncRepositoryImplTest {
             sync.syncFamily("fam", "owner")
             assertEquals(1, remote.seriesWrites)
             assertEquals(1, remote.editionWrites)
+        }
+
+    @Test
+    fun `editions of every family series are sent before the stages`() =
+        runBlocking {
+            seedFamily("fam", "owner")
+            val first = createFamilySeries("fam", "owner")
+            val second =
+                events.createFamilySeries("fam", "owner", "EventoJan", EventRecurrence.UNICA, 10L, 20L)
+
+            sync.syncFamily("fam", "owner")
+
+            assertEquals(1, remote.editionWrites)
+            assertEquals(2, remote.editionRows.size)
+            assertEquals(
+                "SYNCED",
+                database
+                    .eventEditionDao()
+                    .findBySeries(first.id)
+                    .single()
+                    .syncStatus
+                    .name,
+            )
+            assertEquals(
+                "SYNCED",
+                database
+                    .eventEditionDao()
+                    .findBySeries(second.id)
+                    .single()
+                    .syncStatus
+                    .name,
+            )
         }
 
     @Test
@@ -208,7 +277,7 @@ class EventFamilySyncRepositoryImplTest {
                     .single()
                     .id
             database.expenseDao().insert(expense("despesa-1"))
-            events.linkExpense("despesa-1", editionId, now = 3L)
+            events.linkExpense("despesa-1", editionId, now = 3L, actorUserId = "owner")
             events.unlinkExpense("despesa-1")
 
             sync.syncFamily("fam", "owner")
@@ -284,6 +353,15 @@ private class RecordingRemote : RemoteDataSource by FakeRemoteDataSource() {
     var failWrites = false
     var seriesWrites = 0
     var editionWrites = 0
+    val statusUpdates = mutableListOf<Pair<String, String>>()
+
+    override suspend fun updateFamilyMemberStatus(
+        memberId: String,
+        status: String,
+        updatedAt: String,
+    ) {
+        statusUpdates += memberId to status
+    }
 
     private fun guard() {
         if (failWrites) throw RemoteException(RemoteError.NETWORK)

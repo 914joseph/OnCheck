@@ -364,6 +364,18 @@ class EventRulesTest {
     }
 
     @Test
+    fun `the notes of other members enter the spent amount once`() {
+        val total =
+            EventRules.familySpentCents(
+                linkedExpenses = listOf(expense(2000)),
+                sharedAmountsById = mapOf("aluguel" to 150000L),
+                foreignCents = listOf(700L, 0L),
+            )
+
+        assertEquals(152700L, total)
+    }
+
+    @Test
     fun `a personal stage never points to a family expense`() {
         EventRules.requireStageSharedExpense(EventScope.PESSOAL, null, null, null)
         assertMessage("Etapa pessoal não aponta para despesa da família.") {
@@ -390,6 +402,9 @@ class EventRulesTest {
         assertFalse(EventRules.canCloseFamilyEdition(FamilyRole.MEMBER))
         assertTrue(EventRules.showsSettlement(EventScope.PESSOAL))
         assertFalse(EventRules.showsSettlement(EventScope.FAMILIA))
+        // No evento da família o detalhe lista as notas incluídas com a foto; no pessoal não.
+        assertTrue(EventRules.showsIncludedExpenses(EventScope.FAMILIA))
+        assertFalse(EventRules.showsIncludedExpenses(EventScope.PESSOAL))
     }
 
     private fun edition(status: EventEditionStatus) =
