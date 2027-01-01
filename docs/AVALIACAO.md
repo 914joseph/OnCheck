@@ -90,7 +90,13 @@ projeto de avaliação. Sem ela, a exclusão mostra uma mensagem em português, 
 apaga nada no aparelho. O link da nota usa as migrations
 `supabase/migrations/20261222100000_expense_share_links.sql` e
 `supabase/migrations/20261222110000_current_expense_share_columns.sql`, que também precisam
-estar aplicadas no projeto de avaliação. Sem elas, criar o link falha. A troca de senha, estando logado, não depende de configuração extra do
+estar aplicadas no projeto de avaliação. Sem elas, criar o link falha. O evento da família usa
+as migrations `supabase/migrations/20261224120000_event_family_schema.sql`,
+`supabase/migrations/20261224120100_event_family_rls.sql`,
+`supabase/migrations/20261224120200_event_receipts_bucket.sql` e
+`supabase/migrations/20270101120000_event_stage_shared_expense_pointer.sql`, que também
+precisam estar aplicadas no projeto de avaliação. Sem elas, o evento pode aparecer no mesmo
+aparelho e falhar no outro, e a foto da despesa incluída não sobe. A troca de senha, estando logado, não depende de configuração extra do
 projeto. A recuperação por e-mail ("Esqueci a senha") depende de `oncheck://redefinir-senha` em
 **Authentication > URL Configuration > Redirect URLs**. Sem essa URL, o link do e-mail não abre o
 app.
@@ -557,7 +563,7 @@ atual não é falha. O contrato está na seção 2.6 do roadmap.
 | AV-107 | Na Home, em **Limites do mês**, defina um limite mensal para uma categoria. Na revisão, lance uma despesa acima dele e confira o aviso. Salve, ligue a mesma nota a um evento e confira o gasto do limite. Depois registre um aporte, troque o limite e remova. | Sem limite, a revisão e a Home não avisam. Com estouro, o aviso diz quanto passou e a despesa é salva. A nota conta uma vez no limite do mês, mesmo ligada ao evento. O aporte não mexe nesse gasto. Remover tira o limite e a categoria permanece. | ⏳ |
 | AV-108 | Crie um evento mensal de uma etapa e ligue uma nota. No detalhe, toque em **Encerrar** e confira previsto, arrecadado e gasto. Depois toque em **Abrir a próxima edição**. | Encerrar congela os três números. A próxima traz a etapa com a data um mês depois e sem o recibo. A lista mostra o intervalo novo. Evento único encerrado não mostra o botão. | ⏳ |
 | AV-109 | Crie um evento pelo modelo Churrasco e apague uma etapa sugerida antes de confirmar. Sem internet, abra a lista de modelos. | As etapas que sobraram são as do evento. Os quatro modelos locais ainda aparecem. Nada é criado sem confirmar. | ⏳ |
-| AV-110 | Com duas contas na mesma família, crie um evento na aba Família e uma etapa "um paga por todos". Inclua uma despesa com foto. Encerre. | O outro membro vê o evento e a foto. Uma despesa pessoal que não foi incluída no evento não mostra a foto para a família. O encerramento mostra previsto, arrecadado e gasto, sem uma segunda conta de quem deve. | ⏳ |
+| AV-110 | Com duas contas na mesma família, na conta do dono: aba **Família** → família → **Criar evento** → crie uma etapa "um paga por todos" → na aba **Despesas**, inclua uma despesa com foto neste evento → volte ao evento e toque em **Encerrar**. Na segunda conta, abra o mesmo evento. | O outro membro vê o evento e, em **Despesas incluídas**, a foto da nota. Uma despesa pessoal que não foi incluída no evento não mostra a foto para a família. Só dono ou admin vê **Encerrar** e **Cancelar**; a edição encerrada recusa nota e aporte novas. As duas contas veem os mesmos previsto, arrecadado e gasto, sem uma segunda conta de quem deve. | ⏳ |
 | AV-125 | Em **Lembretes**, ligue **Prazos** com a antecedência salva. Crie um evento com etapa cujo prazo é hoje. Confira a notificação, o centro e o toque. Desligue **Prazos** e repita. Depois, com **Prazos** ligado, revogue a permissão e reabra o app. Defina um teto abaixo da nota, ligue a nota e, em seguida, ligue outra nota no mesmo teto. | O lembrete sai no canal Prazos. O toque na notificação abre o app. O centro mostra o aviso; o toque no centro marca como lida e não abre rota nova. Com **Prazos** desligado ou sem permissão, o sistema não mostra; o centro ainda mostra. O teto gera um aviso só; a segunda nota não cria outro. | ⏳ |
 
 AV-103 passou no emulador API 37, em build de debug deste branch. Home → **Eventos** mostrou
@@ -645,6 +651,25 @@ Trocar o limite para R$ 50,00 mostrou "R$ 75,30 de R$ 50,00" e o aviso de R$ 25,
 "NotaSemAviso" não mostrou aviso (`15-home-sem-limite.png` e `16-revisao-sem-aviso.png`).
 O total do mês passou de R$ 261,24 para R$ 273,74 com a nota nova
 (`17-home-final.png`). Não foi repetido no APK de release.
+
+Neste branch do evento da família, o emulador API 37, em debug, com as duas contas Google do
+aparelho: a aba **Família** listou só Churrasco e EventoJan
+(`capturas/feat-eventos-familia/10-familia-eventos.png`). EventoJan ganhou a etapa Aluguel
+"um paga por todos" de R$ 5,00, a etapa CarneJan "cada um registra a sua" de R$ 20,00 e a
+etapa MercadoPtr apontando para Mercado de R$ 1.010,01, com previsto R$ 0,01
+(`07-etapa-cada-um.png` e `08-etapa-aponta-mercado.png`). O detalhe mostrou previsto
+R$ 100.020,01, arrecadado R$ 0,00 e gasto R$ 1.066,41 depois de incluir "MERCADO CENTRAL"
+de R$ 31,40 com foto (`13-despesa-incluida.png` e `14-foto-incluida-sync.png`). A outra
+"MERCADO CENTRAL", também com foto, ficou fora do evento (`17-nota-nao-incluida.png`).
+**Encerrar** congelou os três números e mostrou "Este evento não aceita nota nova."
+(`16-evento-encerrado.png`); o seletor da nota solta deixou de listar EventoJan
+(`18-picker-sem-evento-encerrado.png`). Sem conta, a aba Família pediu para entrar
+(`19-visitante-familia.png`). A segunda conta viu EventoJan encerrado, a mesma foto em
+**Despesas incluídas** e os mesmos três números (`21-membro-evento-encerrado.png`). No
+Churrasco ainda aberto, o membro não viu **Encerrar** nem **Cancelar**
+(`23-membro-churrasco-sem-encerrar.png`). O detalhe da despesa compartilhada não oferece
+troca de valor; essa conferência ficou no teste do repositório. Não foi repetido no APK de
+release.
 
 ## 6. Privacidade e dados
 
