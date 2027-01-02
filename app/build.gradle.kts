@@ -30,7 +30,12 @@ val googleWebClientId =
 
 android {
     namespace = "com.oncheck.app"
-    compileSdk = 37
+    compileSdk {
+        version =
+            release(37) {
+                minorApiLevel = 2
+            }
+    }
 
     defaultConfig {
         applicationId = "com.oncheck.app"
@@ -135,6 +140,10 @@ dependencies {
 
     implementation("com.google.dagger:hilt-android:2.60.1")
     ksp("com.google.dagger:hilt-compiler:2.61")
+    constraints {
+        // Hilt 2.61 lê metadados só até Kotlin 2.4; Coil 3.7 publica classes 2.5.
+        ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
+    }
     implementation("androidx.hilt:hilt-navigation-compose:1.4.0")
 
     implementation("androidx.room:room-runtime:2.8.5")
@@ -147,7 +156,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.7.0")
     implementation("androidx.camera:camera-view:1.7.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
-    implementation("io.coil-kt.coil3:coil-compose:3.6.3")
+    implementation("io.coil-kt.coil3:coil-compose:3.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.room:room-testing:2.8.5")
