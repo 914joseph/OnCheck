@@ -667,9 +667,32 @@ de R$ 31,40 com foto (`13-despesa-incluida.png` e `14-foto-incluida-sync.png`). 
 (`19-visitante-familia.png`). A segunda conta viu EventoJan encerrado, a mesma foto em
 **Despesas incluídas** e os mesmos três números (`21-membro-evento-encerrado.png`). No
 Churrasco ainda aberto, o membro não viu **Encerrar** nem **Cancelar**
-(`23-membro-churrasco-sem-encerrar.png`). O detalhe da despesa compartilhada não oferece
-troca de valor; essa conferência ficou no teste do repositório. Não foi repetido no APK de
-release.
+(`23-membro-churrasco-sem-encerrar.png`).
+
+A etapa Casa do Churrasco apontava para Padaria de R$ 0,10 e o gasto era R$ 0,10
+(`30-churrasco-antes-valor.png` e `31-churrasco-totais-antes.png`). O detalhe da despesa
+compartilhada não oferece troca de valor; o valor de Padaria foi alterado no Room para
+R$ 25,00. A etapa passou a mostrar R$ 25,00 e o gasto do Churrasco foi a R$ 25,00, com o
+previsto inalterado em R$ 1,70 (`33-familia-padaria-25.png`, `34-churrasco-totais-depois.png`
+e `35-churrasco-etapa-depois.png`).
+
+O membro ligou a outra "MERCADO CENTRAL" ao Churrasco; o detalhe listou a nota com foto e o
+gasto foi a R$ 56,40 (`44-nota-ligada-churrasco.png` e `48-churrasco-nota-incluida.png`).
+**Sair da família** tirou a família da lista do membro (`51-depois-sair.png`). A nota
+continuou no histórico, com foto, e deixou de estar em evento (`52-historico-apos-sair.png` e
+`53-nota-apos-sair.png`). A conta do dono ainda viu o Churrasco, sem a nota incluída e com
+gasto R$ 25,00 (`64-dono-familia.png` e `66-dono-churrasco-apos-saida.png`). No remoto, o
+membro ficou `LEFT`, os vínculos ganharam `deleted_at` e o bucket `event-receipts` ficou
+vazio. As notas deste aparelho estavam sem `ownerId`; a saída também desfez o vínculo de
+EventoJan.
+
+O dono criou EventoCancel, gravou a etapa HistoricoCancel e tocou em **Cancelar**. O detalhe
+mostrou Cancelado, a etapa permaneceu e apareceu "Este evento não aceita nota nova."
+(`82-evento-cancelado.png`). O seletor da nota solta listou Churrasco e não listou
+EventoCancel (`85-picker-sem-cancelado.png`). O remoto gravou a edição `CANCELADO`. Depois
+de novo convite, o membro voltou e viu EventoCancel cancelado com a mesma etapa
+(`108-membro-eventos-reentrada.png` e `109-membro-evento-cancelado.png`). Não foi repetido
+no APK de release.
 
 ## 6. Privacidade e dados
 
