@@ -78,6 +78,10 @@ class ArchitectureTest {
                 "/screens/guestmigration/",
                 // Família exige conta para criar e gerenciar. O visitante vê a explicação e o atalho para entrar.
                 "/screens/family/",
+                // Evento da família exige conta. O evento pessoal continua sem pedir login.
+                "/screens/eventos/",
+                // Incluir a nota em evento da família exige conta. A revisão do visitante segue local.
+                "/screens/review/",
                 // Compartilhar a nota exige conta. O detalhe local continua aberto ao visitante.
                 "/screens/detail/",
                 // Importar a nota compartilhada exige conta. Ver o link não exige.

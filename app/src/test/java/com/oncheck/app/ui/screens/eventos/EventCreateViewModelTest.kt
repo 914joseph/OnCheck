@@ -1,9 +1,14 @@
 package com.oncheck.app.ui.screens.eventos
 
+import androidx.lifecycle.SavedStateHandle
 import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.EventScope
+import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.repository.EventFamilySyncRepository
 import com.oncheck.app.testing.FakeEventRepository
+import com.oncheck.app.testing.FakeSessionManager
+import com.oncheck.app.testing.authenticatedSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,7 +46,7 @@ class EventCreateViewModelTest {
     fun `an empty name does not create an event`() =
         runTest(dispatcher) {
             val repository = FakeEventRepository()
-            val viewModel = EventCreateViewModel(repository)
+            val viewModel = createViewModel(repository)
             viewModel.onNameChange("   ")
 
             viewModel.save()
@@ -56,7 +61,7 @@ class EventCreateViewModelTest {
     fun `a name longer than 60 characters is refused`() =
         runTest(dispatcher) {
             val repository = FakeEventRepository()
-            val viewModel = EventCreateViewModel(repository)
+            val viewModel = createViewModel(repository)
             viewModel.onNameChange("a".repeat(61))
 
             viewModel.save()
@@ -73,7 +78,7 @@ class EventCreateViewModelTest {
     fun `an end before the start is refused`() =
         runTest(dispatcher) {
             val repository = FakeEventRepository()
-            val viewModel = EventCreateViewModel(repository)
+            val viewModel = createViewModel(repository)
             val today = LocalDate.now()
             viewModel.onNameChange("Viagem")
             viewModel.onStartsOnChange(today)
@@ -93,7 +98,7 @@ class EventCreateViewModelTest {
     fun `saving a unique event stores a personal series and a planning edition`() =
         runTest(dispatcher) {
             val repository = FakeEventRepository()
-            val viewModel = EventCreateViewModel(repository)
+            val viewModel = createViewModel(repository)
             val today = LocalDate.now()
             viewModel.onNameChange("  Viagem  ")
             viewModel.onStartsOnChange(today)
@@ -118,7 +123,7 @@ class EventCreateViewModelTest {
     fun `saving a monthly event stores the monthly recurrence`() =
         runTest(dispatcher) {
             val repository = FakeEventRepository()
-            val viewModel = EventCreateViewModel(repository)
+            val viewModel = createViewModel(repository)
             viewModel.onNameChange("Aluguel")
             viewModel.onRecurrenceChange(EventRecurrence.MENSAL)
 
@@ -139,7 +144,7 @@ class EventCreateViewModelTest {
     fun `saving a yearly event stores the yearly recurrence`() =
         runTest(dispatcher) {
             val repository = FakeEventRepository()
-            val viewModel = EventCreateViewModel(repository)
+            val viewModel = createViewModel(repository)
             viewModel.onNameChange("Formatura")
             viewModel.onRecurrenceChange(EventRecurrence.ANUAL)
 
@@ -166,7 +171,7 @@ class EventCreateViewModelTest {
                 started.complete(Unit)
                 release.await()
             }
-            val viewModel = EventCreateViewModel(repository)
+            val viewModel = createViewModel(repository)
             viewModel.onNameChange("Viagem")
 
             viewModel.save()
@@ -188,7 +193,7 @@ class EventCreateViewModelTest {
         runTest(dispatcher) {
             val repository = FakeEventRepository()
             repository.createError = IOException("disk")
-            val viewModel = EventCreateViewModel(repository)
+            val viewModel = createViewModel(repository)
             viewModel.onNameChange("Viagem")
 
             viewModel.save()
@@ -197,4 +202,59 @@ class EventCreateViewModelTest {
             assertEquals("Não foi possível salvar o evento.", viewModel.state.value.errorMessage)
             assertNull(viewModel.state.value.createdSeriesId)
         }
+
+    @Test
+    fun `a family member creates a family series`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            repository.seedActiveMember("fam", "owner")
+            val viewModel =
+                createViewModel(
+                    repository,
+                    familyId = "fam",
+                    session = FakeSessionManager(authenticatedSession("owner")),
+                )
+            viewModel.onNameChange("Churrasco")
+
+            viewModel.save()
+            runCurrent()
+
+            val series = repository.observeFamilySeries("fam").first().single()
+            assertEquals("Churrasco", series.name)
+            assertEquals(EventScope.FAMILIA, series.scope)
+            assertTrue(repository.observePersonalSeries().first().isEmpty())
+        }
+
+    @Test
+    fun `a guest cannot create a family event`() =
+        runTest(dispatcher) {
+            val repository = FakeEventRepository()
+            val viewModel =
+                createViewModel(
+                    repository,
+                    familyId = "fam",
+                    session = FakeSessionManager(Session.Guest),
+                )
+            viewModel.onNameChange("Churrasco")
+
+            viewModel.save()
+            runCurrent()
+
+            assertEquals(
+                "Só um membro da família pode criar este evento.",
+                viewModel.state.value.errorMessage,
+            )
+            assertTrue(repository.observeFamilySeries("fam").first().isEmpty())
+        }
+
+    private fun createViewModel(
+        repository: FakeEventRepository,
+        familyId: String = "",
+        session: FakeSessionManager = FakeSessionManager(),
+    ) = EventCreateViewModel(
+        SavedStateHandle(mapOf("familyId" to familyId)),
+        repository,
+        session,
+        EventFamilySyncRepository.None,
+    )
 }

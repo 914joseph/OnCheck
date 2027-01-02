@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import com.oncheck.app.domain.model.EventLimitKind
 import kotlinx.coroutines.flow.Flow
 
@@ -31,6 +32,9 @@ interface EventLimitDao {
         """,
     )
     suspend fun findByEdition(editionId: String): List<EventLimitEntity>
+
+    @Query("SELECT * FROM event_limits WHERE editionId = :editionId")
+    suspend fun findAllByEdition(editionId: String): List<EventLimitEntity>
 
     @Query("SELECT * FROM event_limits WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): EventLimitEntity?
@@ -69,24 +73,35 @@ interface EventLimitDao {
     @Insert
     suspend fun insert(limit: EventLimitEntity)
 
+    @Upsert
+    suspend fun upsert(limit: EventLimitEntity)
+
     @Update
     suspend fun update(limit: EventLimitEntity)
 
+    @Query("UPDATE event_limits SET syncStatus = 'SYNCED' WHERE id = :id AND updatedAt = :updatedAt")
+    suspend fun markSynced(
+        id: String,
+        updatedAt: Long,
+    )
+
     @Query(
-        "UPDATE event_limits SET deletedAt = :at, updatedAt = :at, syncStatus = 'LOCAL' " +
+        "UPDATE event_limits SET deletedAt = :at, updatedAt = :at, syncStatus = :syncStatus " +
             "WHERE id = :id AND deletedAt IS NULL",
     )
     suspend fun markDeleted(
         id: String,
         at: Long,
+        syncStatus: SyncStatus = SyncStatus.LOCAL,
     )
 
     @Query(
-        "UPDATE event_limits SET deletedAt = :at, updatedAt = :at, syncStatus = 'LOCAL' " +
+        "UPDATE event_limits SET deletedAt = :at, updatedAt = :at, syncStatus = :syncStatus " +
             "WHERE editionId = :editionId AND deletedAt IS NULL",
     )
     suspend fun markDeletedByEdition(
         editionId: String,
         at: Long,
+        syncStatus: SyncStatus = SyncStatus.LOCAL,
     )
 }

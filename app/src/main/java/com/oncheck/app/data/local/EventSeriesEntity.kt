@@ -45,6 +45,7 @@ data class EventSeriesEntity(
         fun fromDomain(
             series: EventSeries,
             now: Long,
+            syncStatus: SyncStatus = SyncStatus.LOCAL,
         ) = EventSeriesEntity(
             id = series.id,
             name = series.name,
@@ -53,7 +54,7 @@ data class EventSeriesEntity(
             recurrence = series.recurrence,
             createdAt = now,
             updatedAt = now,
-            syncStatus = SyncStatus.LOCAL,
+            syncStatus = syncStatus,
         )
     }
 }

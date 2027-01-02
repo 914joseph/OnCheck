@@ -72,6 +72,16 @@ interface RemoteDataSource {
 
     suspend fun upsertFamilyMembers(rows: List<RemoteFamilyMemberWrite>) = Unit
 
+    /**
+     * Mudança de situação de um membro que já existe no servidor: sair ou ser removido. Vai como
+     * UPDATE, e não como upsert, porque a policy de insert só aceita membro ativo.
+     */
+    suspend fun updateFamilyMemberStatus(
+        memberId: String,
+        status: String,
+        updatedAt: String,
+    ) = Unit
+
     suspend fun createExpenseShare(
         expenseId: String,
         token: String,
@@ -84,4 +94,37 @@ interface RemoteDataSource {
 
     suspend fun resolveExpenseShare(token: String): RemoteExpenseShareResolution =
         RemoteExpenseShareResolution(outcome = "NOT_FOUND")
+
+    /** Séries da família visíveis pelo RLS. O padrão devolve lista vazia. */
+    suspend fun fetchEventSeries(familyId: String): List<RemoteEventSeries> = emptyList()
+
+    suspend fun upsertEventSeries(rows: List<RemoteEventSeriesWrite>) = Unit
+
+    /** Edições das séries informadas. Lista vazia não consulta o servidor. */
+    suspend fun fetchEventEditions(seriesIds: List<String>): List<RemoteEventEdition> = emptyList()
+
+    suspend fun upsertEventEditions(rows: List<RemoteEventEditionWrite>) = Unit
+
+    suspend fun fetchEventStages(editionIds: List<String>): List<RemoteEventStage> = emptyList()
+
+    suspend fun upsertEventStages(rows: List<RemoteEventStageWrite>) = Unit
+
+    suspend fun fetchEventLimits(editionIds: List<String>): List<RemoteEventLimit> = emptyList()
+
+    suspend fun upsertEventLimits(rows: List<RemoteEventLimitWrite>) = Unit
+
+    suspend fun fetchEventLinks(editionIds: List<String>): List<RemoteEventLink> = emptyList()
+
+    suspend fun upsertEventLinks(rows: List<RemoteEventLinkWrite>) = Unit
+
+    suspend fun fetchEventContributions(editionIds: List<String>): List<RemoteEventContribution> = emptyList()
+
+    suspend fun upsertEventContributions(rows: List<RemoteEventContributionWrite>) = Unit
+
+    /** Instantâneos das despesas incluídas nos eventos da família, inclusive os já desfeitos. */
+    suspend fun fetchEventExpensePhotos(familyId: String): List<RemoteEventExpensePhoto> = emptyList()
+
+    suspend fun upsertEventExpensePhotos(rows: List<RemoteEventExpensePhotoWrite>) = Unit
+
+    suspend fun deleteEventExpensePhoto(expenseId: String) = Unit
 }

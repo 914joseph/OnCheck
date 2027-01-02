@@ -267,6 +267,10 @@ class FakeSharedExpenseRepository : SharedExpenseRepository {
     private val payments = MutableStateFlow<List<Payment>>(emptyList())
     private val recorders = MutableStateFlow<List<SharedExpenseRecorder>>(emptyList())
 
+    fun seed(expense: SharedExpense) {
+        expenses.value = expenses.value.filterNot { it.id == expense.id } + expense
+    }
+
     override fun observeExpenses(familyId: String): Flow<List<SharedExpense>> =
         expenses.map { rows -> rows.filter { it.familyId == familyId } }
 

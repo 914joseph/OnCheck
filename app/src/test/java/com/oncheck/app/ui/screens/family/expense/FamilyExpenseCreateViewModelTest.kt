@@ -1,10 +1,14 @@
 package com.oncheck.app.ui.screens.family.expense
 
 import androidx.lifecycle.SavedStateHandle
+import com.oncheck.app.domain.model.EventRecurrence
+import com.oncheck.app.domain.model.EventStage
 import com.oncheck.app.domain.model.Family
 import com.oncheck.app.domain.model.RegistrationMode
 import com.oncheck.app.domain.model.Session
+import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.domain.repository.FamilyRepository
+import com.oncheck.app.testing.FakeEventRepository
 import com.oncheck.app.testing.FakeFamilyRepository
 import com.oncheck.app.testing.FakeSessionManager
 import com.oncheck.app.testing.FakeSharedExpenseRepository
@@ -54,6 +58,7 @@ class FamilyExpenseCreateViewModelTest {
                     FakeSessionManager(Session.Loading),
                     families,
                     FakeSharedExpenseRepository(),
+                    FakeEventRepository(),
                 )
             runCurrent()
             assertTrue(loading.state.value.isLoading)
@@ -75,6 +80,7 @@ class FamilyExpenseCreateViewModelTest {
                     FakeSessionManager(authenticatedSession("user-1")),
                     FailingFamilies(families),
                     FakeSharedExpenseRepository(),
+                    FakeEventRepository(),
                 )
             runCurrent()
             assertFalse(failing.state.value.isLoading)
@@ -206,6 +212,7 @@ class FamilyExpenseCreateViewModelTest {
                     FakeSessionManager(authenticatedSession("user-1")),
                     families,
                     FakeSharedExpenseRepository(),
+                    FakeEventRepository(),
                 )
             runCurrent()
 
@@ -214,15 +221,78 @@ class FamilyExpenseCreateViewModelTest {
             assertEquals("2026-12-18", viewModel.state.value.date)
         }
 
+    @Test
+    fun `an expense born from a family event stage makes the stage point to it`() =
+        runTest(dispatcher) {
+            val families = FakeFamilyRepository()
+            val expenses = FakeSharedExpenseRepository()
+            val base = FakeEventRepository()
+            val family = families.createFamily("Casa", "user-1")
+            base.seedActiveMember(family.id, "user-1")
+            // O fake de eventos só aceita apontar para despesa que conhece. A despesa nasce no
+            // outro fake, então ela é registrada aqui no momento de apontar.
+            val events =
+                object : EventRepository by base {
+                    override suspend fun attachSharedExpense(
+                        stageId: String,
+                        sharedExpenseId: String,
+                        now: Long,
+                    ): EventStage {
+                        base.seedSharedExpense(sharedExpenseId, family.id, 0L)
+                        return base.attachSharedExpense(stageId, sharedExpenseId, now)
+                    }
+                }
+            val series = events.createFamilySeries(family.id, "user-1", "Churrasco", EventRecurrence.UNICA, 1L, 2L)
+            val editionId =
+                events
+                    .observeEditions(series.id)
+                    .first()
+                    .single()
+                    .id
+            events.saveStage(EventStage(editionId = editionId, name = "Carne", plannedAmountCents = 5000, dueAt = 2L))
+            val stage = events.observeStages(editionId).first().single()
+            val viewModel =
+                FamilyExpenseCreateViewModel(
+                    SavedStateHandle(
+                        mapOf(
+                            "familyId" to family.id,
+                            "title" to "Carne",
+                            "amountCents" to 5000L,
+                            "date" to "2026-12-24",
+                            "stageId" to stage.id,
+                            "seriesId" to series.id,
+                            "mode" to "EACH_PAYS_OWN",
+                        ),
+                    ),
+                    FakeSessionManager(authenticatedSession("user-1")),
+                    families,
+                    expenses,
+                    events,
+                )
+            runCurrent()
+
+            viewModel.save()
+            runCurrent()
+
+            val created = expenses.observeExpenses(family.id).first().single()
+            assertEquals(RegistrationMode.EACH_PAYS_OWN, created.registrationMode)
+            val pointed = events.observeStages(editionId).first().single()
+            assertEquals(created.id, pointed.sharedExpenseId)
+            // A etapa aponta; o previsto não vira o valor da despesa.
+            assertEquals(5000L, pointed.plannedAmountCents)
+        }
+
     private fun createViewModel(
         families: FakeFamilyRepository,
         expenses: FakeSharedExpenseRepository,
         familyId: String,
+        events: FakeEventRepository = FakeEventRepository(),
     ) = FamilyExpenseCreateViewModel(
         SavedStateHandle(mapOf("familyId" to familyId, "title" to "", "amountCents" to -1L, "date" to "")),
         FakeSessionManager(authenticatedSession("user-1")),
         families,
         expenses,
+        events,
     )
 }
 

@@ -11,6 +11,7 @@ import com.oncheck.app.domain.model.ExpenseCategory
 import com.oncheck.app.domain.model.ExpenseFilter
 import com.oncheck.app.domain.model.ExpenseItem
 import com.oncheck.app.domain.model.ExtractedReceiptData
+import com.oncheck.app.domain.model.FamilyRole
 import com.oncheck.app.domain.model.GeoPoint
 import com.oncheck.app.domain.model.MonthlyCategoryLimit
 import com.oncheck.app.domain.model.TrashedExpense
@@ -19,6 +20,8 @@ import com.oncheck.app.domain.repository.ExpenseRepository
 import com.oncheck.app.domain.repository.LocationProvider
 import com.oncheck.app.testing.FakeEventRepository
 import com.oncheck.app.testing.FakeMonthlyLimitRepository
+import com.oncheck.app.testing.FakeSessionManager
+import com.oncheck.app.testing.authenticatedSession
 import com.oncheck.app.ui.common.UiState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +77,67 @@ class ReviewExpenseViewModelTest {
 
             assertEquals(
                 listOf(open.id),
+                viewModel.eventLink.value.events
+                    .map { it.seriesId },
+            )
+        }
+
+    @Test
+    fun `the review lists the open family events of the user and includes the note as the user`() =
+        runTest(dispatcher) {
+            val events = FakeEventRepository()
+            events.seedActiveMember("fam-1", "user-1", FamilyRole.MEMBER)
+            val series =
+                events.createFamilySeries(
+                    "fam-1",
+                    "user-1",
+                    "Churrasco",
+                    EventRecurrence.UNICA,
+                    1L,
+                    2L,
+                )
+            val editionId = editionId(events, series.id)
+            val expenses = FakeExpenseRepository()
+            expenses.onSaved = events::seedExpense
+            val viewModel =
+                viewModel(
+                    expenses,
+                    events,
+                    session = FakeSessionManager(authenticatedSession("user-1")),
+                )
+            fillForm(viewModel)
+            runCurrent()
+
+            assertEquals(
+                listOf(series.id),
+                viewModel.eventLink.value.events
+                    .map { it.seriesId },
+            )
+
+            viewModel.selectEvent(editionId)
+            runCurrent()
+            viewModel.saveExpense()
+            runCurrent()
+
+            assertEquals("user-1", events.lastLinkActorUserId)
+        }
+
+    @Test
+    fun `the review does not list a family event of a family the user is not in`() =
+        runTest(dispatcher) {
+            val events = FakeEventRepository()
+            events.seedActiveMember("fam-1", "other-user")
+            events.createFamilySeries("fam-1", "other-user", "Churrasco", EventRecurrence.UNICA, 1L, 2L)
+            val personal = events.createPersonalSeries("Viagem", EventRecurrence.UNICA, 1L, 2L)
+            val viewModel =
+                viewModel(
+                    events = events,
+                    session = FakeSessionManager(authenticatedSession("user-1")),
+                )
+            runCurrent()
+
+            assertEquals(
+                listOf(personal.id),
                 viewModel.eventLink.value.events
                     .map { it.seriesId },
             )
@@ -378,6 +442,7 @@ class ReviewExpenseViewModelTest {
         expenses: FakeExpenseRepository = FakeExpenseRepository(),
         events: FakeEventRepository = FakeEventRepository(),
         limits: FakeMonthlyLimitRepository = FakeMonthlyLimitRepository(),
+        session: FakeSessionManager = FakeSessionManager(),
     ): ReviewExpenseViewModel {
         val context = ApplicationProvider.getApplicationContext<Context>()
         return ReviewExpenseViewModel(
@@ -387,6 +452,7 @@ class ReviewExpenseViewModelTest {
             photoStore = ReceiptPhotoStore(context),
             locationProvider = IdleLocationProvider,
             addressSearch = IdleAddressSearch,
+            sessionManager = session,
         )
     }
 

@@ -16,6 +16,7 @@ import com.oncheck.app.domain.model.Session
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
 import com.oncheck.app.domain.model.SplitMethod
+import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.domain.repository.SessionManager
 import com.oncheck.app.domain.repository.SharedExpenseRepository
@@ -62,11 +63,17 @@ class FamilyExpenseCreateViewModel
         private val sessionManager: SessionManager,
         private val families: FamilyRepository,
         private val expenses: SharedExpenseRepository,
+        private val events: EventRepository,
     ) : ViewModel() {
         private val initialFamilyId: String = savedStateHandle["familyId"] ?: ""
         private val initialTitle: String = savedStateHandle["title"] ?: ""
         private val initialAmountCents: Long = savedStateHandle["amountCents"] ?: -1L
         private val initialDate: String = savedStateHandle["date"] ?: ""
+        private val stageId: String = savedStateHandle["stageId"] ?: ""
+        private val initialMode: RegistrationMode =
+            savedStateHandle.get<String>("mode")?.let { value ->
+                RegistrationMode.entries.firstOrNull { it.name == value }
+            } ?: RegistrationMode.ONE_PAYS_FOR_ALL
 
         private val _state =
             MutableStateFlow(
@@ -81,6 +88,7 @@ class FamilyExpenseCreateViewModel
                         },
                     date = initialDate.ifBlank { todayIso() },
                     dueDate = initialDate.ifBlank { todayIso() },
+                    mode = initialMode,
                 ),
             )
         val state = _state.asStateFlow()
@@ -244,6 +252,8 @@ class FamilyExpenseCreateViewModel
                             dueAt = dueAt,
                         )
                     expenses.saveExpenseWithCycle(expense, cycle, userId, recorderMemberIds = recorders)
+                    // Nasceu de uma etapa do evento da família: a etapa aponta para ela.
+                    if (stageId.isNotBlank()) events.attachSharedExpense(stageId, expense.id)
                     _state.update { it.copy(isSubmitting = false, completedExpenseId = expense.id) }
                 } catch (exception: CancellationException) {
                     throw exception

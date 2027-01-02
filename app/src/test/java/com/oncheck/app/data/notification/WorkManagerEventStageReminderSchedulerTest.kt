@@ -59,6 +59,7 @@ class WorkManagerEventStageReminderSchedulerTest {
                 database.eventLinkDao(),
                 database.eventContributionDao(),
                 database.expenseDao(),
+                database.familyMemberDao(),
                 notifications,
                 SilentNotifier,
             )

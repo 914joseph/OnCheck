@@ -24,17 +24,26 @@ data class FamilyManageRoute(
     val familyId: String,
 )
 
+/**
+ * Com [stageId], a despesa nasce de uma etapa do evento da família: ao gravar, a etapa aponta
+ * para ela e o fluxo volta ao evento [seriesId] em vez de abrir o detalhe da despesa.
+ */
 @Serializable
 data class FamilyExpenseCreateRoute(
     val familyId: String = "",
     val title: String = "",
     val amountCents: Long = -1,
     val date: String = "",
+    val stageId: String = "",
+    val seriesId: String = "",
+    val mode: String = "",
 )
 
+/** Com [seriesId], veio da etapa de um evento da família e volta para o evento ao terminar. */
 @Serializable
 data class FamilyExpenseSplitRoute(
     val expenseId: String,
+    val seriesId: String = "",
 )
 
 @Serializable
@@ -57,7 +66,9 @@ object HistoryRoute
 object EventListRoute
 
 @Serializable
-object EventCreateRoute
+data class EventCreateRoute(
+    val familyId: String = "",
+)
 
 @Serializable
 data class EventDetailRoute(

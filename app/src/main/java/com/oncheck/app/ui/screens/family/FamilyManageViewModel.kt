@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.CycleStatus
+import com.oncheck.app.domain.model.EventEditionStatus
 import com.oncheck.app.domain.model.Family
 import com.oncheck.app.domain.model.FamilyInviteRules
 import com.oncheck.app.domain.model.FamilyMember
@@ -19,6 +20,9 @@ import com.oncheck.app.domain.model.Share
 import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
+import com.oncheck.app.domain.remote.RemoteException
+import com.oncheck.app.domain.repository.EventFamilySyncRepository
+import com.oncheck.app.domain.repository.EventRepository
 import com.oncheck.app.domain.repository.FamilyInviteRepository
 import com.oncheck.app.domain.repository.FamilyRepository
 import com.oncheck.app.domain.repository.ProfileRepository
@@ -38,6 +42,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
@@ -55,6 +60,14 @@ data class FamilyMemberRow(
     val removalBlockedByPendingShare: Boolean,
 )
 
+data class FamilyEventRow(
+    val seriesId: String,
+    val name: String,
+    val startsAt: Long,
+    val endsAt: Long,
+    val status: EventEditionStatus,
+)
+
 data class FamilyExpenseRow(
     val id: String,
     val title: String,
@@ -70,6 +83,7 @@ data class FamilyManageContent(
     val photoPath: String?,
     val members: List<FamilyMemberRow>,
     val expenses: List<FamilyExpenseRow>,
+    val events: List<FamilyEventRow>,
     val payableCents: Long,
     val receivableCents: Long,
     val canEdit: Boolean,
@@ -91,9 +105,24 @@ class FamilyManageViewModel
         private val invites: FamilyInviteRepository,
         private val profiles: ProfileRepository,
         private val expenses: SharedExpenseRepository,
+        private val events: EventRepository,
+        private val familyEvents: EventFamilySyncRepository,
     ) : ViewModel() {
         private val familyId: String = requireNotNull(savedStateHandle["familyId"])
         private val random = SecureRandom()
+
+        init {
+            viewModelScope.launch {
+                val userId = sessionManager.currentUserId() ?: return@launch
+                try {
+                    familyEvents.syncFamily(familyId, userId)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    // A lista local continua visível se a publicação falhar.
+                }
+            }
+        }
 
         private val _isSubmitting = MutableStateFlow(false)
         val isSubmitting = _isSubmitting.asStateFlow()
@@ -141,7 +170,11 @@ class FamilyManageViewModel
                         }
                     throw IllegalArgumentException(message)
                 }
+                // As notas da pessoa saem dos eventos da família junto com ela. No servidor, o
+                // gatilho de saída faz o mesmo para o que só está em outro aparelho.
+                events.unlinkMember(familyId, target.userId)
                 repository.updateMember(target.copy(status = MemberStatus.LEFT))
+                publishDeparture(target.id)
             }
 
         fun leave() =
@@ -151,9 +184,27 @@ class FamilyManageViewModel
                 if (!FamilyRules.canLeave(actor.role, soleOwner)) {
                     throw IllegalArgumentException(SOLE_OWNER)
                 }
+                // Ainda como membro, para a apagem da foto ser aceita; quem já saiu não apaga nada.
+                events.unlinkMember(familyId, actor.userId)
                 repository.updateMember(actor.copy(status = MemberStatus.LEFT))
+                publishDeparture(actor.id)
                 _closed.value = true
             }
+
+        /**
+         * Sem rede, a saída vale neste aparelho. Uma remoção fica pendente e o dono ou um admin
+         * publica na próxima sincronização do evento; a saída de quem saiu sozinho sem rede não
+         * chega ao servidor depois, porque ele já não é membro para sincronizar.
+         */
+        private suspend fun publishDeparture(memberId: String) {
+            try {
+                familyEvents.publishMemberLeft(memberId, System.currentTimeMillis())
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: RemoteException) {
+                // A saída local já foi gravada.
+            }
+        }
 
         fun invite() =
             runAction {
@@ -245,7 +296,9 @@ class FamilyManageViewModel
                             if (actor == null) {
                                 flowOf<UiState<FamilyManageContent>>(UiState.Error(NOT_FOUND))
                             } else {
-                                observeBoards().transform { boards ->
+                                combine(observeBoards(), observeFamilyEvents()) { boards, eventRows ->
+                                    boards to eventRows
+                                }.transform { (boards, eventRows) ->
                                     try {
                                         expenses.refreshCycleStatuses()
                                         expenses.ensureUpcomingCycles()
@@ -256,10 +309,36 @@ class FamilyManageViewModel
                                         // A lista continua visível se o aviso de prazo falhar.
                                     }
                                     val pending = expenses.memberIdsWithPendingShares(active.map { it.id })
-                                    emit(UiState.Success(toContent(family, active, actor, pending, boards)))
+                                    emit(
+                                        UiState.Success(
+                                            toContent(family, active, actor, pending, boards, eventRows),
+                                        ),
+                                    )
                                 }
                             }
                         }
+                }
+            }
+
+        private fun observeFamilyEvents(): Flow<List<FamilyEventRow>> =
+            events.observeFamilySeries(familyId).flatMapLatest { seriesList ->
+                if (seriesList.isEmpty()) {
+                    flowOf(emptyList())
+                } else {
+                    combine(
+                        seriesList.map { series ->
+                            events.observeEditions(series.id).map { editions ->
+                                val edition = editions.maxByOrNull { it.startsAt } ?: return@map null
+                                FamilyEventRow(
+                                    seriesId = series.id,
+                                    name = series.name,
+                                    startsAt = edition.startsAt,
+                                    endsAt = edition.endsAt,
+                                    status = edition.status,
+                                )
+                            }
+                        },
+                    ) { rows -> rows.filterNotNull() }
                 }
             }
 
@@ -294,6 +373,7 @@ class FamilyManageViewModel
             actor: FamilyMember,
             pendingIds: Set<String>,
             boards: List<ExpenseBoard>,
+            eventRows: List<FamilyEventRow>,
         ): FamilyManageContent {
             val soleOwner = actor.role == FamilyRole.OWNER && active.count { it.role == FamilyRole.OWNER } <= 1
             val rows =
@@ -323,6 +403,7 @@ class FamilyManageViewModel
                 photoPath = family.photoPath,
                 members = rows,
                 expenses = ledger.expenses,
+                events = eventRows,
                 payableCents = ledger.payableCents,
                 receivableCents = ledger.receivableCents,
                 canEdit = FamilyRules.canEditFamily(actor.role),

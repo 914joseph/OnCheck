@@ -54,6 +54,7 @@ import com.oncheck.app.ui.screens.eventos.EventDetailScreen
 import com.oncheck.app.ui.screens.eventos.EventLimitsScreen
 import com.oncheck.app.ui.screens.eventos.EventListScreen
 import com.oncheck.app.ui.screens.eventos.EventStageFormScreen
+import com.oncheck.app.ui.screens.eventos.StageExpenseRequest
 import com.oncheck.app.ui.screens.family.FamilyFormScreen
 import com.oncheck.app.ui.screens.family.FamilyInvitePromptHost
 import com.oncheck.app.ui.screens.family.FamilyInviteViewModel
@@ -219,7 +220,7 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
         composable<EventListRoute> {
             EventListScreen(
                 onBack = { navController.popBackStack() },
-                onCreate = { navController.navigate(EventCreateRoute) },
+                onCreate = { navController.navigate(EventCreateRoute()) },
                 onOpen = { id -> navController.navigate(EventDetailRoute(id)) },
             )
         }
@@ -247,6 +248,9 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                 onAddContribution = { seriesId ->
                     navController.navigate(EventContributionRoute(seriesId))
                 },
+                onOpenSharedExpense = { expenseId ->
+                    navController.navigate(FamilyExpenseDetailRoute(expenseId))
+                },
             )
         }
         composable<EventContributionRoute> {
@@ -271,12 +275,14 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
             EventStageFormScreen(
                 onBack = { navController.popBackStack() },
                 onSaved = { navController.popBackStack() },
+                onCreateSharedExpense = { request -> navController.createStageExpense(request) },
             )
         }
         composable<EventStageEditRoute> {
             EventStageFormScreen(
                 onBack = { navController.popBackStack() },
                 onSaved = { navController.popBackStack() },
+                onCreateSharedExpense = { request -> navController.createStageExpense(request) },
             )
         }
         composable<HistoryRoute> {
@@ -473,13 +479,16 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
                     navController.navigate(FamilyExpenseCreateRoute(familyId = familyId))
                 },
                 onOpenExpense = { id -> navController.navigate(FamilyExpenseDetailRoute(id)) },
+                onCreateEvent = { navController.navigate(EventCreateRoute(familyId = familyId)) },
+                onOpenEvent = { id -> navController.navigate(EventDetailRoute(id)) },
             )
         }
-        composable<FamilyExpenseCreateRoute> {
+        composable<FamilyExpenseCreateRoute> { entry ->
+            val seriesId = entry.toRoute<FamilyExpenseCreateRoute>().seriesId
             FamilyExpenseCreateScreen(
                 onBack = { navController.popBackStack() },
                 onSaved = { expenseId ->
-                    navController.navigate(FamilyExpenseSplitRoute(expenseId)) {
+                    navController.navigate(FamilyExpenseSplitRoute(expenseId, seriesId)) {
                         popUpTo<FamilyExpenseCreateRoute> { inclusive = true }
                     }
                 },
@@ -487,12 +496,22 @@ fun OnCheckNavGraph(appStartViewModel: AppStartViewModel = hiltViewModel()) {
             )
         }
         composable<FamilyExpenseSplitRoute> { entry ->
-            val expenseId = entry.toRoute<FamilyExpenseSplitRoute>().expenseId
+            val route = entry.toRoute<FamilyExpenseSplitRoute>()
+            val expenseId = route.expenseId
+            // Veio da etapa de um evento da família: a despesa já está apontada, volta ao evento.
+            val backToEvent = route.seriesId.isNotBlank()
+            val toEvent = { navController.popBackStack<EventDetailRoute>(inclusive = false) }
             FamilyExpenseSplitScreen(
-                onBack = { navController.popBackStack() },
+                onBack = {
+                    if (backToEvent) toEvent() else navController.popBackStack()
+                },
                 onSaved = {
-                    navController.navigate(FamilyExpenseDetailRoute(expenseId)) {
-                        popUpTo<FamilyExpenseSplitRoute> { inclusive = true }
+                    if (backToEvent) {
+                        toEvent()
+                    } else {
+                        navController.navigate(FamilyExpenseDetailRoute(expenseId)) {
+                            popUpTo<FamilyExpenseSplitRoute> { inclusive = true }
+                        }
                     }
                 },
             )
@@ -565,6 +584,26 @@ private fun NavController.openSignIn() {
     navigate(SignInRoute) {
         popUpTo(graph.findStartDestination().id) { inclusive = false }
         launchSingleTop = true
+    }
+}
+
+/**
+ * A etapa já está gravada. Abre a criação da despesa compartilhada com o nome e o previsto da
+ * etapa e tira o formulário da etapa da pilha: voltar sem salvar volta ao evento, sem apontar.
+ */
+private fun NavController.createStageExpense(request: StageExpenseRequest) {
+    val mode = request.division.mode ?: return
+    navigate(
+        FamilyExpenseCreateRoute(
+            familyId = request.familyId,
+            title = request.title,
+            amountCents = request.amountCents,
+            stageId = request.stageId,
+            seriesId = request.seriesId,
+            mode = mode.name,
+        ),
+    ) {
+        popUpTo<EventDetailRoute> { inclusive = false }
     }
 }
 

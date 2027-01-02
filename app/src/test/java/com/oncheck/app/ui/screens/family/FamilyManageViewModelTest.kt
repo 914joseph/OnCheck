@@ -14,7 +14,9 @@ import com.oncheck.app.domain.model.ShareStatus
 import com.oncheck.app.domain.model.SharedExpense
 import com.oncheck.app.domain.model.SharedExpenseCycle
 import com.oncheck.app.domain.model.UserProfile
+import com.oncheck.app.domain.repository.EventFamilySyncRepository
 import com.oncheck.app.domain.repository.ProfileRepository
+import com.oncheck.app.testing.FakeEventRepository
 import com.oncheck.app.testing.FakeFamilyInviteRepository
 import com.oncheck.app.testing.FakeFamilyRepository
 import com.oncheck.app.testing.FakeSessionManager
@@ -64,6 +66,8 @@ class FamilyManageViewModelTest {
                     FakeFamilyInviteRepository(),
                     FakeProfiles(),
                     FakeSharedExpenseRepository(),
+                    FakeEventRepository(),
+                    EventFamilySyncRepository.None,
                 )
 
             assertEquals(UiState.Loading, viewModel.uiState.value)
@@ -188,6 +192,47 @@ class FamilyManageViewModelTest {
             assertTrue(viewModel.closed.value)
             assertEquals(MemberStatus.LEFT, statusOf(repository, family.id, "member"))
             assertTrue(repository.observeFamilies("member").first().isEmpty())
+        }
+
+    @Test
+    fun `leaving unlinks the notes of who leaves from the family events`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val family = repository.createFamily("Casa", "owner")
+            repository.saveActiveMember(family.id, "member", FamilyRole.MEMBER)
+            val events = FakeEventRepository()
+            val sync = RecordingEventSync()
+            val viewModel =
+                manageViewModel(repository, family.id, "member", events = events, sync = sync)
+            collectContent(viewModel)
+
+            viewModel.leave()
+            runCurrent()
+
+            assertEquals(listOf(family.id to "member"), events.unlinkedMembers)
+            assertEquals(MemberStatus.LEFT, statusOf(repository, family.id, "member"))
+            // O servidor precisa da saída: é o status dele que revoga as fotos do evento lá.
+            assertEquals(listOf(memberIdOf(repository, family.id, "member")), sync.departures)
+        }
+
+    @Test
+    fun `removing a member unlinks only that member's notes`() =
+        runTest(dispatcher) {
+            val repository = FakeFamilyRepository()
+            val family = repository.createFamily("Casa", "owner")
+            val member = repository.saveActiveMember(family.id, "member", FamilyRole.MEMBER)
+            val events = FakeEventRepository()
+            val sync = RecordingEventSync()
+            val viewModel =
+                manageViewModel(repository, family.id, "owner", events = events, sync = sync)
+            collectContent(viewModel)
+
+            viewModel.remove(member.id)
+            runCurrent()
+
+            assertEquals(listOf(family.id to "member"), events.unlinkedMembers)
+            assertEquals(listOf(member.id), sync.departures)
+            assertEquals(MemberStatus.LEFT, statusOf(repository, family.id, "member"))
         }
 
     @Test
@@ -336,6 +381,8 @@ class FamilyManageViewModelTest {
                     FakeFamilyInviteRepository(),
                     FakeProfiles(),
                     FakeSharedExpenseRepository(),
+                    FakeEventRepository(),
+                    EventFamilySyncRepository.None,
                 )
             backgroundScope.launch { guest.uiState.collect {} }
             runCurrent()
@@ -367,6 +414,8 @@ class FamilyManageViewModelTest {
         userId: String,
         expenses: FakeSharedExpenseRepository = FakeSharedExpenseRepository(),
         invites: FakeFamilyInviteRepository = FakeFamilyInviteRepository(),
+        events: FakeEventRepository = FakeEventRepository(),
+        sync: EventFamilySyncRepository = EventFamilySyncRepository.None,
     ) = FamilyManageViewModel(
         SavedStateHandle(mapOf("familyId" to familyId)),
         FakeSessionManager(authenticatedSession(userId)),
@@ -374,7 +423,36 @@ class FamilyManageViewModelTest {
         invites,
         FakeProfiles(),
         expenses,
+        events,
+        sync,
     )
+
+    private suspend fun memberIdOf(
+        repository: FakeFamilyRepository,
+        familyId: String,
+        userId: String,
+    ): String =
+        repository
+            .observeMembers(familyId)
+            .first()
+            .single { it.userId == userId }
+            .id
+
+    private class RecordingEventSync : EventFamilySyncRepository {
+        val departures = mutableListOf<String>()
+
+        override suspend fun syncFamily(
+            familyId: String,
+            actorUserId: String,
+        ) = Unit
+
+        override suspend fun publishMemberLeft(
+            memberId: String,
+            updatedAt: Long,
+        ) {
+            departures += memberId
+        }
+    }
 
     private fun TestScope.collectContent(viewModel: FamilyManageViewModel): FamilyManageContent {
         backgroundScope.launch { viewModel.uiState.collect {} }

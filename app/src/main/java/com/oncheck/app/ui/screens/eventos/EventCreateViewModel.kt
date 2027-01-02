@@ -1,10 +1,13 @@
 package com.oncheck.app.ui.screens.eventos
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.oncheck.app.domain.model.EventRecurrence
 import com.oncheck.app.domain.model.EventRules
+import com.oncheck.app.domain.repository.EventFamilySyncRepository
 import com.oncheck.app.domain.repository.EventRepository
+import com.oncheck.app.domain.repository.SessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,8 +31,12 @@ data class EventCreateState(
 class EventCreateViewModel
     @Inject
     constructor(
+        savedStateHandle: SavedStateHandle,
         private val repository: EventRepository,
+        private val sessionManager: SessionManager,
+        private val familySync: EventFamilySyncRepository,
     ) : ViewModel() {
+        private val familyId: String = savedStateHandle.get<String>("familyId").orEmpty()
         private val _state = MutableStateFlow(EventCreateState())
         val state = _state.asStateFlow()
 
@@ -63,12 +70,35 @@ class EventCreateViewModel
                     EventRules.normalizeName(current.name)
                     EventRules.validateInterval(startsAt, endsAt)
                     val series =
-                        repository.createPersonalSeries(
-                            name = current.name,
-                            recurrence = current.recurrence,
-                            startsAt = startsAt,
-                            endsAt = endsAt,
-                        )
+                        if (familyId.isBlank()) {
+                            repository.createPersonalSeries(
+                                name = current.name,
+                                recurrence = current.recurrence,
+                                startsAt = startsAt,
+                                endsAt = endsAt,
+                            )
+                        } else {
+                            val userId =
+                                sessionManager.currentUserId()
+                                    ?: throw IllegalArgumentException(MEMBER_ONLY)
+                            repository
+                                .createFamilySeries(
+                                    familyId = familyId,
+                                    actorUserId = userId,
+                                    name = current.name,
+                                    recurrence = current.recurrence,
+                                    startsAt = startsAt,
+                                    endsAt = endsAt,
+                                ).also {
+                                    try {
+                                        familySync.syncFamily(familyId, userId)
+                                    } catch (exception: CancellationException) {
+                                        throw exception
+                                    } catch (_: Exception) {
+                                        // O evento já está no aparelho. A próxima abertura tenta de novo.
+                                    }
+                                }
+                        }
                     _state.update { it.copy(createdSeriesId = series.id) }
                 } catch (exception: CancellationException) {
                     throw exception
@@ -87,5 +117,6 @@ class EventCreateViewModel
         private companion object {
             const val MISSING_DATES = "Informe o começo e o fim do evento."
             const val SAVE_ERROR = "Não foi possível salvar o evento."
+            const val MEMBER_ONLY = "Só um membro da família pode criar este evento."
         }
     }
